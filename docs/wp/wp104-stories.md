@@ -38,3 +38,9 @@
 - Keep schedule, timezones, numerical claims, valuation amounts, the $29 CTA, structured data and the seat form owned by code.
 - Record the draft on pristine main and compare both viewports, the rendered draft tree, placeholders and structured data before advancing.
 - Resolve the code-owned offer tokens in all editable ticket, value stack, summary and seat-waitlist text that accepts them.
+
+## PR 6 · Live hub
+
+- Move the hub's editorial copy, host paragraph and FAQ into the `live-hub` Keystatic singleton. Keep registration and checkout actions, dates, prices, inventory, phase logic and the conditional host claim owned by code.
+- Preserve the dynamic rendering strategy, the session cards and local-time displays. The next Build-Along label in the FAQ comes from configuration through a token. Keep the existing absence of page JSON-LD.
+- Record the published hub before changing its reader. Compare all six time and inventory scenarios at both widths and run the existing live tests.
