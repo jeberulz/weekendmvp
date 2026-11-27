@@ -5,7 +5,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import DarePage, { generateMetadata } from "@/app/(marketing)/dare/page";
 import { dareTicketLines } from "@/app/(marketing)/dare/dare-data";
+import * as dareReader from "@/lib/landing/read-dare";
 import { mapDare, readDare } from "@/lib/landing/read-dare";
+import { withPublishedLanding } from "./fixtures/published-landing";
+import { dareText } from "@/lib/landing/dare-offer";
 import published from "./fixtures/wp104-dare/published-page.json";
 
 vi.mock("@/lib/fonts", () => ({ newsreader: { variable: "newsreader-test" } }));
@@ -28,15 +31,24 @@ function inspect(html: string) {
   };
 }
 
-test("renders the original draft, including its placeholders and offers", async () => {
-  expect(inspect(renderToStaticMarkup(await DarePage()))).toEqual({ ...published, robots: undefined });
+test("renders the original draft from the frozen entry, including its placeholders and offers", async () => {
+  await withPublishedLanding(readDare,
+    (copy) => vi.spyOn(dareReader, "readDare").mockResolvedValue(copy),
+    async () => expect(inspect(renderToStaticMarkup(await DarePage()))).toEqual({ ...published, robots: undefined }),
+  );
+});
+
+test("keeps the current draft noindex with its canonical route", async () => {
+  const { copy } = await readDare();
   const metadata = await generateMetadata();
   expect(metadata.robots).toEqual({ index: false, follow: false });
   expect(metadata.alternates).toEqual({ canonical: "/dare" });
+  expect(metadata.title).toEqual({ absolute: dareText(copy.seoTitle) });
 });
 
-test.runIf(process.env.CHECK_BUILT_GUIDE === "1")("keeps the draft content and noindex in the production HTML", () => {
-  expect(inspect(readFileSync(".next/server/app/dare.html", "utf8"))).toEqual(published);
+test.runIf(process.env.CHECK_BUILT_GUIDE === "1")("keeps the current draft and noindex in the production HTML", async () => {
+  const current = inspect(renderToStaticMarkup(await DarePage()));
+  expect(inspect(readFileSync(".next/server/app/dare.html", "utf8"))).toEqual({ ...current, robots: "noindex, nofollow" });
 });
 
 test("edits ticket labels and section order without accepting a replacement for the draft date", async () => {
