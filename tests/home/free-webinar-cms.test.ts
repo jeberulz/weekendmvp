@@ -2,12 +2,12 @@
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
-import FreeWebinarPage from "@/app/(marketing)/live/48-hours/page";
+import FreeWebinarPage, { generateMetadata } from "@/app/(marketing)/live/48-hours/page";
 import { freeFaqItemsVisible, freeWebinarText } from "@/app/(marketing)/live/48-hours/free-data";
 import * as freeWebinarReader from "@/lib/landing/read-free-webinar";
 import { readFreeWebinar, validateFreeWebinar } from "@/lib/landing/read-free-webinar";
 import { withPublishedLanding } from "./fixtures/published-landing";
-import { LIVE_ASSETS } from "@/lib/live/config";
+import { FREE_WEBINAR, LIVE_ASSETS } from "@/lib/live/config";
 import ended from "./fixtures/wp104-free-webinar/ended.json";
 import open from "./fixtures/wp104-free-webinar/pre-sale.json";
 import live from "./fixtures/wp104-free-webinar/webinar-live.json";
@@ -90,4 +90,44 @@ test("renders the current open-webinar copy and its registration destination", a
   } finally {
     vi.unstubAllEnvs();
   }
+});
+
+test("the published search metadata preserves the event title and description", async () => {
+  const event = JSON.parse(open.jsonLd[0])["@graph"].find((node: { "@type": string }) => node["@type"] === "EducationEvent");
+  await withPublishedLanding(readFreeWebinar,
+    (copy) => vi.spyOn(freeWebinarReader, "readFreeWebinar").mockResolvedValue(copy),
+    async () => {
+      const metadata = await generateMetadata();
+      expect(metadata.title).toEqual({ absolute: event.name });
+      expect(metadata.description).toBe(event.description);
+      expect(metadata.openGraph).toMatchObject({ title: event.name, description: event.description });
+      expect(metadata.twitter).toMatchObject({ title: event.name, description: event.description });
+    },
+  );
+});
+
+test("edited metadata keeps the configured webinar facts", async () => {
+  const copy = await readFreeWebinar();
+  const title = `Workshop replay | ${FREE_WEBINAR.title}`;
+  const description = "A 60-minute session on Sat 31 Oct 2026, 16:00 GMT, with a 7-day replay.";
+  const spy = vi.spyOn(freeWebinarReader, "readFreeWebinar").mockResolvedValue(validateFreeWebinar({
+    ...copy,
+    seoTitle: "Workshop replay | {eventTitle}",
+    seoDescription: "A {durationMinutes}-minute session on {sessionStart}, with a {replayDays}-day replay.",
+  }));
+  try {
+    const metadata = await generateMetadata();
+    expect(metadata.title).toEqual({ absolute: title });
+    expect(metadata.description).toBe(description);
+    expect(metadata.openGraph).toMatchObject({ title, description });
+    const view = inspect(renderToStaticMarkup(await FreeWebinarPage()));
+    expect(JSON.parse(view.jsonLd[0])["@graph"]).toContainEqual(expect.objectContaining({
+      "@type": "EducationEvent", name: FREE_WEBINAR.title, description,
+      startDate: new Date(FREE_WEBINAR.startAt).toISOString(),
+    }));
+  } finally {
+    spy.mockRestore();
+  }
+  expect(() => validateFreeWebinar({ ...copy, seoTitle: "A made-up session title" })).toThrow("{eventTitle}");
+  expect(() => validateFreeWebinar({ ...copy, seoDescription: copy.seoDescription + " {sessionStart}" })).toThrow("{sessionStart}");
 });

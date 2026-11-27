@@ -50,3 +50,4 @@
 - Move phase copy and editorial sections into the `live-48-hours` singleton. Preserve the existing layout and render state for open, live, replay and ended.
 - Keep the session title, date, agenda timing, platform, sketches, proof availability, Luma/YouTube URLs and register bar wiring in code.
 - Compare the four clocks at both widths and the production section tree, links and JSON-LD. Exercise both missing and configured registration and replay URLs without contacting those services.
+- Expose the webinar search title and description using the configured title, duration, start time and replay window.

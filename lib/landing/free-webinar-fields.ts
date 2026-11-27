@@ -11,6 +11,8 @@ const milestone = fields.object({ title, body, mark: text("Badge") });
 const question = text("Question");
 
 export const freeWebinarFields = {
+  seoTitle: text("Search title · keep {eventTitle}"),
+  seoDescription: text("Search description · keep {durationMinutes}, {sessionStart}, {replayDays}"),
   hero: fields.object({
     open: fields.object({
       intro: text("Before the product name"), product: text("Product description"), productEnding: prose("Opening sentence ending"),

@@ -1,4 +1,6 @@
 {
+  "seoTitle": "{eventTitle}",
+  "seoDescription": "Free {durationMinutes}-minute live build on {sessionStart}. Watch HydroTrail, a hydration coach for hikers, go from an empty folder to its first working screen with Claude Code. Register for reminders and the {replayDays}-day replay.",
   "hero": {
     "open": {
       "intro": "On Saturday I build",

@@ -46,6 +46,8 @@ Select **Live hub** for the opening, explanatory copy, host bio, audience lists 
 
 Select **Free webinar** for the open, live, replay and ended copy. The published title, schedule, screen sketches, registration and replay destinations come from code. Keep `{replayDays}`, `{longDate}` and `{firstScreenTime}` where the current copy uses them. The FAQ also uses `{timeZoneSummary}`, `{tools}` and `{supportEmail}`. The tools answer requires configured tools. The attendee section requires at least two configured quotes.
 
+The search title keeps `{eventTitle}`. The search description keeps `{durationMinutes}`, `{sessionStart}` and `{replayDays}`. The browser metadata, social cards and event description use the same copy. The schema gets its event title and dates from configuration.
+
 ## GitHub setup for the owner
 
 1. Protect `main` on GitHub. Require a pull request and passing CI. Apply the rule to the owner and GitHub App, including administrator bypass settings. Keystatic opens the repository default branch. Saving there prompts for a content branch before sending a commit. GitHub enforces branch protection independently for every client.

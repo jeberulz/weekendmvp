@@ -12,7 +12,7 @@ import { Em } from "@/components/home/ui";
 import { JsonLd } from "@/components/primitives/JsonLd";
 import { newsreaderEditorial } from "@/lib/fonts";
 import { FREE_WEBINAR, LIVE_ASSETS, STARTUP_IDEAS_HREF, liveUrls } from "@/lib/live/config";
-import { readFreeWebinar } from "@/lib/landing/read-free-webinar";
+import { freeWebinarSearchMetadata, readFreeWebinar } from "@/lib/landing/read-free-webinar";
 import { freeWebinarPhase } from "@/lib/live/schedule";
 import { readLiveClockMs } from "@/lib/live/now";
 import { cn } from "@/lib/utils";
@@ -29,76 +29,78 @@ import { HikeScreenMock, ScreenSketch } from "./hydrotrail-sketches";
 import { RegisterBar } from "./RegisterBar";
 
 const TITLE = FREE_WEBINAR.title;
-const DESCRIPTION =
-  "Free 60-minute live build on Sat 31 Oct 2026, 16:00 GMT. Watch HydroTrail, a hydration coach for hikers, go from an empty folder to its first working screen with Claude Code. Register for reminders and the 7-day replay.";
-
 const DEMO_IDEA_HREF = `/ideas/${LIVE_ASSETS.demoIdeaSlug || "hydration-app-for-hikers"}`;
 
 export const instant = false;
 
-export const metadata: Metadata = {
-  title: { absolute: TITLE },
-  description: DESCRIPTION,
-  keywords: [
-    "build a hydration app with AI",
-    "HydroTrail",
-    "hydration app for hikers",
-    "Claude Code live build",
-    "free live workshop",
-  ],
-  authors: [{ name: "John Iseghohi" }],
-  alternates: { canonical: "/live/48-hours" },
-  openGraph: {
-    type: "website",
-    siteName: "Weekend MVP",
-    locale: "en_GB",
-    url: `${SITE}/live/48-hours`,
-    title: TITLE,
-    description: DESCRIPTION,
-    images: [
-      {
-        url: `${SITE}/image/og-image.png`,
-        alt: TITLE,
-        type: "image/png",
-        width: 1200,
-        height: 630,
-      },
+export async function generateMetadata(): Promise<Metadata> {
+  const { title, description } = freeWebinarSearchMetadata(await getFreeWebinarCopy());
+  return {
+    title: { absolute: title },
+    description,
+    keywords: [
+      "build a hydration app with AI",
+      "HydroTrail",
+      "hydration app for hikers",
+      "Claude Code live build",
+      "free live workshop",
     ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    site: "@weekendmvp",
-    title: TITLE,
-    description: DESCRIPTION,
-    images: [`${SITE}/image/og-image.png`],
-  },
-};
-
-const SCHEMA = buildGraph(
-  personSchema(),
-  organizationSchema(),
-  breadcrumbSchema([
-    { label: "Home", href: `${SITE}/` },
-    { label: "Live", href: `${SITE}/live` },
-    { label: "Live in one hour", href: `${SITE}/live/48-hours` },
-  ]),
-  {
-    "@type": "EducationEvent",
-    name: TITLE,
-    description: DESCRIPTION,
-    about: "Build a hydration app with AI: HydroTrail, a hydration coach for hikers",
-    startDate: new Date(FREE_WEBINAR.startAt).toISOString(),
-    endDate: new Date(FREE_WEBINAR.endAt).toISOString(),
-    eventAttendanceMode: "https://schema.org/OnlineEventAttendanceMode",
-    eventStatus: "https://schema.org/EventScheduled",
-    isAccessibleForFree: true,
-    location: {
-      "@type": "VirtualLocation",
+    authors: [{ name: "John Iseghohi" }],
+    alternates: { canonical: "/live/48-hours" },
+    openGraph: {
+      type: "website",
+      siteName: "Weekend MVP",
+      locale: "en_GB",
       url: `${SITE}/live/48-hours`,
+      title,
+      description,
+      images: [
+        {
+          url: `${SITE}/image/og-image.png`,
+          alt: TITLE,
+          type: "image/png",
+          width: 1200,
+          height: 630,
+        },
+      ],
     },
-    organizer: { "@id": `${SITE}/#organization` },
-  },
-);
+    twitter: {
+      card: "summary_large_image",
+      site: "@weekendmvp",
+      title,
+      description,
+      images: [`${SITE}/image/og-image.png`],
+    },
+  };
+}
+
+function freeWebinarSchema(description: string) {
+  return buildGraph(
+    personSchema(),
+    organizationSchema(),
+    breadcrumbSchema([
+      { label: "Home", href: `${SITE}/` },
+      { label: "Live", href: `${SITE}/live` },
+      { label: "Live in one hour", href: `${SITE}/live/48-hours` },
+    ]),
+    {
+      "@type": "EducationEvent",
+      name: TITLE,
+      description,
+      about: "Build a hydration app with AI: HydroTrail, a hydration coach for hikers",
+      startDate: new Date(FREE_WEBINAR.startAt).toISOString(),
+      endDate: new Date(FREE_WEBINAR.endAt).toISOString(),
+      eventAttendanceMode: "https://schema.org/OnlineEventAttendanceMode",
+      eventStatus: "https://schema.org/EventScheduled",
+      isAccessibleForFree: true,
+      location: {
+        "@type": "VirtualLocation",
+        url: `${SITE}/live/48-hours`,
+      },
+      organizer: { "@id": `${SITE}/#organization` },
+    },
+  );
+}
 
 const SECTION = "mx-auto max-w-[1120px] px-5 py-14 sm:px-10 sm:py-20";
 const H2 =
@@ -130,14 +132,16 @@ export default async function FreeWebinarPage() {
   const phase = freeWebinarPhase(now);
   const urls = liveUrls();
   const proof = LIVE_ASSETS.freeProofQuotes;
-  const { hero, whatItDoes, screens, agenda, promise, weekendTest, leaveWith, host, proofQuotes, finalCta, faq } = await getFreeWebinarCopy();
+  const copy = await getFreeWebinarCopy();
+  const { hero, whatItDoes, screens, agenda, promise, weekendTest, leaveWith, host, proofQuotes, finalCta, faq } = copy;
+  const schema = freeWebinarSchema(freeWebinarSearchMetadata(copy).description);
 
   return (
     <div
       className={`${newsreaderEditorial.variable} theme-desk overflow-x-clip bg-home-paper font-sans text-home-ink selection:bg-home-orange/20`}
     >
       <PersistLiveAttrib />
-      <JsonLd schema={SCHEMA} />
+      <JsonLd schema={schema} />
 
       <main>
         {/* Hero / state banners */}
