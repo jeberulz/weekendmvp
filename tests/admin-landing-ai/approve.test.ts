@@ -11,6 +11,7 @@ import { validateLandingDocument } from "@/lib/landing-ai/validate-document";
 vi.mock("server-only", () => ({}));
 
 const homePath = "content/landing-pages/home/index.json";
+const homeFixturePath = "tests/admin-landing-ai/fixtures/home-proposal.json";
 const origin = "https://editor.example";
 const target = { page: "home", blockId: "whatIs", action: "rewrite" } as const;
 const roots: string[] = [];
@@ -33,7 +34,7 @@ async function localFixture() {
   roots.push(root);
   await mkdir(join(root, "content/landing-pages/home"), { recursive: true });
   const filename = join(root, homePath);
-  await copyFile(homePath, filename);
+  await copyFile(homeFixturePath, filename);
   const store = localDraftStore(root);
   const initial = await store.read("home");
   const block = landingBlocks("home", initial.document).find(({ id }) => id === target.blockId)!;
