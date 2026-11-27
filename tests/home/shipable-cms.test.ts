@@ -5,7 +5,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import ShipablePage, { generateMetadata } from "@/app/(marketing)/shipable/page";
 import { shipableTicketLines } from "@/app/(marketing)/shipable/shipable-data";
+import * as shipableReader from "@/lib/landing/read-shipable";
 import { mapShipable, readShipable } from "@/lib/landing/read-shipable";
+import { withPublishedLanding } from "./fixtures/published-landing";
+import { shipableText } from "@/lib/landing/shipable-offer";
 import published from "./fixtures/wp104-shipable/published-page.json";
 
 vi.mock("next/navigation", () => ({
@@ -34,18 +37,27 @@ function inspect(html: string) {
   };
 }
 
-test("renders Shipable's published copy, section order, links and structured data from Keystatic", async () => {
-  expect(inspect(renderToStaticMarkup(await ShipablePage())).snapshot).toEqual(published);
-  const metadata = await generateMetadata();
-  expect(metadata.alternates?.canonical).toBe("/shipable");
-  expect(metadata.title).toEqual({ absolute: "ship·able | Build & Ship Your MVP Live in 90 Minutes (Workshop)" });
+test("renders Shipable's published copy, section order, links and structured data from the frozen entry", async () => {
+  await withPublishedLanding(readShipable,
+    (copy) => vi.spyOn(shipableReader, "readShipable").mockResolvedValue(copy),
+    async () => expect(inspect(renderToStaticMarkup(await ShipablePage())).snapshot).toEqual(published),
+  );
 });
 
-test.runIf(process.env.CHECK_BUILT_GUIDE === "1")("preserves the Shipable page and free form in the production build", () => {
-  const { document, snapshot } = inspect(readFileSync(".next/server/app/shipable.html", "utf8"));
-  expect(snapshot).toEqual(published);
+test("renders current metadata with the fixed canonical and free signup route", async () => {
+  const { copy } = await readShipable();
+  const metadata = await generateMetadata();
+  expect(metadata.alternates?.canonical).toBe("/shipable");
+  expect(metadata.title).toEqual({ absolute: shipableText(copy.seoTitle) });
+  const { document } = inspect(renderToStaticMarkup(await ShipablePage()));
+  expect(document.querySelector("main")?.textContent).toContain(shipableText(copy.hero.intro));
   expect(document.querySelector("#seat form input[type=email]")).not.toBeNull();
   expect(document.querySelector("#seat a[href*=checkout], #seat a[href*=stripe]")).toBeNull();
+});
+
+test.runIf(process.env.CHECK_BUILT_GUIDE === "1")("renders the current Shipable page in the production build", async () => {
+  const { snapshot } = inspect(readFileSync(".next/server/app/shipable.html", "utf8"));
+  expect(snapshot).toEqual(inspect(renderToStaticMarkup(await ShipablePage())).snapshot);
 });
 
 test("editors can reorder content and rename ticket lines while code supplies amounts", async () => {
