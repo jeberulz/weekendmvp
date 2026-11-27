@@ -1,4 +1,6 @@
 {
+  "seoTitle": "{eventTitle} — Build it Saturday, ship it Sunday",
+  "seoDescription": "A {durationHours}-hour live build-along on {platform}. {sessionStart}. You build your MVP while I build mine. {standardPrice}. {seatCount} seats. Replay included.",
   "hero": {
     "eyebrow": "Weekend MVP Build-Along · Live on Zoom",
     "title": "Build it Saturday.",

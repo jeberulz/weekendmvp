@@ -52,6 +52,8 @@ The search title keeps `{eventTitle}`. The search description keeps `{durationMi
 
 Select **Build-Along** to edit the session description, agenda wording, included items, audience, host copy, postscript and FAQs. The included items feed all three public placements. Keep the price, session and cutoff tokens in the ticket copy, postscript and currency FAQ. Ticket availability, amounts, sales cutoff, recording notice, refunds and cancellations come from code. The checkout endpoint verifies the visitor's session and sends signed-out visitors through signup with their return path.
 
+The search title keeps `{eventTitle}`. The search description keeps `{durationHours}`, `{platform}`, `{sessionStart}`, `{standardPrice}` and `{seatCount}`. The browser metadata, social cards and event description use the same copy with values from the session configuration.
+
 ## GitHub setup for the owner
 
 1. Protect `main` on GitHub. Require a pull request and passing CI. Apply the rule to the owner and GitHub App, including administrator bypass settings. Keystatic opens the repository default branch. Saving there prompts for a content branch before sending a commit. GitHub enforces branch protection independently for every client.

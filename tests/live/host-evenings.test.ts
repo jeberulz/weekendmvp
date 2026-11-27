@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
-import BuildAlongPage, { metadata } from "@/app/(live-checkout)/live/build-along/page";
+import BuildAlongPage, { generateMetadata } from "@/app/(live-checkout)/live/build-along/page";
 import { BUILD_ALONG, LIVE_ASSETS } from "@/lib/live/config";
 
 vi.mock("next/server", () => ({ connection: async () => {} }));
@@ -31,6 +31,7 @@ describe("host evenings confirmed", () => {
 });
 
 test("Build-Along metadata and event schema use the standard price after early-bird", async () => {
+  const metadata = await generateMetadata();
   expect(metadata.description).toContain(`$${BUILD_ALONG.standardUsd}`);
   expect(metadata.description).not.toContain(`$${BUILD_ALONG.earlyBirdUsd}`);
 

@@ -57,3 +57,4 @@
 - Move editorial sections and FAQ wording into the Build-Along singleton. Keep prices, seat and session rules, Stripe checkout, the recording notice and legal promises in code.
 - Baseline the available historical render states from main before switching the copy. Pristine main's open checkout throws because it expects a provider absent from the route. Repair that separately and verify the signed-out redirect, checkout request and error behaviour against loopback fixtures.
 - Keep the checkout API and attribution flow in place. Verify the fixed ticket anchor, sold-out and ended layouts, charge and inventory rules, and confirmation copy.
+- Expose Build-Along search copy with required tokens for the configured title, platform, schedule, duration, standard price and seat limit.

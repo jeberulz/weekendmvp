@@ -2,12 +2,12 @@
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
-import BuildAlongPage from "@/app/(live-checkout)/live/build-along/page";
+import BuildAlongPage, { generateMetadata } from "@/app/(live-checkout)/live/build-along/page";
 import { buildAlongText } from "@/app/(live-checkout)/live/build-along/paid-data";
 import * as buildAlongReader from "@/lib/landing/read-build-along";
 import { readBuildAlong, validateBuildAlong } from "@/lib/landing/read-build-along";
 import { withPublishedLanding } from "./fixtures/published-landing";
-import { BUILD_ALONG } from "@/lib/live/config";
+import { BUILD_ALONG, SEATS_TOTAL } from "@/lib/live/config";
 import confirmation from "./fixtures/wp104-build-along/wp104-pr8-paid-confirmation.json";
 import ended from "./fixtures/wp104-build-along/wp104-pr8-paid-ended.json";
 import preSale from "./fixtures/wp104-build-along/wp104-pr8-paid-pre-sale.json";
@@ -79,4 +79,50 @@ test("requires checkout tokens and rejects price literals in the editable copy",
     .toThrow("{priceLine}");
   expect(() => validateBuildAlong({ ...copy, hero: { ...copy.hero, body: "Buy a ticket for $3." } }))
     .toThrow("code-owned tokens");
+});
+
+test("the frozen search copy preserves the published Build-Along metadata", async () => {
+  const event = JSON.parse(preSale.jsonLd[0])["@graph"].find((node: { "@type": string }) => node["@type"] === "EducationEvent");
+  await withPublishedLanding(readBuildAlong,
+    (copy) => vi.spyOn(buildAlongReader, "readBuildAlong").mockResolvedValue(copy),
+    async () => {
+      const metadata = await generateMetadata();
+      const title = "Weekend MVP Build-Along — Build it Saturday, ship it Sunday";
+      expect(metadata.title).toEqual({ absolute: title });
+      expect(metadata.description).toBe(event.description);
+      expect(metadata.openGraph).toMatchObject({ title, description: event.description });
+      expect(metadata.twitter).toMatchObject({ title, description: event.description });
+    },
+  );
+});
+
+test("edited Build-Along search copy preserves price and seat configuration", async () => {
+  const copy = await readBuildAlong();
+  const title = `Workshop notes | ${BUILD_ALONG.title}`;
+  const description = `A 2-hour session on Zoom. Sat 14 Nov 2026, 15:00 GMT. $${BUILD_ALONG.standardUsd} for one of ${SEATS_TOTAL} seats.`;
+  const spy = vi.spyOn(buildAlongReader, "readBuildAlong").mockResolvedValue(validateBuildAlong({
+    ...copy,
+    seoTitle: "Workshop notes | {eventTitle}",
+    seoDescription: "A {durationHours}-hour session on {platform}. {sessionStart}. {standardPrice} for one of {seatCount} seats.",
+  }));
+  try {
+    const metadata = await generateMetadata();
+    expect(metadata.title).toEqual({ absolute: title });
+    expect(metadata.description).toBe(description);
+    expect(metadata.openGraph).toMatchObject({ title, description });
+    const confirmation = inspect(await renderPage("2026-11-10T12:00:00Z", 2, "1"));
+    expect(JSON.parse(confirmation.jsonLd[0])["@graph"]).toContainEqual(expect.objectContaining({
+      "@type": "EducationEvent", name: BUILD_ALONG.title, description,
+      startDate: new Date(BUILD_ALONG.startAt).toISOString(),
+      offers: expect.objectContaining({ price: String(BUILD_ALONG.standardUsd) }),
+    }));
+  } finally {
+    spy.mockRestore();
+  }
+  expect(() => validateBuildAlong({
+    ...copy, seoDescription: copy.seoDescription.replace("{standardPrice}", "another price"),
+  })).toThrow("{standardPrice}");
+  expect(() => validateBuildAlong({
+    ...copy, seoDescription: copy.seoDescription + " {extraSeats}",
+  })).toThrow("Build-Along search description");
 });

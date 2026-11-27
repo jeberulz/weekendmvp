@@ -1,6 +1,8 @@
 import { join } from "node:path";
 import { createReader } from "@keystatic/core/reader";
 import { landingContentDirectory, landingEditorConfig } from "@/keystatic.config";
+import { BUILD_ALONG, SEATS_TOTAL } from "@/lib/live/config";
+import { liveSearchStart, resolveLiveSearchText } from "./live-metadata";
 
 function buildAlongReader(root: string) {
   return createReader(join(root, landingContentDirectory), landingEditorConfig("local")).singletons["live-build-along"];
@@ -8,7 +10,20 @@ function buildAlongReader(root: string) {
 
 export type BuildAlongCopy = Awaited<ReturnType<ReturnType<typeof buildAlongReader>["readOrThrow"]>>;
 
+export function buildAlongSearchMetadata(copy: Pick<BuildAlongCopy, "seoTitle" | "seoDescription">) {
+  const title = resolveLiveSearchText(copy.seoTitle, { eventTitle: BUILD_ALONG.title }, "Build-Along search title");
+  const description = resolveLiveSearchText(copy.seoDescription, {
+    durationHours: BUILD_ALONG.durationMin / 60,
+    platform: BUILD_ALONG.platform,
+    sessionStart: liveSearchStart(BUILD_ALONG.startAt),
+    standardPrice: `$${BUILD_ALONG.standardUsd}`,
+    seatCount: SEATS_TOTAL,
+  }, "Build-Along search description");
+  return { title, description };
+}
+
 export function validateBuildAlong(copy: BuildAlongCopy) {
+  buildAlongSearchMetadata(copy);
   if (/[$£€]\s*\d/.test(JSON.stringify(copy))) {
     throw new Error("Build-Along prices must use code-owned tokens");
   }

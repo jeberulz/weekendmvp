@@ -12,6 +12,8 @@ const question = text("Question");
 const faqAnswer = fields.object({ question, answer: body });
 
 export const buildAlongFields = {
+  seoTitle: text("Search title · keep {eventTitle}"),
+  seoDescription: text("Search description · keep {durationHours}, {platform}, {sessionStart}, {standardPrice}, {seatCount}"),
   hero: fields.object({ eyebrow, title, accent, body }, { label: "Opening" }),
   included: fields.object({ title, accent, items: items("Included items") }, { label: "What's included" }),
   agenda: fields.object({

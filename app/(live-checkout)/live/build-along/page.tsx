@@ -11,7 +11,7 @@ import { TicketCheckoutButton } from "@/components/live/TicketCheckoutButton";
 import { WhenConvexReady } from "@/components/platform/client-gates";
 import { Em } from "@/components/home/ui";
 import { JsonLd } from "@/components/primitives/JsonLd";
-import { readBuildAlong } from "@/lib/landing/read-build-along";
+import { buildAlongSearchMetadata, readBuildAlong } from "@/lib/landing/read-build-along";
 import { SUPPORT_EMAIL } from "@/lib/legal/support";
 import {
   BUILD_ALONG,
@@ -47,74 +47,75 @@ import {
   paidFaqItems,
 } from "./paid-data";
 
-const TITLE = "Weekend MVP Build-Along — Build it Saturday, ship it Sunday";
-const DESCRIPTION =
-  `A 2-hour live build-along on Zoom. Sat 14 Nov 2026, 15:00 GMT. You build your MVP while I build mine. $${BUILD_ALONG.standardUsd}. 20 seats. Replay included.`;
-
 export const instant = false;
 
-export const metadata: Metadata = {
-  title: { absolute: TITLE },
-  description: DESCRIPTION,
-  authors: [{ name: "John Iseghohi" }],
-  alternates: { canonical: "/live/build-along" },
-  openGraph: {
-    type: "website",
-    siteName: "Weekend MVP",
-    locale: "en_GB",
-    url: `${SITE}/live/build-along`,
-    title: TITLE,
-    description: DESCRIPTION,
-    images: [
-      {
-        url: `${SITE}/image/og-image.png`,
-        alt: "Weekend MVP Build-Along",
-        type: "image/png",
-        width: 1200,
-        height: 630,
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    site: "@weekendmvp",
-    title: TITLE,
-    description: DESCRIPTION,
-    images: [`${SITE}/image/og-image.png`],
-  },
-};
-
-const SCHEMA = buildGraph(
-  personSchema(),
-  organizationSchema(),
-  breadcrumbSchema([
-    { label: "Home", href: `${SITE}/` },
-    { label: "Live", href: `${SITE}/live` },
-    { label: "Build-Along", href: `${SITE}/live/build-along` },
-  ]),
-  {
-    "@type": "EducationEvent",
-    name: BUILD_ALONG.title,
-    description: DESCRIPTION,
-    startDate: new Date(BUILD_ALONG.startAt).toISOString(),
-    endDate: new Date(BUILD_ALONG.endAt).toISOString(),
-    eventAttendanceMode: "https://schema.org/OnlineEventAttendanceMode",
-    eventStatus: "https://schema.org/EventScheduled",
-    isAccessibleForFree: false,
-    location: {
-      "@type": "VirtualLocation",
+export async function generateMetadata(): Promise<Metadata> {
+  const { title, description } = buildAlongSearchMetadata(await getBuildAlongCopy());
+  return {
+    title: { absolute: title },
+    description,
+    authors: [{ name: "John Iseghohi" }],
+    alternates: { canonical: "/live/build-along" },
+    openGraph: {
+      type: "website",
+      siteName: "Weekend MVP",
+      locale: "en_GB",
       url: `${SITE}/live/build-along`,
+      title,
+      description,
+      images: [
+        {
+          url: `${SITE}/image/og-image.png`,
+          alt: "Weekend MVP Build-Along",
+          type: "image/png",
+          width: 1200,
+          height: 630,
+        },
+      ],
     },
-    organizer: { "@id": `${SITE}/#organization` },
-    offers: {
-      "@type": "Offer",
-      priceCurrency: "USD",
-      price: String(BUILD_ALONG.standardUsd),
-      availability: "https://schema.org/InStock",
-      url: `${SITE}/live/build-along#ticket`,
+    twitter: {
+      card: "summary_large_image",
+      site: "@weekendmvp",
+      title,
+      description,
+      images: [`${SITE}/image/og-image.png`],
     },
-  },
-);
+  };
+}
+
+function buildAlongSchema(description: string) {
+  return buildGraph(
+    personSchema(),
+    organizationSchema(),
+    breadcrumbSchema([
+      { label: "Home", href: `${SITE}/` },
+      { label: "Live", href: `${SITE}/live` },
+      { label: "Build-Along", href: `${SITE}/live/build-along` },
+    ]),
+    {
+      "@type": "EducationEvent",
+      name: BUILD_ALONG.title,
+      description,
+      startDate: new Date(BUILD_ALONG.startAt).toISOString(),
+      endDate: new Date(BUILD_ALONG.endAt).toISOString(),
+      eventAttendanceMode: "https://schema.org/OnlineEventAttendanceMode",
+      eventStatus: "https://schema.org/EventScheduled",
+      isAccessibleForFree: false,
+      location: {
+        "@type": "VirtualLocation",
+        url: `${SITE}/live/build-along`,
+      },
+      organizer: { "@id": `${SITE}/#organization` },
+      offers: {
+        "@type": "Offer",
+        priceCurrency: "USD",
+        price: String(BUILD_ALONG.standardUsd),
+        availability: "https://schema.org/InStock",
+        url: `${SITE}/live/build-along#ticket`,
+      },
+    },
+  );
+}
 
 function CheckList({
   items,
@@ -294,7 +295,8 @@ export default async function BuildAlongPage({
   await connection();
   const now = readLiveClockMs();
   const price = livePriceAt(now);
-  const seats = await loadSeatsInfo();
+  const [seats, copy] = await Promise.all([loadSeatsInfo(), getBuildAlongCopy()]);
+  const schema = buildAlongSchema(buildAlongSearchMetadata(copy).description);
   const phase = buildAlongPhase(now);
   const ended = phase === "ended";
   const soldOut = seats.soldOut && !ended && !thanks;
@@ -311,7 +313,7 @@ export default async function BuildAlongPage({
     return (
       <div className="mx-auto max-w-[720px] px-5 py-16 sm:px-10 sm:py-24">
         {signupRecorder}
-        <JsonLd schema={SCHEMA} />
+        <JsonLd schema={schema} />
         <p className="font-mono text-[11px] tracking-[0.08em] text-home-orange uppercase">
           You&apos;re in
         </p>
@@ -377,7 +379,7 @@ export default async function BuildAlongPage({
     return (
       <div className="mx-auto max-w-[720px] px-5 py-16 sm:px-10 sm:py-24">
         {signupRecorder}
-        <JsonLd schema={SCHEMA} />
+        <JsonLd schema={schema} />
         <h1 className="font-editorial text-[46px] leading-[1.02] font-medium tracking-[-0.02em] sm:text-[64px]">
           This build-along has <Em>ended.</Em>
         </h1>
@@ -413,7 +415,6 @@ export default async function BuildAlongPage({
     );
   }
 
-  const copy = await getBuildAlongCopy();
   const includedItems = copy.included.items.map(buildAlongText);
   const { hero, deal, agenda, included, forNotFor, ticket, guarantee, personalNote, faq, finalCta } = copy;
   const [earlyBirdLead, earlyBirdEnding] = ticket.earlyBirdNote.split("{earlyPrice}");
@@ -429,7 +430,7 @@ export default async function BuildAlongPage({
   return (
     <div>
       {signupRecorder}
-      <JsonLd schema={SCHEMA} />
+      <JsonLd schema={schema} />
 
       {/* Date + price bar */}
       <div className="bg-[#1A1814] text-[#F7F3EC]">
