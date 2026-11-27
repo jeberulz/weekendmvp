@@ -169,12 +169,11 @@ async function checkEditor(browser) {
   assert.equal(new URL(page.url()).pathname, `/admin/pages/singleton/${singleton}`);
   const original = await readFile(fixtureFile, "utf8");
   const baseline = JSON.parse(original);
-  const webinar = singleton === "live-48-hours";
-  assert.equal(await field.evaluate((input) => input.value), webinar ? baseline.hero.open.intro : baseline.seoTitle);
-  const editedTitle = "Smoke check " + randomUUID();
-  const edited = webinar
-    ? { ...baseline, hero: { ...baseline.hero, open: { ...baseline.hero.open, intro: editedTitle } } }
-    : { ...baseline, seoTitle: editedTitle };
+  const titleToken = singleton === "home" ? " {ideaCount}"
+    : ["live-48-hours", "live-build-along"].includes(singleton) ? " {eventTitle}" : "";
+  const editedTitle = "Smoke check " + randomUUID() + titleToken;
+  const edited = { ...baseline, seoTitle: editedTitle };
+  assert.equal(await field.evaluate((input) => input.value), baseline.seoTitle);
   try {
     await field.focus();
     await field.evaluate((input) => input.select());
