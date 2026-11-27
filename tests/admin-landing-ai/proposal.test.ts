@@ -3,6 +3,7 @@ import { expect, test, vi } from "vitest";
 import { beforeCopy, landingBlocks, landingPageOptions, type ExistingBlock } from "@/lib/landing-ai/blocks";
 import { validateProposal } from "@/lib/landing-ai/guard";
 import { generateProposal, type Model } from "@/lib/landing-ai/proposal";
+import homeProposal from "./fixtures/home-proposal.json";
 
 async function read(page: string): Promise<unknown> {
   return JSON.parse(await readFile(`content/landing-pages/${page}/index.json`, "utf8"));
@@ -23,7 +24,7 @@ test("lists supported editorial blocks for every landing singleton", async () =>
 });
 
 test("a fixture makes a read-only proposal for the selected block", async () => {
-  const home = await read("home");
+  const home = structuredClone(homeProposal);
   const beforeFile = JSON.stringify(home);
   const block = landingBlocks("home", home).find(({ id }) => id === "whatIs")!;
   const before = beforeCopy(block);
@@ -42,7 +43,7 @@ test("a fixture makes a read-only proposal for the selected block", async () => 
 });
 
 test("addition uses a chosen optional homepage block type and does not write", async () => {
-  const home = await read("home");
+  const home = structuredClone(homeProposal);
   const output = { title: "Before you start", items: ["Pick an idea.", "Write down the result you want."] };
   const model = vi.fn<Model>().mockResolvedValue({ output, usage });
   expect(await generateProposal({ page: "home", blockId: "add:checklist", action: "add" }, {
