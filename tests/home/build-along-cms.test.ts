@@ -3,7 +3,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import BuildAlongPage from "@/app/(live-checkout)/live/build-along/page";
+import { buildAlongText } from "@/app/(live-checkout)/live/build-along/paid-data";
+import * as buildAlongReader from "@/lib/landing/read-build-along";
 import { readBuildAlong, validateBuildAlong } from "@/lib/landing/read-build-along";
+import { withPublishedLanding } from "./fixtures/published-landing";
 import { BUILD_ALONG } from "@/lib/live/config";
 import confirmation from "./fixtures/wp104-build-along/wp104-pr8-paid-confirmation.json";
 import ended from "./fixtures/wp104-build-along/wp104-pr8-paid-ended.json";
@@ -50,14 +53,19 @@ test.each([
   ["standard sold out", "2026-11-10T12:00:00Z", 20, "", soldStandard],
   ["workshop live sold out", "2026-11-14T15:30:00Z", 20, "", soldLive],
 ] as const)("preserves the published %s page and JSON-LD", async (_name, clock, sold, thanks, expected) => {
-  expect(inspect(await renderPage(clock, sold, thanks))).toEqual(expected);
+  await withPublishedLanding(readBuildAlong,
+    (copy) => vi.spyOn(buildAlongReader, "readBuildAlong").mockResolvedValue(copy),
+    async () => expect(inspect(await renderPage(clock, sold, thanks))).toEqual(expected),
+  );
 });
 
 test.each([
   ["2026-11-02T12:00:00Z", BUILD_ALONG.earlyBirdUsd],
   ["2026-11-10T12:00:00Z", BUILD_ALONG.standardUsd],
 ] as const)("renders purchasable tickets and code-owned pricing at %s", async (clock, amount) => {
+  const current = await readBuildAlong();
   const document = await renderPage(clock, 2);
+  expect(document.body.textContent).toContain(buildAlongText(current.hero.body));
   const ticket = document.querySelector("#ticket")!;
   expect(document.querySelectorAll("#ticket")).toHaveLength(1);
   expect(ticket.querySelector("button")?.textContent).toBe(`Get my ticket, $${amount}`);
