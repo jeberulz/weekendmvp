@@ -16,5 +16,6 @@
 ## PR C · Approve
 
 - Revalidate a proposal against the current baseline and the selected destination. Save locally or to a `content/` branch using the user's editor session. Reject stale input and all attempts to address the default branch.
+- Check a proposed page against the save rules before showing a preview. Recheck the current draft on approval.
 
 - Exercise generation, discard and approval through Chrome and the real Next route handlers using a loopback model fixture. Verify that approval alone changes the reviewed file.

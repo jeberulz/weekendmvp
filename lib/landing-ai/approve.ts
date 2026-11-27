@@ -1,11 +1,11 @@
 import { z } from "zod";
 import type { StorageMode } from "@/keystatic.config";
-import { beforeCopy, generateInput, landingBlocks, type Block, type Copy, type JsonPath } from "./blocks";
+import { beforeCopy, generateInput, landingBlocks } from "./blocks";
 import { copyDigest, openProposal } from "./draft";
 import { validateProposal } from "./guard";
 import { isSameOrigin, privateJson, privateNotFound } from "./http";
 import { DraftStorageError, type DraftStore } from "./storage";
-import { validateLandingDocument } from "./validate-document";
+import { buildLandingDraft } from "./validate-document";
 
 const approvalInput = generateInput.omit({ instruction: true }).extend({
   after: z.unknown(),
@@ -13,32 +13,6 @@ const approvalInput = generateInput.omit({ instruction: true }).extend({
 });
 
 type Destination = { mode: StorageMode; open(branch?: string): Promise<DraftStore> };
-
-function writeAt(document: unknown, path: JsonPath, text: string) {
-  let target = document;
-  for (const key of path.slice(0, -1)) {
-    if (!target || typeof target !== "object" || !Object.hasOwn(target, key)) throw new Error("Unknown copy field");
-    target = (target as Record<string | number, unknown>)[key];
-  }
-  const last = path[path.length - 1];
-  if (!target || typeof target !== "object" || !Object.hasOwn(target, last)) throw new Error("Unknown copy field");
-  (target as Record<string | number, unknown>)[last] = text;
-}
-
-function applyToDocument(document: unknown, block: Block, after: Copy) {
-  const next = structuredClone(z.record(z.string(), z.unknown()).parse(document));
-  if (block.kind === "add") {
-    const sections = z.array(z.unknown()).parse(next.additionalSections ?? []);
-    next.additionalSections = [...sections, { discriminant: block.type, value: after }];
-  } else {
-    for (const field of block.fields) {
-      const value = after[field.id];
-      if (typeof value !== "string") throw new Error("Invalid text change");
-      writeAt(next, field.path, value);
-    }
-  }
-  return next;
-}
 
 export async function handleApprove(
   request: Request,
@@ -67,8 +41,7 @@ export async function handleApprove(
         const after = validateProposal(block, input.after);
         if (copyDigest(after) !== signed.digest) return privateJson({ error: "The approved wording must match the preview." }, 422);
         if (signed.beforeDigest === signed.digest) return privateJson({ error: "The preview has no changes to save." }, 422);
-        next = applyToDocument(current.document, block, after);
-        validateLandingDocument(input.page, next);
+        next = buildLandingDraft(input.page, current.document, block, after);
       } catch {
         return privateJson({ error: "The proposal does not meet the page's editing rules." }, 422);
       }

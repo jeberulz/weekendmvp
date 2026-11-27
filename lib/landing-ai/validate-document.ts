@@ -10,7 +10,7 @@ import { validateLiveHub } from "@/lib/landing/read-live-hub";
 import { validateFreeWebinar } from "@/lib/landing/read-free-webinar";
 import { validateBuildAlong } from "@/lib/landing/read-build-along";
 import { validateHome } from "@/lib/landing/read-home";
-import type { LandingPageId } from "./blocks";
+import type { Block, Copy, JsonPath, LandingPageId } from "./blocks";
 
 const record = z.record(z.string(), z.unknown());
 
@@ -50,4 +50,31 @@ export function validateLandingDocument(page: LandingPageId, raw: unknown) {
     case "live-build-along": return validateBuildAlong(parsed as Parameters<typeof validateBuildAlong>[0]);
     case "home": return validateHome(parsed as Parameters<typeof validateHome>[0]);
   }
+}
+
+function writeAt(document: unknown, path: JsonPath, text: string) {
+  let target = document;
+  for (const key of path.slice(0, -1)) {
+    if (!target || typeof target !== "object" || !Object.hasOwn(target, key)) throw new Error("Unknown copy field");
+    target = (target as Record<string | number, unknown>)[key];
+  }
+  const last = path[path.length - 1];
+  if (!target || typeof target !== "object" || !Object.hasOwn(target, last)) throw new Error("Unknown copy field");
+  (target as Record<string | number, unknown>)[last] = text;
+}
+
+export function buildLandingDraft(page: LandingPageId, document: unknown, block: Block, after: Copy) {
+  const next = structuredClone(record.parse(document));
+  if (block.kind === "add") {
+    const sections = z.array(z.unknown()).parse(next.additionalSections ?? []);
+    next.additionalSections = [...sections, { discriminant: block.type, value: after }];
+  } else {
+    for (const field of block.fields) {
+      const value = after[field.id];
+      if (typeof value !== "string") throw new Error("Invalid text change");
+      writeAt(next, field.path, value);
+    }
+  }
+  validateLandingDocument(page, next);
+  return next;
 }

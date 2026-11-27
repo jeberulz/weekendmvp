@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { beforeCopy, generateInput, landingBlocks, proposalSchema, type Copy, type LandingPageId } from "./blocks";
 import { assertEditorialInstruction, validateProposal } from "./guard";
+import { buildLandingDraft } from "./validate-document";
 import { landingVoice } from "./voice";
 
 export class ProposalRejected extends Error {}
@@ -26,7 +27,8 @@ export async function generateProposal(
   } catch {
     throw new ProposalRejected("Enhance requires source evidence for claims, testimonials and receipts.");
   }
-  const block = landingBlocks(input.page, await dependencies.read(input.page)).find(({ id }) => id === input.blockId);
+  const document = await dependencies.read(input.page);
+  const block = landingBlocks(input.page, document).find(({ id }) => id === input.blockId);
   if (!block || (input.action === "add") !== (block.kind === "add")) throw new ProposalRejected("Select a valid section for this action.");
   const before = beforeCopy(block);
   const { output, usage } = await dependencies.model({
@@ -37,10 +39,17 @@ export async function generateProposal(
     fields: block.kind === "edit" ? block.fields.map(({ id, label }) => ({ id, label })) : [],
     outputSchema: z.toJSONSchema(proposalSchema(block), { target: "draft-7" }),
   });
+  let after;
   try {
-    return { before, after: validateProposal(block, output), costEstimate: usage };
+    after = validateProposal(block, output);
   } catch (error) {
     if (error instanceof z.ZodError) throw error;
     throw new ProposalRejected("The proposal changed protected wording or introduced an unsupported claim.");
   }
+  try {
+    buildLandingDraft(input.page, document, block, after);
+  } catch {
+    throw new ProposalRejected("The proposal does not meet the page's editing rules.");
+  }
+  return { before, after, costEstimate: usage };
 }
