@@ -37,10 +37,12 @@ test("one CMS edit updates the visible FAQ and FAQPage while the idea count and 
     { name: question, acceptedAnswer: { text: answer } },
   ]);
   expect(graph.find((node: { "@type": string }) => node["@type"] === "SoftwareApplication").offers.price).toBe("0");
-  expect(document.querySelector('section[aria-labelledby="home-test-title"]')?.textContent).toContain("estimated at 11 hours");
+  const expectedEstimate = copy.weekendTest.closing.replace("{hours}", String(data.totals.averageHours));
+  expect(document.querySelector('section[aria-labelledby="home-test-title"]')?.textContent).toContain(expectedEstimate);
   const metadata = await generateMetadata();
-  expect(metadata.title).toEqual({ absolute: "Weekend MVP | 243 Startup Ideas You Can Build in a Weekend" });
-  expect(metadata.description).toMatch(/^243 researched startup ideas/);
+  const count = String(data.totals.ideas);
+  expect(metadata.title).toEqual({ absolute: copy.seoTitle.replace("{ideaCount}", count) });
+  expect(metadata.description).toBe(copy.seoDescription.replace("{ideaCount}", count));
 });
 
 test("the homepage requires the live tokens in metadata and the build estimate", async () => {

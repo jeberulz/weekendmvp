@@ -64,3 +64,8 @@
 - Capture the published homepage, original FAQ graph and metadata before the reader switch. Preserve all eleven sections, dynamic idea selection, count, audience and library rows, the gated signup action and section anchors.
 - Move the editorial copy into the home singleton. Preserve the idea-count and estimate tokens, and use the same CMS FAQ in the public page and FAQPage schema.
 - Verify both visual widths and the frozen HTML and graph. Keep the live editorial visibility overlay per request. Validate a browser editor save and the full test suite.
+
+## PRs 2–9 · Publishable copy
+
+- Render historical parity checks from frozen Keystatic entries. Exercise each current entry with independent tests for links, tokens, data, or page behavior.
+- Verify ordinary copy edits against the default test suite before setting each stage up for hosted review.
