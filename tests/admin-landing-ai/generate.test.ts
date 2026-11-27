@@ -4,6 +4,7 @@ import { beforeCopy, landingBlocks, type LandingPageId } from "@/lib/landing-ai/
 import { handleGenerate } from "@/lib/landing-ai/generate";
 import { createPreviewLimiter } from "@/lib/landing-ai/rate-limit";
 import type { Model } from "@/lib/landing-ai/proposal";
+import homeProposal from "./fixtures/home-proposal.json";
 
 const origin = "http://127.0.0.1:3000";
 const input = { page: "home", blockId: "hero", action: "rewrite" };
@@ -20,7 +21,7 @@ function request(body: unknown = input, source = origin) {
 async function setup() {
   const path = "content/landing-pages/home/index.json";
   const original = await readFile(path, "utf8");
-  const document = JSON.parse(original);
+  const document = structuredClone(homeProposal);
   const block = landingBlocks("home", document).find(({ id }) => id === "hero")!;
   const before = beforeCopy(block);
   const after = { ...before, "hero.intro": "Build a small idea with your usual AI tools." };
