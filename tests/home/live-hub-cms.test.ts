@@ -3,7 +3,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import LiveHub, { generateMetadata } from "@/app/(marketing)/live/page";
+import * as liveHubReader from "@/lib/landing/read-live-hub";
 import { readLiveHub, validateLiveHub } from "@/lib/landing/read-live-hub";
+import { withPublishedLanding } from "./fixtures/published-landing";
+import { liveHubText } from "@/lib/landing/live-hub-schedule";
 import { NEXT_BUILD_ALONG } from "@/lib/live/config";
 import published from "./fixtures/wp104-live-hub/published-ended.json";
 
@@ -29,15 +32,23 @@ function inspect(html: string) {
   };
 }
 
-test("renders the published Live hub ended state from Keystatic without adding JSON-LD", async () => {
+test("renders the published Live hub ended state from the frozen entry", async () => {
+  await withPublishedLanding(readLiveHub,
+    (copy) => vi.spyOn(liveHubReader, "readLiveHub").mockResolvedValue(copy),
+    async () => expect(inspect(renderToStaticMarkup(await LiveHub()))).toEqual(published),
+  );
+});
+
+test("renders the current Live hub with its code-owned next session and no JSON-LD", async () => {
+  const current = await readLiveHub();
   const html = renderToStaticMarkup(await LiveHub());
-  expect(inspect(html)).toEqual(published);
-  expect(html).toContain(NEXT_BUILD_ALONG.label);
+  const view = inspect(html);
+  expect(view.sections[0].text).toContain(current.hero.intro.replace(/\s+/g, " ").trim());
+  expect(view.sections.some(({ text }) => text.includes(NEXT_BUILD_ALONG.label))).toBe(true);
+  expect(view.jsonLd).toEqual([]);
   const metadata = await generateMetadata();
   expect(metadata.alternates).toEqual({ canonical: "/live" });
-  expect(metadata.description).toBe(
-    "Free and paid live sessions where we take one idea from a page to a live link. Free webinar Sat 31 Oct, build-along Sat 14 Nov. Times in GMT.",
-  );
+  expect(metadata.description).toBe(liveHubText(current.seoDescription));
 });
 
 test("requires the local time and next-session tokens after editorial changes", async () => {
