@@ -66,6 +66,34 @@ test("requests to invent a testimonial stop before reading the page or calling a
 });
 
 test.each([
+  ["removes", "the workshop date"],
+  ["renames", "[[WORKSHOP_DATE]]"],
+  ["duplicates", "[[DATE]] [[DATE]]"],
+])("the Dare preview rejects a rewrite that %s a draft placeholder", async (_, replacement) => {
+  const dare = await read("dare");
+  const block = landingBlocks("dare", dare).find(({ id }) => id === "timezones")!;
+  const before = beforeCopy(block);
+  const source = String(before["timezones.remainder"]);
+  expect(source).toContain("[[DATE]]");
+  const after = { ...before, "timezones.remainder": source.replaceAll("[[DATE]]", replacement) };
+  const model = vi.fn<Model>().mockResolvedValue({ output: after, usage });
+  await expect(generateProposal({ page: "dare", blockId: block.id, action: "rewrite" }, {
+    read: async () => dare, model,
+  })).rejects.toThrow("protected wording");
+});
+
+test("the Dare preview accepts new wording around an unchanged draft placeholder", async () => {
+  const dare = await read("dare");
+  const block = landingBlocks("dare", dare).find(({ id }) => id === "timezones")!;
+  const before = beforeCopy(block);
+  const after = { ...before, "timezones.remainder": `Check the schedule below. ${before["timezones.remainder"]}` };
+  const model = vi.fn<Model>().mockResolvedValue({ output: after, usage });
+  await expect(generateProposal({ page: "dare", blockId: block.id, action: "rewrite" }, {
+    read: async () => dare, model,
+  })).resolves.toEqual({ before, after, costEstimate: usage });
+});
+
+test.each([
   ["{ideaCount}", "{ideas}"],
   ["$29", "$39"],
   ["20 seats", "19 seats"],

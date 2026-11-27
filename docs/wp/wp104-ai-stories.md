@@ -4,6 +4,7 @@
 
 - Mount Enhance at `/admin/pages/enhance` with the existing operator check. Keep the Keystatic catch-all and its OAuth paths intact.
 - Reuse the page singleton schemas to offer section-level editorial fields. Preserve structure, identifiers, live tokens, fixed language and code-owned values.
+- Preserve Dare's bracketed draft placeholders when previewing copy changes.
 - Support adding optional editorial notes and checklists to the homepage. Leave the original rendered section sequence intact when the optional list is empty.
 - Exercise the before/after contract with fixture responses. Keep model calls and writes outside this slice.
 

@@ -3,6 +3,7 @@ import { lockedLines } from "./voice";
 
 const protectedFacts = [
   /\{\{?[^{}\n]+\}\}?/g,
+  /\[\[[A-Za-z][A-Za-z0-9_-]*\]\]/g,
   /https?:\/\/[^\s<>]+|mailto:[^\s<>]+|(?:^|(?<=\s|\())\/[a-z0-9][\w/?#=&.%+-]*/g,
   /\b[^\s@]+@[a-z\d.-]+\.[a-z]{2,}\b/gi,
   /[$£€]\s*\d+(?:[,.]\d+)*(?:\s*(?:USD|GBP|EUR|\/mo(?:nth)?))?/gi,
