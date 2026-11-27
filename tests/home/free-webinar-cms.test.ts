@@ -3,8 +3,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
 import FreeWebinarPage from "@/app/(marketing)/live/48-hours/page";
-import { freeFaqItemsVisible } from "@/app/(marketing)/live/48-hours/free-data";
+import { freeFaqItemsVisible, freeWebinarText } from "@/app/(marketing)/live/48-hours/free-data";
+import * as freeWebinarReader from "@/lib/landing/read-free-webinar";
 import { readFreeWebinar, validateFreeWebinar } from "@/lib/landing/read-free-webinar";
+import { withPublishedLanding } from "./fixtures/published-landing";
 import { LIVE_ASSETS } from "@/lib/live/config";
 import ended from "./fixtures/wp104-free-webinar/ended.json";
 import open from "./fixtures/wp104-free-webinar/pre-sale.json";
@@ -48,7 +50,10 @@ describe.each(cases)("free webinar %s", (_name, clock, fallback, configured) => 
     vi.stubEnv("NEXT_PUBLIC_LIVE_YOUTUBE_URL", hasLinks ? "https://www.youtube.com/watch?v=fixtureLive" : "");
     vi.stubEnv("NEXT_PUBLIC_LIVE_YOUTUBE_REPLAY_URL", hasLinks ? "https://www.youtube.com/watch?v=fixtureReplay" : "");
     try {
-      expect(inspect(renderToStaticMarkup(await FreeWebinarPage()))).toEqual(hasLinks ? configured : fallback);
+      await withPublishedLanding(readFreeWebinar,
+        (copy) => vi.spyOn(freeWebinarReader, "readFreeWebinar").mockResolvedValue(copy),
+        async () => expect(inspect(renderToStaticMarkup(await FreeWebinarPage()))).toEqual(hasLinks ? configured : fallback),
+      );
     } finally {
       vi.unstubAllEnvs();
     }
@@ -58,16 +63,31 @@ describe.each(cases)("free webinar %s", (_name, clock, fallback, configured) => 
 test("the tools answer follows configured tools and the support link keeps its token", async () => {
   const copy = await readFreeWebinar();
   const tools = copy.faq.items.find((item) => item.discriminant === "tools");
-  expect(freeFaqItemsVisible(copy.faq).some((item) => item.question === tools?.value.question)).toBe(false);
+  if (!tools) throw new Error("Expected the tools FAQ");
   const saved = LIVE_ASSETS.toolList;
   try {
+    LIVE_ASSETS.toolList = [];
+    expect(freeFaqItemsVisible(copy.faq).some((item) => item.question === tools.value.question)).toBe(false);
     LIVE_ASSETS.toolList = ["Example editor", "Example runtime"];
-    expect(freeFaqItemsVisible(copy.faq).find((item) => item.question === tools?.value.question)?.answer)
-      .toContain("We'll use Example editor, Example runtime.");
+    expect(freeFaqItemsVisible(copy.faq).find((item) => item.question === tools.value.question)?.answer)
+      .toBe(freeWebinarText(tools.value.answer).replaceAll("{tools}", "Example editor, Example runtime"));
   } finally {
     LIVE_ASSETS.toolList = saved;
   }
   expect(() => validateFreeWebinar({
     ...copy, faq: { ...copy.faq, items: copy.faq.items.filter((item) => item.discriminant !== "support") },
   })).toThrow("{supportEmail}");
+});
+
+test("renders the current open-webinar copy and its registration destination", async () => {
+  runtime.clock = Date.parse("2026-10-30T12:00:00Z");
+  const copy = await readFreeWebinar();
+  vi.stubEnv("NEXT_PUBLIC_LIVE_LUMA_URL", "https://lu.ma/fixture-webinar");
+  try {
+    const view = inspect(renderToStaticMarkup(await FreeWebinarPage()));
+    expect(view.sections[0].text).toContain(freeWebinarText(copy.hero.open.body).replace(/\s+/g, " ").trim());
+    expect(view.sections.flatMap(({ links }) => links).some(([href]) => href === "https://lu.ma/fixture-webinar")).toBe(true);
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
