@@ -43,30 +43,43 @@ test("selecting a new section previews a fixture and discards it without writing
   expect(fetcher).toHaveBeenCalledOnce();
 });
 
-test("the branch and exact reviewed copy are submitted only when the operator approves", async () => {
+test("the panel reads the selected branch and refreshes its sections after approval", async () => {
   const after = { "hero.title": "Make a practical start" };
+  const draftOnly = { id: "additionalSections:editorialNote:1", label: "Editorial note", kind: "edit", characters: 40, fieldCount: 2 };
+  const savedChecklist = { id: "additionalSections:checklist:1", label: "Checklist", kind: "edit", characters: 61, fieldCount: 2 };
   const fetcher = vi.fn()
+    .mockResolvedValueOnce(Response.json({ blocks: [...pages[0].blocks, draftOnly] }))
     .mockResolvedValueOnce(Response.json({
       before: { "hero.title": "Make a start" }, after, approval: "signed-preview",
       costEstimate: { inputTokens: 23, outputTokens: 12 },
     }))
     .mockResolvedValueOnce(Response.json({
       saved: true, href: "/admin/pages/branch/content%2Fhome/singleton/home", branch: "content/home",
-    }));
+    }))
+    .mockResolvedValueOnce(Response.json({ blocks: [...pages[0].blocks, draftOnly, savedChecklist] }));
   vi.stubGlobal("fetch", fetcher);
   render(<EnhancePanel pages={pages} generationAvailable github />);
   expect(screen.queryByRole("button", { name: "Approve and save draft" })).toBeNull();
   fireEvent.change(screen.getByRole("textbox", { name: "Draft branch" }), { target: { value: "content/home" } });
-  fireEvent.click(screen.getByRole("button", { name: "Generate preview" }));
+  const generate = screen.getByRole<HTMLButtonElement>("button", { name: "Generate preview" });
+  expect(generate.disabled).toBe(true);
+  await screen.findByRole("option", { name: "Editorial note" });
+  expect(fetcher.mock.calls[0][0]).toBe("/api/admin/page-ai/catalog");
+  expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({ page: "home", branch: "content/home" });
+  fireEvent.click(generate);
   const approve = await screen.findByRole("button", { name: "Approve and save draft" });
-  expect(fetcher).toHaveBeenCalledOnce();
-  expect(JSON.parse(fetcher.mock.calls[0][1].body)).toMatchObject({ branch: "content/home" });
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(fetcher.mock.calls[1][1].body)).toMatchObject({ branch: "content/home" });
   fireEvent.click(approve);
-  expect(await screen.findByRole("status")).toBeDefined();
-  expect(screen.getByRole("link", { name: "Open in the page editor" }).getAttribute("href"))
+  const savedLink = await screen.findByRole("link", { name: "Open in the page editor" });
+  expect(savedLink.getAttribute("href"))
     .toBe("/admin/pages/branch/content%2Fhome/singleton/home");
-  expect(fetcher.mock.calls[1][0]).toBe("/api/admin/page-ai/approve");
-  expect(JSON.parse(fetcher.mock.calls[1][1].body)).toEqual({
+  expect(fetcher.mock.calls[2][0]).toBe("/api/admin/page-ai/approve");
+  expect(JSON.parse(fetcher.mock.calls[2][1].body)).toEqual({
     page: "home", blockId: "hero", action: "rewrite", branch: "content/home", after, approval: "signed-preview",
   });
+  await screen.findByRole("option", { name: "Checklist" });
+  fireEvent.change(screen.getByRole("combobox", { name: "Section" }), { target: { value: savedChecklist.id } });
+  expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Action" }).value).toBe("rewrite");
+  expect(fetcher.mock.calls[3][0]).toBe("/api/admin/page-ai/catalog");
 });

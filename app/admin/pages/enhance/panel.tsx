@@ -1,12 +1,13 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import type { PanelCatalog } from "@/lib/landing-ai/catalog-server";
 import type { Copy, LandingPageId } from "@/lib/landing-ai/blocks";
 import type { Usage } from "@/lib/landing-ai/proposal";
 import { estimatedUsd, estimateInputTokens, MAX_OUTPUT_TOKENS } from "@/lib/landing-ai/cost";
 
 type Preview = { before: Copy; after: Copy; costEstimate: Usage; approval?: string };
+type DraftCatalog = { key: string; blocks?: PanelCatalog[number]["blocks"]; error?: string };
 
 const actionLabels = [
   ["rewrite", "Rewrite"], ["freshen", "Freshen"], ["shorten", "Shorten"], ["add", "Add a section"],
@@ -14,6 +15,7 @@ const actionLabels = [
 
 const control = "mt-1 block w-full rounded-lg border border-neutral-300 bg-white p-2.5 font-normal";
 const button = "rounded-lg bg-neutral-900 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50";
+const catalogLoadError = "Draft sections could not be loaded.";
 
 const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 6 });
 
@@ -27,21 +29,60 @@ export function EnhancePanel({ pages, generationAvailable, github = false }: {
   github?: boolean;
 }) {
   const [page, setPage] = useState<LandingPageId>(pages[0].id);
-  const [blockId, setBlockId] = useState(pages[0].blocks[0]?.id ?? "");
-  const [action, setAction] = useState("rewrite");
+  const [blockId, setBlockId] = useState("");
+  const [editAction, setEditAction] = useState("rewrite");
   const [instruction, setInstruction] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState("");
   const [branch, setBranch] = useState("");
+  const [draftCatalog, setDraftCatalog] = useState<DraftCatalog | null>(null);
+  const [catalogVersion, setCatalogVersion] = useState(0);
   const [saved, setSaved] = useState<{ href: string; branch: string | null } | null>(null);
   const [busy, setBusy] = useState<"generate" | "approve" | null>(null);
 
-  const blocks = pages.find(({ id }) => id === page)?.blocks ?? [];
-  const selected = blocks.find(({ id }) => id === blockId);
+  const draftBranch = github ? branch.trim() : "";
+  const loadDraft = github ? Boolean(draftBranch) : catalogVersion > 0;
+  const catalogKey = JSON.stringify([page, draftBranch, catalogVersion]);
+  const currentCatalog = draftCatalog?.key === catalogKey ? draftCatalog : null;
+  const blocks = loadDraft ? currentCatalog?.blocks ?? [] : pages.find(({ id }) => id === page)?.blocks ?? [];
+  const selected = blocks.find(({ id }) => id === blockId) ?? blocks[0];
+  const action = selected?.kind === "add" ? "add" : editAction;
   const inputEstimate = estimateInputTokens(selected?.characters ?? 0, selected?.fieldCount ?? 0, instruction.length);
   const maximumEstimate = estimatedUsd(inputEstimate, MAX_OUTPUT_TOKENS);
 
-  const selection = { page, blockId, action, ...(github ? { branch: branch.trim() } : {}) };
+  const selection = { page, blockId: selected?.id ?? "", action, ...(github ? { branch: draftBranch } : {}) };
+  const canGenerate = generationAvailable && Boolean(selected) && (!github || Boolean(draftBranch));
+
+  useEffect(() => {
+    if (!loadDraft) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch("/api/admin/page-ai/catalog", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ page, ...(draftBranch ? { branch: draftBranch } : {}) }),
+          signal: controller.signal,
+        });
+        const data = await response.json().catch(() => null);
+        if (controller.signal.aborted) return;
+        if (!response.ok || !Array.isArray(data?.blocks)) {
+          const error = typeof data?.error === "string" ? data.error : catalogLoadError;
+          setDraftCatalog({ key: catalogKey, error });
+          return;
+        }
+        setDraftCatalog({ key: catalogKey, blocks: data.blocks });
+      } catch {
+        if (!controller.signal.aborted) {
+          setDraftCatalog({ key: catalogKey, error: catalogLoadError });
+        }
+      }
+    }, draftBranch ? 300 : 0);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [catalogKey, draftBranch, loadDraft, page]);
 
   function clearReview() {
     setPreview(null);
@@ -51,14 +92,15 @@ export function EnhancePanel({ pages, generationAvailable, github = false }: {
 
   function choosePage(id: LandingPageId) {
     setPage(id);
-    setBlockId(pages.find((entry) => entry.id === id)?.blocks[0]?.id ?? "");
-    setAction("rewrite");
+    setDraftCatalog(null);
+    setBlockId("");
+    setEditAction("rewrite");
     clearReview();
   }
 
   async function generate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!generationAvailable || !selected || busy) return;
+    if (!canGenerate || busy) return;
     setBusy("generate");
     clearReview();
     try {
@@ -97,6 +139,7 @@ export function EnhancePanel({ pages, generationAvailable, github = false }: {
       }
       setSaved({ href: data.href, branch: data.branch });
       setPreview(null);
+      setCatalogVersion((version) => version + 1);
     } catch {
       setError("The save could not be confirmed. Check the draft in the editor before trying again.");
     } finally {
@@ -117,10 +160,9 @@ export function EnhancePanel({ pages, generationAvailable, github = false }: {
             </label>
             <label className="text-sm font-semibold">
               Section
-              <select className={control} value={blockId} onChange={(event) => {
-                const id = event.target.value;
-                setBlockId(id);
-                setAction(blocks.find((block) => block.id === id)?.kind === "add" ? "add" : "rewrite");
+              <select className={control} value={selected?.id ?? ""} disabled={!selected} onChange={(event) => {
+                setBlockId(event.target.value);
+                setEditAction("rewrite");
                 clearReview();
               }}>
                 {blocks.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
@@ -128,7 +170,7 @@ export function EnhancePanel({ pages, generationAvailable, github = false }: {
             </label>
             <label className="text-sm font-semibold">
               Action
-              <select className={control} value={action} onChange={(event) => { setAction(event.target.value); clearReview(); }}>
+              <select className={control} value={action} disabled={!selected} onChange={(event) => { setEditAction(event.target.value); clearReview(); }}>
                 {actionLabels.filter(([value]) => (value === "add") === (selected?.kind === "add")).map(([value, label]) =>
                   <option key={value} value={value}>{label}</option>)}
               </select>
@@ -138,8 +180,26 @@ export function EnhancePanel({ pages, generationAvailable, github = false }: {
             <div className="text-sm">
               <label htmlFor="draft-branch" className="font-semibold">Draft branch</label>
               <input id="draft-branch" className={control} value={branch} placeholder="content/home-refresh" required maxLength={120}
-                onChange={(event) => { setBranch(event.target.value); clearReview(); }} aria-describedby="draft-branch-help" />
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setBranch(next);
+                  if (next.trim() !== draftBranch) {
+                    setDraftCatalog(null);
+                    setBlockId("");
+                    setEditAction("rewrite");
+                    clearReview();
+                  }
+                }} aria-describedby="draft-branch-help" />
               <p id="draft-branch-help" className="mt-1 text-neutral-600">Use a content/ branch. Approval can create it if it does not exist.</p>
+            </div>
+          )}
+          {loadDraft && !currentCatalog && <p role="status" className="text-sm text-neutral-600">Loading draft sections…</p>}
+          {currentCatalog?.error && (
+            <div className="text-sm">
+              <p role="alert" className="text-red-900">{currentCatalog.error}</p>
+              <button type="button" className="mt-1 font-semibold underline" onClick={() => setCatalogVersion((version) => version + 1)}>
+                Retry loading sections
+              </button>
             </div>
           )}
           <label className="block text-sm font-semibold">
@@ -151,7 +211,7 @@ export function EnhancePanel({ pages, generationAvailable, github = false }: {
               ? `Estimated usage: about ${inputEstimate} input tokens and up to ${MAX_OUTPUT_TOKENS} output tokens (about ${dollars.format(maximumEstimate)} at that cap).`
               : "Generation is unavailable until a provider is configured."}
           </p>
-          <button className={button} type="submit" disabled={!generationAvailable || !selected || (github && !branch.trim())} aria-describedby="preview-cost">
+          <button className={button} type="submit" disabled={!canGenerate} aria-describedby="preview-cost">
             {busy === "generate" ? "Generating…" : "Generate preview"}
           </button>
         </fieldset>

@@ -120,6 +120,7 @@ async function checkRefusals() {
     }
     await checkStatus("/api/keystatic/tree", 404, token);
     await checkStatus("/api/keystatic/update", 404, token, "POST");
+    await checkStatus("/api/admin/page-ai/catalog", 404, token, "POST");
     await checkStatus("/api/admin/page-ai/generate", 404, token, "POST");
     await checkStatus("/api/admin/page-ai/approve", 404, token, "POST");
     await checkStatus("/api/keystatic/github/login", 404, token, "POST");
@@ -153,12 +154,16 @@ async function checkEnhanceReview(page, unchanged, approved) {
 
   await generate();
   const save = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/admin/page-ai/approve");
+  const catalog = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/admin/page-ai/catalog");
   const approve = await page.waitForSelector('section[aria-label="Draft preview"] button:first-of-type', { visible: true });
   assert.equal(await approve.evaluate((button) => button.textContent), "Approve and save draft");
   await approve.press("Enter");
   assert.equal((await save).status(), 200);
   assert.deepEqual(JSON.parse(await readFile(fixtureFile, "utf8")), approved);
   assert.equal(modelCalls, 2, "Only the two previews should call the model");
+  const refreshed = await catalog;
+  assert.equal(refreshed.status(), 200);
+  assert((await refreshed.json()).blocks.some(({ id }) => id === "whatIs"), "The saved draft's sections reload");
 
   const reopened = await page.waitForSelector('main a[href="/admin/pages/singleton/home"]', { visible: true });
   await page.goto(await reopened.evaluate((link) => link.href), { waitUntil: "domcontentloaded" });
