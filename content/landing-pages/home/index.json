@@ -182,7 +182,19 @@
     "biography": "Founder, Weekend MVP · runs a community of 400+ weekend builders",
     "link": "More about John"
   },
-  "additionalSections": [],
+  "additionalSections": [
+    {
+      "discriminant": "checklist",
+      "value": {
+        "title": "Before you build",
+        "items": [
+          "Write down the problem in one or two plain sentences. Keep it to the person who has it, and what gets in their way.",
+          "Ask someone how they solve that problem today. Listen for the steps they already take, and the workarounds they have settled on.",
+          "Check your notes against what you heard. If they do not match, change the notes before you open an editor."
+        ]
+      }
+    }
+  ],
   "finalCall": {
     "title": "Pick an idea.",
     "accent": "Build it this weekend.",
