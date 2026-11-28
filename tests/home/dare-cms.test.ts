@@ -7,8 +7,8 @@ import DarePage, { generateMetadata } from "@/app/(marketing)/dare/page";
 import { dareTicketLines } from "@/app/(marketing)/dare/dare-data";
 import * as dareReader from "@/lib/landing/read-dare";
 import { mapDare, readDare } from "@/lib/landing/read-dare";
-import { withPublishedLanding } from "./fixtures/published-landing";
-import { dareText } from "@/lib/landing/dare-offer";
+import { publishedLandingRoot, withPublishedLanding } from "./fixtures/published-landing";
+import { dareText, DURATION_MINUTES, PRICE_USD, usd } from "@/lib/landing/dare-offer";
 import published from "./fixtures/wp104-dare/published-page.json";
 
 vi.mock("@/lib/fonts", () => ({ newsreader: { variable: "newsreader-test" } }));
@@ -49,6 +49,40 @@ test("keeps the current draft noindex with its canonical route", async () => {
 test.runIf(process.env.CHECK_BUILT_GUIDE === "1")("keeps the current draft and noindex in the production HTML", async () => {
   const current = inspect(renderToStaticMarkup(await DarePage()));
   expect(inspect(readFileSync(".next/server/app/dare.html", "utf8"))).toEqual({ ...current, robots: "noindex, nofollow" });
+});
+
+test("renders code-owned offer tokens in edited ticket, value stack and waitlist text", async () => {
+  const { copy } = await readDare(publishedLandingRoot);
+  const draft = mapDare({
+    ...copy,
+    ticket: {
+      ...copy.ticket, eyebrow: "Admission at {price}", ending: "for {duration} minutes",
+      intro: "Join for {price}.", introAccent: "Make progress in {duration} minutes.",
+      note: "A {price} workshop.", lengthLabel: "The {duration}-minute session",
+    },
+    sections: copy.sections.map((section) => section.discriminant === "valueStack" ? {
+      ...section,
+      value: {
+        ...section.value, eyebrow: "Available for {price}", preamble: "The bundle is worth {approxValue}.",
+        workshop: { ...section.value.workshop, title: "Workshop for {price}", accent: "in {duration} minutes",
+          ticketLabel: "Workshop admission at {price}" },
+      },
+    } : section),
+    seatSection: { ...copy.seatSection, eyebrow: "The {price} waitlist", title: "Get started for {price}", accent: "in {duration} minutes" },
+  });
+  const reader = vi.spyOn(dareReader, "readDare").mockResolvedValue(draft);
+  try {
+    const { sections } = inspect(renderToStaticMarkup(await DarePage()));
+    const text = sections.map((section) => section.text).join(" ");
+    expect(text).toContain(`Join for ${usd(PRICE_USD)}.`);
+    expect(text).toContain(`A ${usd(PRICE_USD)} workshop.`);
+    expect(text).toContain(`Workshop admission at ${usd(PRICE_USD)}`);
+    expect(text).toContain(dareText("The bundle is worth {approxValue}."));
+    expect(text).toContain(`Get started for ${usd(PRICE_USD)} in ${DURATION_MINUTES} minutes`);
+    expect(text).not.toMatch(/\{(?:price|approxValue|duration)\}/);
+  } finally {
+    reader.mockRestore();
+  }
 });
 
 test("edits ticket labels and section order without accepting a replacement for the draft date", async () => {

@@ -133,7 +133,7 @@ function renderSection(section: DareSection) {
     case "valueStack":
       return (
         <WorkshopValueStack
-          eyebrow={value.eyebrow}
+          eyebrow={dareText(value.eyebrow)}
           eyebrowColorClass="text-neutral-600"
           headingWeight="semibold"
           itemBodyColorClass="text-neutral-600"
@@ -146,7 +146,7 @@ function renderSection(section: DareSection) {
           strikeDecorationClass="decoration-[#1D4ED8]/70"
           ctaHref="#seat"
           ctaLabel="Save my seat · $29"
-          totalPreamble={value.preamble}
+          totalPreamble={dareText(value.preamble)}
         />
       );
     case "proof":
@@ -183,13 +183,13 @@ export default async function DarePage() {
         {sections.map((section) => <Fragment key={section.discriminant}>{renderSection(section)}</Fragment>)}
 
         <WorkshopTicket
-          eyebrow={ticket.eyebrow}
+          eyebrow={dareText(ticket.eyebrow)}
           eyebrowColorClass="text-neutral-600"
           headingWeight="semibold"
           heading={
             <>
               <DareHeading title={ticket.title} accent={ticket.accent} />{" "}
-              {ticket.ending}
+              {dareText(ticket.ending)}
             </>
           }
           stubLabel="Admission · DARE Live №01"
@@ -204,9 +204,9 @@ export default async function DarePage() {
           }
           brandSub={
             <>
-              {ticket.intro}{" "}
+              {dareText(ticket.intro)}{" "}
               <span className="accent-italic text-[#1E40AF]">
-                {ticket.introAccent}
+                {dareText(ticket.introAccent)}
               </span>
             </>
           }
@@ -221,7 +221,7 @@ export default async function DarePage() {
               <span className="line-through">{usd(STACK_VALUE_USD)}</span> value · 2 bonuses (live)
             </>
           }
-          footerNote={ticket.note}
+          footerNote={dareText(ticket.note)}
           ctaHref="#seat"
           ctaLabel="Save my seat · $29"
           fineprint="DARE·26·S0001 · Bring one idea"

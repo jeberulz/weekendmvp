@@ -83,11 +83,11 @@ export function dareValueStack(copy: DareBlock<"valueStack">): WorkshopValueItem
       number: String(index + 1).padStart(2, "0"),
       title: (
         <h3 className="text-lg font-semibold">
-          {title}
+          {dareText(title)}
           {accent ? (
             <>
               {" "}
-              <span className="accent-italic text-neutral-500 font-normal">{accent}</span>
+              <span className="accent-italic text-neutral-500 font-normal">{dareText(accent)}</span>
             </>
           ) : null}
         </h3>
@@ -103,19 +103,19 @@ export function dareValueStack(copy: DareBlock<"valueStack">): WorkshopValueItem
 
 export function dareTicketDetails(copy: DareCopy["ticket"]): WorkshopTicketDetail[] {
   return [
-    { label: copy.dateLabel, value: "[[DATE]]" },
+    { label: dareText(copy.dateLabel), value: "[[DATE]]" },
     {
-      label: copy.startLabel,
+      label: dareText(copy.startLabel),
       value: <>[[TIME]] <span className="accent-italic text-neutral-500">[[TZ]]</span></>,
     },
-    { label: copy.lengthLabel, value: `${DURATION_MINUTES} min + Q&A` },
-    { label: copy.formatLabel, value: "Live on Zoom" },
+    { label: dareText(copy.lengthLabel), value: `${DURATION_MINUTES} min + Q&A` },
+    { label: dareText(copy.formatLabel), value: "Live on Zoom" },
   ];
 }
 
 export function dareTicketLines(copy: DareBlock<"valueStack">): WorkshopTicketLine[] {
   return includes.map(({ key, amount, bonus }) => ({
-    label: copy[key].ticketLabel,
+    label: dareText(copy[key].ticketLabel),
     value: amount === null ? "—" : usd(amount),
     rowColorClass: bonus ? "text-[#1E40AF]" : undefined,
   }));
@@ -331,13 +331,13 @@ export function DareSeatSection({ copy, formSlot }: {
           ></span>
           <span className="sr-only">Live:</span>
           <span className="font-mono-eyebrow text-[11px] uppercase text-neutral-300">
-            {copy.eyebrow}
+            {dareText(copy.eyebrow)}
           </span>
         </div>
         <h2 className="text-4xl md:text-5xl font-semibold tracking-tight">
-          {copy.title}{" "}
+          {dareText(copy.title)}{" "}
           <span className="accent-italic text-[#A7C0F2] font-normal">
-            {copy.accent}
+            {dareText(copy.accent)}
           </span>
         </h2>
         <p className="mt-4 text-neutral-300">
