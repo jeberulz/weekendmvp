@@ -257,7 +257,8 @@ export default defineSchema({
 
   account_beehiiv_sync: defineTable({
     signupOptInAt: v.optional(v.number()),
-    consentVersion: v.optional(v.literal("signup-newsletter-v1")),
+    consentVersion: v.optional(v.union(v.literal("signup-newsletter-v1"), v.literal("settings-newsletter-v1"))),
+    settingsDeclinedAt: v.optional(v.number()),
     importSubmitted: v.optional(v.boolean()),
     userId: v.id("users"),
     email: v.string(),

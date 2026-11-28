@@ -180,3 +180,20 @@ test("a verified opt-in racing an existing lookup is queued once and audited", a
   const row = await t.run(ctx => ctx.db.query("account_beehiiv_sync").unique());
   expect(row).toMatchObject({ consentVersion: "signup-newsletter-v1", attempts: 1 });
 });
+
+test("Settings records the signed-in member’s choice and queues one silent import", async () => {
+  const t = convexTest(schema, modules);
+  const userId = await t.run(ctx => ctx.db.insert("users", { email: "settings@example.test", emailVerificationTime: 1 }));
+  const auth = t.withIdentity({ subject: userId + "|session" });
+  await expect(t.mutation(api.accountBeehiiv.declinePreference, { unsubscribePublication: true })).rejects.toThrow("Verified account required");
+  await auth.mutation(api.accountBeehiiv.declinePreference, { unsubscribePublication: true });
+  expect(await t.mutation(internal.accountBeehiiv.claim, { userId })).toEqual({ email: "settings@example.test", declined: true });
+  await t.mutation(internal.accountBeehiiv.finish, { userId, outcome: "synced", result: "settings_off" });
+  await auth.mutation(api.accountBeehiiv.optInAtSignup, { source: "settings" });
+  await auth.mutation(api.accountBeehiiv.optInAtSignup, { source: "settings" });
+  const rows = await t.run(ctx => ctx.db.query("account_beehiiv_sync").collect());
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ userId, state: "pending", consentVersion: "settings-newsletter-v1" });
+  expect(rows[0].settingsDeclinedAt).toBeUndefined();
+  expect(await t.mutation(internal.accountBeehiiv.claim, { userId })).toMatchObject({ optedIn: true, importSubmitted: false });
+});
