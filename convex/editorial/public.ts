@@ -10,6 +10,16 @@ import { ConvexError } from "convex/values";
  * The only anonymous view of editorial content. A staged version is private
  * until the committed pointer and the editorial state agree on its release.
  * Legacy pages have no pointer and continue to use their checked-in MDX.
+ *
+ * WP112-S5: the anonymous view now carries the approved markdown so the
+ * public idea page can build the same public preview (Problem, Solution,
+ * Market Research, …) that legacy MDX ideas get from their file on disk.
+ * Trade-off, recorded deliberately: an anonymous API caller can read the
+ * full article text through this query. The rendered page still gates the
+ * full body behind sign-up (the anonymous branch renders EmailGate +
+ * IdeaPublicSummary, never the body) — the same boundary legacy MDX
+ * already has, since its full text is public in the git repo. The
+ * `visibility` query below still transfers no article text.
  */
 const released = v.object({
   state: v.literal("released"),
@@ -17,22 +27,20 @@ const released = v.object({
   releaseId: v.string(),
   artifactHash: v.string(),
   title: v.string(),
+  markdown: v.string(),
   metadata: metadataValidator,
   firstPublishedAt: v.union(v.string(), v.null()),
   updatedAt: v.string(),
 });
-const memberReleased = v.object({ ...released.fields, markdown: v.string() });
 
 const decision = v.union(
   v.object({ state: v.literal("legacy") }),
   v.object({ state: v.literal("removed") }),
   released,
 );
-const memberDecision = v.union(
-  v.object({ state: v.literal("legacy") }),
-  v.object({ state: v.literal("removed") }),
-  memberReleased,
-);
+// The member view carries the same released shape (markdown included);
+// the only difference is the auth gate in bySlugForMember.
+const memberDecision = decision;
 
 type Selection =
   | { state: "legacy" | "removed" }
@@ -98,6 +106,7 @@ export const bySlug = query({
       releaseId: version.releaseId,
       artifactHash: version.artifactHash,
       title: version.title,
+      markdown: version.markdown,
       metadata: version.metadata,
       firstPublishedAt: pointer.firstPublishedAt,
       updatedAt: pointer.updatedAt,

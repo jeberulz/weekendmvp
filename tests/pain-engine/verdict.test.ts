@@ -105,12 +105,14 @@ describe("writer — ideabrowser-inspired sections", () => {
   ]);
   const draft = writeDraft(cluster);
 
-  it("carries the scorecard, verdict and what-is-NOT-proven on every draft", () => {
+  it("carries the scorecard and verdict on every draft; what-is-NOT-proven stays in the review record (WP112-S4)", () => {
     expect(draft.mdx).toContain("### Scorecard");
     expect(draft.mdx).toContain(`Verdict: **${draft.scorecard.verdict}**`);
-    expect(draft.mdx).toContain("### What is NOT proven");
-    expect(draft.mdx).toContain("Paid-pilot evidence");
-    expect(draft.mdx).toContain("Keyword volume and growth");
+    // WP112-S4: the "What is NOT proven" section is reviewer material, not
+    // published copy — it lives in the draft record, not the markdown.
+    expect(draft.mdx).not.toContain("### What is NOT proven");
+    expect(draft.notProven.join(" ")).toContain("Paid-pilot evidence");
+    expect(draft.notProven.join(" ")).toContain("Keyword volume and growth");
     expect(draft.notProven.length).toBeGreaterThanOrEqual(4);
     expect(draft.scorecard.verdict).toBe("BUILD");
   });
@@ -137,10 +139,13 @@ describe("writer — ideabrowser-inspired sections", () => {
     expect(draft.biggestRisk.length).toBeGreaterThan(0);
   });
 
-  it("builds no value ladder and names no competitor when the evidence has neither", () => {
+  it("builds no value ladder and names no competitor when the evidence has neither (WP112-S4)", () => {
     expect(draft.prices).toEqual([]);
     expect(draft.statusQuoCompetitor).toBe("");
-    expect(draft.mdx).toContain("No real prices were found in the reports");
+    // WP112-S4: the Value ladder section is omitted entirely when there are
+    // no prices — no "no evidence-backed ladder to show" line in the copy.
+    expect(draft.mdx).not.toContain("### Value ladder");
+    expect(draft.mdx).not.toContain("No real prices were found in the reports");
     expect(draft.mdx).toContain("Manual work — no status-quo tool was named");
     expect(draft.gaps.join(" ")).toContain("value ladder");
   });

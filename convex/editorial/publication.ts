@@ -66,6 +66,42 @@ export async function stageRelease(ctx: MutationCtx, releaseId: string): Promise
   });
 }
 
+/** Pure projection of an approved revision onto the public `ideas` row. Kept
+ * separate from the mutation so the scores/category copy is unit-testable.
+ * A revision that carries scores has them copied to the public row so the
+ * card can show them; a revision without scores leaves the row unscored.
+ * Old sources, provenance and OG data are never carried over. */
+export function projectPublicIdeaRow(input: {
+  slug: string;
+  title: string;
+  description: string;
+  publishedAt: number;
+  category: string;
+  buildTime: string;
+  revenueGoal: string;
+  tools: string[];
+  audiences: string[];
+  scores?: { opportunity: number; pain: number; timing: number; builder_confidence: number };
+  markdown: string;
+}) {
+  return {
+    slug: input.slug,
+    title: input.title,
+    description: input.description,
+    publishedAt: input.publishedAt,
+    category: input.category,
+    buildTime: input.buildTime,
+    revenueGoal: input.revenueGoal,
+    applicationCategory: "BusinessApplication",
+    tools: input.tools,
+    audiences: input.audiences,
+    ...(input.scores ? { scores: input.scores } : {}),
+    bodyMode: "convex" as const,
+    body: input.markdown,
+    editorialVisibility: "live" as const,
+  };
+}
+
 /** One transaction after the core has committed a succeeded activation. */
 export async function activatePublicRelease(ctx: MutationCtx, releaseId: string): Promise<void> {
   const release = await ctx.db.query("editorial_releases")
@@ -101,23 +137,22 @@ export async function activatePublicRelease(ctx: MutationCtx, releaseId: string)
   const metadata = version.metadata;
   const publishedAt = Date.parse(idea.publication.firstPublishedAt ?? "") || Date.now();
   // Replace, preserving the document id used by saved member references. Old
-  // scores, sources, provenance and OG data must not be presented as evidence
-  // for a newly approved revision that did not contain those fields.
-  const projected = {
+  // sources, provenance and OG data must not be presented as evidence for a
+  // newly approved revision that did not contain those fields.
+  const projected = projectPublicIdeaRow({
     slug: idea.slug,
     title: version.title,
     description: metadata.description,
+    // Preserve the original publishedAt when the row already exists.
     publishedAt: row?.publishedAt ?? publishedAt,
     category: metadata.category,
     buildTime: metadata.buildTime,
     revenueGoal: metadata.revenueGoal,
-    applicationCategory: "BusinessApplication",
     tools: metadata.tools,
     audiences: metadata.audiences,
-    bodyMode: "convex" as const,
-    body: version.markdown,
-    editorialVisibility: "live" as const,
-  };
+    scores: metadata.scores,
+    markdown: version.markdown,
+  });
   const ideaId = row
     ? (await ctx.db.replace("ideas", row._id, projected), row._id)
     : await ctx.db.insert("ideas", projected);

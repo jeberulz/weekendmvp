@@ -33,6 +33,10 @@ export function toPublicIdea(idea: IdeaDoc): PublicIdea {
   const score = s
     ? Math.round(((s.opportunity + s.pain + s.timing + s.builder_confidence) / 4) * 10) / 10
     : null;
+  // Editorial ideas have no manifest entry, so no checked-in art. A live
+  // editorial idea gets the dynamic branded OG card (WP112-S2) instead of
+  // the placeholder band; legacy ideas without art keep art: null.
+  const isLiveEditorial = idea.bodyMode === "convex" && idea.editorialVisibility === "live";
   return {
     slug: idea.slug,
     title: idea.title,
@@ -47,7 +51,7 @@ export function toPublicIdea(idea: IdeaDoc): PublicIdea {
       : null,
     score,
     libraryNo: entry?.no ?? null,
-    art: entry?.art ? ogArtPath(idea.slug) : null,
+    art: entry?.art ? ogArtPath(idea.slug) : isLiveEditorial ? `/ideas/${idea.slug}/opengraph-image` : null,
   };
 }
 

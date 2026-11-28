@@ -176,7 +176,12 @@ test.each(["canonical", "staging"] as const)("an exact private revision is activ
   const pointerAfterRepeat = await t.run(async (ctx) => ctx.db.query("editorial_public_pointers")
     .withIndex("by_slug", (q) => q.eq("slug", record.brief.slug)).unique());
   expect(pointerAfterRepeat).toEqual(pointerAfterRecovery);
-  expect("markdown" in live).toBe(false);
+  // WP112-S5: the anonymous bySlug returns the approved markdown so the
+  // server can build the public preview (Problem/Solution teasers) for an
+  // editorial idea with no MDX file on disk. The rendered page still gates
+  // the full body behind sign-up; the public ideas row still omits it.
+  expect("markdown" in live).toBe(true);
+  if (live.state === "released") expect(live.markdown).toBe(checked.envelope.markdown);
   expect("body" in (await t.query(api.ideas.bySlug, { slug: record.brief.slug }))!).toBe(false);
   expect((await step("activating")).moved).toBe(false);
 
