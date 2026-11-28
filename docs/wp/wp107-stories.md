@@ -8,3 +8,7 @@
 ### Verified signup newsletter opt-in
 
 Offer the same optional, initially unchecked choice for Google and email signup. Record affirmative consent against the verified account. Import new opted-in addresses directly with confirmation and welcome delivery disabled. Preserve existing suppression and historical holds.
+
+### Communications in member settings
+
+Verified members can join Weekend MVP updates from Settings with either login method. Show the initial selection checked and require the dedicated Subscribe action. Show existing provider status, allow declining the offer, and disclose publication-wide unsubscribe scope.

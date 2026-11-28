@@ -2,7 +2,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { internalAction, internalMutation, mutation } from "./_generated/server";
+import { action, internalAction, internalMutation, internalQuery, mutation } from "./_generated/server";
 
 const MAX_ATTEMPTS = 5;
 const BASE_RETRY_MS = 60_000;
@@ -149,17 +149,18 @@ export async function syncBeehiivAccount(email: string, env: Env, transport: typ
 
 /** Record the checkbox choice only for the authenticated, verified address. */
 export const optInAtSignup = mutation({
-  args: {},
+  args: { source: v.optional(v.literal("settings")) },
   returns: v.null(),
-  handler: async (ctx) => {
+  handler: async (ctx, { source }) => {
     const userId = await getAuthUserId(ctx);
     const user = userId && await ctx.db.get("users", userId);
     if (!userId || !user?.email || !user.emailVerificationTime || user.isAnonymous ||
         user.accountClosureRequestedAt !== undefined) throw new Error("Verified account required");
     const row = await ctx.db.query("account_beehiiv_sync").withIndex("by_user", q => q.eq("userId", userId)).unique();
     if (row && row.email !== user.email) throw new Error("Account address changed");
-    if (row?.signupOptInAt) return null;
-    const consent = { signupOptInAt: Date.now(), consentVersion: "signup-newsletter-v1" as const };
+    if (row?.settingsDeclinedAt && (row.state === "processing" || row.state === "pending")) throw new Error("Preference update in progress");
+    if (row?.signupOptInAt && !row.settingsDeclinedAt && row.state !== "failed" && (source !== "settings" || row.state === "pending" || row.state === "processing")) return null;
+    const consent = { signupOptInAt: Date.now(), settingsDeclinedAt: undefined, consentVersion: source === "settings" ? "settings-newsletter-v1" as const : "signup-newsletter-v1" as const };
     if (row?.state === "processing") {
       // The existing worker will schedule the consented job when its lookup finishes.
       await ctx.db.patch("account_beehiiv_sync", row._id, consent);
@@ -175,7 +176,7 @@ export const optInAtSignup = mutation({
 
 export const claim = internalMutation({
   args: { userId: v.id("users") },
-  returns: v.union(v.object({ email: v.string(), optedIn: v.optional(v.boolean()), importSubmitted: v.optional(v.boolean()) }), v.null()),
+  returns: v.union(v.object({ email: v.string(), declined: v.optional(v.boolean()), optedIn: v.optional(v.boolean()), importSubmitted: v.optional(v.boolean()) }), v.null()),
   handler: async (ctx, { userId }) => {
     const row = await ctx.db.query("account_beehiiv_sync").withIndex("by_user", (q) => q.eq("userId", userId)).unique();
     if (!row || row.state === "synced" || row.state === "skipped" || row.state === "failed") return null;
@@ -196,6 +197,7 @@ export const claim = internalMutation({
     }
     await ctx.db.patch("account_beehiiv_sync", row._id, { state: "processing", attempts: row.attempts + 1, updatedAt: Date.now() });
     await ctx.scheduler.runAfter(LEASE_MS, internal.accountBeehiiv.sync, { userId });
+    if (row.settingsDeclinedAt) return { email: row.email, declined: true };
     return { email: row.email, ...(row.signupOptInAt ? { optedIn: true, importSubmitted: !!row.importSubmitted } : {}) };
   },
 });
@@ -211,7 +213,7 @@ export const finish = internalMutation({
   handler: async (ctx, { userId, outcome, result, processedOptIn }) => {
     const row = await ctx.db.query("account_beehiiv_sync").withIndex("by_user", (q) => q.eq("userId", userId)).unique();
     if (!row || row.state !== "processing") return null;
-    if (row.signupOptInAt && !processedOptIn) {
+    if (!row.settingsDeclinedAt && row.signupOptInAt && !processedOptIn) {
       await ctx.db.patch("account_beehiiv_sync", row._id, { state: "pending", attempts: 0, updatedAt: Date.now(), result: undefined });
       await ctx.scheduler.runAfter(0, internal.accountBeehiiv.sync, { userId });
       return null;
@@ -248,7 +250,7 @@ export const sync = internalAction({
   args: { userId: v.id("users") },
   returns: v.null(),
   handler: async (ctx, { userId }) => {
-    const claimed: { email: string; optedIn?: boolean; importSubmitted?: boolean } | null = await ctx.runMutation(internal.accountBeehiiv.claim, { userId });
+    const claimed: { email: string; declined?: boolean; optedIn?: boolean; importSubmitted?: boolean } | null = await ctx.runMutation(internal.accountBeehiiv.claim, { userId });
     if (!claimed) return null;
     try {
       // Convex exposes environment variables by name. They are not enumerable.
@@ -259,7 +261,7 @@ export const sync = internalAction({
         BEEHIIV_ACCOUNT_SEGMENT_ID: process.env.BEEHIIV_ACCOUNT_SEGMENT_ID,
         BEEHIIV_ACCOUNT_MODE: "existing_only",
       };
-      const outcome = await syncBeehiivAccount(claimed.email, config, fetch,
+      const outcome = claimed.declined ? await unsubscribeAccount(claimed.email) : await syncBeehiivAccount(claimed.email, config, fetch,
         claimed.optedIn ? { importSubmitted: !!claimed.importSubmitted } : undefined);
       await ctx.runMutation(internal.accountBeehiiv.finish, { userId, processedOptIn: claimed.optedIn, outcome: outcome.state, result: outcome.result });
     } catch (error) {
@@ -301,3 +303,79 @@ export const reconcileAccounts = internalMutation({
     return { counts, isDone, continueCursor };
   },
 });
+
+export const preferenceAccount = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const id = await getAuthUserId(ctx);
+    const user = id && await ctx.db.get("users", id);
+    if (!user?.email || !user.emailVerificationTime || user.isAnonymous || user.accountClosureRequestedAt !== undefined) {
+      throw new Error("Verified account required");
+    }
+    const row = await ctx.db.query("account_beehiiv_sync").withIndex("by_user", q => q.eq("userId", user._id)).unique();
+    return { email: user.email, declined: !!row?.settingsDeclinedAt,
+      pending: !!(row?.signupOptInAt || row?.settingsDeclinedAt) && (row.state === "pending" || row.state === "processing"),
+      failed: !!(row?.signupOptInAt || row?.settingsDeclinedAt) && row.state === "failed" };
+  },
+});
+
+async function preferenceLookup(email: string) {
+  const { key, publicationId, field } = requireConfig({
+    BEEHIIV_API_KEY: process.env.BEEHIIV_API_KEY, BEEHIIV_PUBLICATION_ID: process.env.BEEHIIV_PUBLICATION_ID,
+    BEEHIIV_ACCOUNT_FIELD: process.env.BEEHIIV_ACCOUNT_FIELD, BEEHIIV_ACCOUNT_MODE: "existing_only",
+  });
+  const base = "https://api.beehiiv.com/v2/publications/" + encodeURIComponent(publicationId);
+  const headers = { Authorization: "Bearer " + key, "Content-Type": "application/json" };
+  const response = await fetch(base + "/subscriptions/by_email/" + encodeURIComponent(email) + "?expand%5B%5D=custom_fields&expand%5B%5D=tags", { headers, signal: AbortSignal.timeout(15000) });
+  if (response.status === 404) return { base, headers, subscriber: null, marked: false };
+  if (!response.ok) throw new Error("Could not read newsletter preference");
+  const { data } = await response.json();
+  if (typeof data?.id !== "string" || typeof data.status !== "string" || data.email?.toLowerCase() !== email.toLowerCase()) throw new Error("Invalid newsletter record");
+  return { base, headers, subscriber: { id: data.id as string, status: data.status as string },
+    marked: data.custom_fields?.some((f: { name: string; value: unknown }) => f.name === field && f.value === "true") === true && data.tags?.includes(field?.toLowerCase()) === true };
+}
+
+type Preference = "new" | "off" | "active" | "existing" | "suppressed" | "pending" | "processing" | "failed";
+export const readPreference = action({
+  args: {},
+  handler: async (ctx): Promise<Preference> => {
+    const account = await ctx.runQuery(internal.accountBeehiiv.preferenceAccount, {});
+    if (account.pending) return "processing";
+    if (account.failed) return "failed";
+    const { subscriber, marked } = await preferenceLookup(account.email);
+    if (!subscriber) return account.declined ? "off" : "new";
+    if (subscriber.status === "active") return marked ? "active" : "existing";
+    if (["pending", "validating"].includes(subscriber.status)) return "pending";
+    return "suppressed";
+  },
+});
+
+export const declinePreference = mutation({
+  args: { unsubscribePublication: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { unsubscribePublication }) => {
+    const id = await getAuthUserId(ctx);
+    const user = id && await ctx.db.get("users", id);
+    if (!user?.email || !user.emailVerificationTime || user.isAnonymous || user.accountClosureRequestedAt !== undefined) throw new Error("Verified account required");
+    const row = await ctx.db.query("account_beehiiv_sync").withIndex("by_user", q => q.eq("userId", user._id)).unique();
+    if (row && row.email !== user.email) throw new Error("Account address changed");
+    if (row?.state === "processing" || (row?.state === "pending" && row.signupOptInAt)) throw new Error("Preference update in progress");
+    const now = Date.now();
+    const pending = { settingsDeclinedAt: now, state: unsubscribePublication ? "pending" as const : "synced" as const, result: unsubscribePublication ? undefined : "settings_off", attempts: 0, updatedAt: now };
+    if (row) await ctx.db.patch("account_beehiiv_sync", row._id, { ...pending, importSubmitted: undefined });
+    else await ctx.db.insert("account_beehiiv_sync", { ...pending, userId: user._id, email: user.email });
+    if (unsubscribePublication) await ctx.scheduler.runAfter(0, internal.accountBeehiiv.sync, { userId: user._id });
+    return null;
+  },
+});
+
+async function unsubscribeAccount(email: string): Promise<Outcome> {
+  const { base, headers, subscriber } = await preferenceLookup(email);
+  if (subscriber && ["active", "pending", "validating"].includes(subscriber.status)) {
+    const response = await fetch(base + "/subscriptions/" + encodeURIComponent(subscriber.id), {
+      method: "PATCH", headers, body: JSON.stringify({ unsubscribe: true }), signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) throw new SyncFailure(response.status === 429 || response.status >= 500, "unsubscribe_failed");
+  }
+  return { state: "synced", result: "settings_off" };
+}
