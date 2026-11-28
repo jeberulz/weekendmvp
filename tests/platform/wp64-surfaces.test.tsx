@@ -64,6 +64,8 @@ vi.mock("convex/react", async () => {
   return {
     useQuery: (query: FunctionReference<"query">, args?: unknown) =>
       args === "skip" ? undefined : convex.queries.get(getFunctionName(query)),
+    useAction: () => vi.fn(),
+    useMutation: () => vi.fn(),
     useConvexAuth: () => ({ isAuthenticated: true, isLoading: false }),
   };
 });
