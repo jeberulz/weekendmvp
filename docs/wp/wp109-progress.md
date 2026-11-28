@@ -33,3 +33,10 @@ Append-only progress log. Do not rely on chat history for project state.
   - The dashboard layout is a server component — the tracker goes in via `<WhenConvexReady>` exactly like `PreviewClaimRunner` in `DashboardPage`.
   - The opt-in page effect depends on `router`, so a test mock must return a stable router object.
 - Next: open the draft PR (snapshot-push; plain `git push` has no credential in this VM).
+
+## 2026-11-28 - Draft PR open
+
+- Rebased onto main cf3d825 (PR #372 merged mid-task; it did not touch these files); targeted tests re-run green after the rebase.
+- Pushed via the GitHub connector snapshot-push (branch `marley/lead-gen-events` created from current main; head verified cf3d825; new-file absence confirmed on main). Sync record saved next to the worktree.
+- Draft PR: https://github.com/jeberulz/weekendmvp/pull/374 — open, draft, 14 files, +532/−3, 1 commit (92d389f). Awaiting Sir Rulz's merge.
+- Remaining after merge (not code): mark `sign_up`, `newsletter_opt_in` and `idea_request_submitted` as key events in GA4, alongside the existing `signup_form_success`, `dare_seat_saved` and `purchase`.
