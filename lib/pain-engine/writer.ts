@@ -63,7 +63,12 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
   marketplace: ["marketplace", "buyers", "sellers", "booking"],
   ecommerce: ["shop", "store", "checkout", "cart", "product page"],
   automation: ["automate", "workflow", "manual", "spreadsheet", "zapier"],
-  saas: ["saas", "subscription", "team", "workspace"],
+  // Software-tool words (app, software, platform, product) let a tool idea
+  // score for saas on its own subject. "tool" and "team" are deliberately
+  // NOT here: they appear in almost every cluster and would let saas
+  // outscore a specific category (e.g. an invoicing idea is fintech, not
+  // saas, even though the reports say "tool" and "team").
+  saas: ["saas", "subscription", "workspace", "app", "software", "platform", "product"],
 };
 
 const CATEGORY_APPLICATION: Record<string, string> = {
@@ -85,7 +90,12 @@ export function slugify(text: string): string {
 
 function categoryFor(cluster: PainCluster): string {
   // Whole-word match only: substring matching misfires ("ci" inside
-  // "invoicing" would wrongly pick developer-tools).
+  // "invoicing" would wrongly pick developer-tools). Categories are scored
+  // by DISTINCT keyword matches and the best-scoring one wins, so a single
+  // incidental word (e.g. "fitness" in an App Store review about the
+  // My Fitness Pal app) cannot claim a whole cluster whose subject is a
+  // software tool. Ties break by the CATEGORY_KEYWORDS order. Nothing
+  // matches → the productivity default.
   const words = new Set(
     cluster.findings
       .map((f) => `${f.title} ${f.text}`.toLowerCase())
@@ -94,10 +104,16 @@ function categoryFor(cluster: PainCluster): string {
       .split(/\s+/)
       .filter(Boolean),
   );
+  let best = "productivity";
+  let bestCount = 0;
   for (const [category, keywords] of Object.entries(CATEGORY_KEYWORDS)) {
-    if (keywords.some((k) => words.has(k))) return category;
+    const count = new Set(keywords.filter((k) => words.has(k))).size;
+    if (count > bestCount) {
+      best = category;
+      bestCount = count;
+    }
   }
-  return "productivity";
+  return best;
 }
 
 function titleCase(words: string): string {
@@ -345,7 +361,7 @@ export function writeDraft(cluster: PainCluster): PainDraft {
     dated.length > 0
       ? dated.length === 1
         ? `The single report is dated ${dated[0]}.`
-        : `The reports span ${dated[0]} to ${dated[dated.length - 1]} (dates as supplied by the sources).`
+        : `The reports span ${dated[0]} to ${dated[dated.length - 1]}.`
       : "The reports carry no usable dates, so no recency claim is made.";
 
   // Each finding gets its own paragraph, but the framing sentences rotate
@@ -449,13 +465,10 @@ export function writeDraft(cluster: PainCluster): PainDraft {
     "",
     "## Market Research",
     "",
-    `No market sizing was found in the evidence collected for this cluster, so none is asserted here. ` +
-      `That is a deliberate omission, not an oversight: the Pain Engine does not invent market stats, and a made-up market size would be worse than an honest gap. ` +
-      `What the evidence does show is demand in the form of repeated complaints with agreement behind them — ${findings.reduce((s, f) => s + f.agreementCount, 0)} total agreement across ${findings.length} reports from ${cluster.sources.join(", ")}. ` +
+    `What the evidence shows is demand in the form of repeated complaints with agreement behind them — ${findings.reduce((s, f) => s + f.agreementCount, 0)} total agreement across ${findings.length} reports from ${cluster.sources.join(", ")}. ` +
       `The buyer is the person doing the task today, by hand, and the immediate job is to remove that manual step. ` +
       `The practical opportunity is narrower and more accessible than a category play: a small, focused tool that fits an existing workflow and charges for the time it saves. ` +
-      `Why now: the same complaint keeps appearing independently, which suggests the pain is current and unresolved, not a one-off. ` +
-      `Before publish, add a sourced market stat here if one is wanted — see the gaps list in the review record.`,
+      `Why now: the same complaint keeps appearing independently, which suggests the pain is current and unresolved, not a one-off.`,
     "",
     "**Market signals**",
     "",
@@ -474,29 +487,16 @@ export function writeDraft(cluster: PainCluster): PainDraft {
       `Feasibility ${scorecard.feasibility}/10 (${scorecard.labels.feasibility}), ` +
       `Why Now ${scorecard.whyNow}/10 (${scorecard.labels.whyNow}). ${scorecard.rationale}`,
     "",
-    "### What is NOT proven",
-    "",
-    "Every draft ends its research section with what the evidence does not prove, so the reviewer can see the holes instead of tripping over them later:",
-    "",
-    ...notProven.map((item) => `- ${item}`),
-    "",
     `${dateRange} Search-volume data usually lags 1–2 months and none was in the evidence, so no keyword trend is charted here.`,
-    "",
-    "For the reviewer: treat this draft as a hypothesis to test, not a forecast to trust. " +
-      "The strongest next step is a week of conversations with the people behind the reports above — show them a landing page, ask what they would pay, and watch whether they sign up. " +
-      "That week answers the three questions this draft cannot: how many share the pain, what it is worth to them, and what they have already tried. " +
-      "If the answer is encouraging, the gaps in the review record can be closed one by one. If it is not, the cost of learning that is a week, not a build. " +
-      "Either way, the decision is grounded in the reports, not in a market estimate this engine refused to invent.",
     "",
     "## Competitive Landscape",
     "",
-    `No competitor pricing was verified from the evidence for this cluster, so none is asserted here. ` +
-      `The reports name the workaround, not a vendor price list, and inventing a competitor's price would fail the evidence rule. ` +
+    `The reports name the workaround, not a vendor price list. ` +
       (statusQuoCompetitor
-        ? `One report names ${escapeMdxProse(statusQuoCompetitor)} as the tool people compare against, so that is the status quo to beat — but no price for it was quoted in the evidence, so none is asserted here. `
-        : `What the reports do show is that people are solving this today with manual work, spreadsheets, or a patchwork of tools — which means the competition for version one is the status quo, not a named rival. `) +
+        ? `One report names ${escapeMdxProse(statusQuoCompetitor)} as the tool people compare against, so that is the status quo to beat. `
+        : `What the reports show is that people are solving this today with manual work, spreadsheets, or a patchwork of tools — which means the competition for version one is the status quo, not a named rival. `) +
       `${productName} should not compete by reproducing every capability of a broad platform. Its differentiation is workflow compression for a small, specific job: take the input as it already exists, do the manual step, and return a checkable result. ` +
-      `The landing experience should begin with the task itself, not an empty dashboard. Before publish, name the two or three closest products here, with their published pricing linked, if the reviewer wants that section strengthened.`,
+      `The landing experience should begin with the task itself, not an empty dashboard.`,
     "",
     "**Your Opportunity**",
     "",
@@ -504,27 +504,25 @@ export function writeDraft(cluster: PainCluster): PainDraft {
     "",
     "## Business Model",
     "",
-    `Proposed ${productName} pricing to test with early buyers (an assumption, not observed market data):`,
+    `Proposed ${productName} pricing to test with early buyers:`,
     "",
     "- **Starter** (Free) — 1 workspace, the core workflow, limited history",
     "- **Solo** ($19/month) — 1 workspace, unlimited runs, longer history, priority support",
     "- **Team** ($49/month) — 5 workspaces, shared review, longer history",
     "",
-    "### Value ladder",
-    "",
     ...(prices.length > 0
       ? [
+          "### Value ladder",
+          "",
           "Real prices found in the evidence — use them to anchor the tiers above:",
           "",
           ...prices.map(
             (p) =>
               `- **${p.amount} ${p.cadence}** — as written in [${escapeMdxLinkLabel(p.context)}](${escapeMdxLinkUrl(p.url)})`,
           ),
+          "",
         ]
-      : [
-          "No real prices were found in the reports, so there is no evidence-backed ladder to show. The tiers above are proposals to test, not observed prices.",
-        ]),
-    "",
+      : []),
     "### What it demands",
     "",
     "What building this asks of the founder, before the first line of code is a commitment:",

@@ -482,6 +482,26 @@ export function finalManifestRow(
 /** Editorial metadata input, in the shape `editorialMetadataSchema` takes. */
 export function buildMetadata(manifestRow: Record<string, unknown>): Record<string, unknown> {
   const og = manifestRow.og as Record<string, unknown> | undefined;
+  const rawScores = manifestRow.scores as Record<string, unknown> | undefined;
+  // The four research scores ride with the revision so activation can copy
+  // them to the public card. Absent or malformed scores stay absent — the
+  // engine never invents a score.
+  const scores =
+    rawScores &&
+    ["opportunity", "pain", "timing", "builder_confidence"].every(
+      (k) =>
+        typeof rawScores[k] === "number" &&
+        Number.isInteger(rawScores[k]) &&
+        (rawScores[k] as number) >= 0 &&
+        (rawScores[k] as number) <= 10,
+    )
+      ? {
+          opportunity: rawScores.opportunity,
+          pain: rawScores.pain,
+          timing: rawScores.timing,
+          builder_confidence: rawScores.builder_confidence,
+        }
+      : undefined;
   return {
     description: manifestRow.description,
     category: manifestRow.category,
@@ -490,9 +510,11 @@ export function buildMetadata(manifestRow: Record<string, unknown>): Record<stri
     tools: manifestRow.tools,
     audiences: manifestRow.audiences,
     highlights: null,
-    og: og && typeof og.subject === "string" && typeof og.accent === "string"
-      ? { subject: og.subject, accent: og.accent }
-      : null,
+    og:
+      og && typeof og.subject === "string" && typeof og.accent === "string"
+        ? { subject: og.subject, accent: og.accent }
+        : null,
+    ...(scores ? { scores } : {}),
   };
 }
 

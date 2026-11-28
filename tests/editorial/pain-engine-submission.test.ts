@@ -55,6 +55,22 @@ describe("validatePainEngineSubmission", () => {
     }
   });
 
+  test("accepts a submission whose metadata carries the four research scores (WP112-S1)", () => {
+    const artifacts = buildArtifacts(buildApprovedFixtureRecord());
+    // The fixture draft carries scores in its manifest row; the bridge must
+    // carry them into the envelope metadata and the validator must accept
+    // them (the schema has an optional scores object).
+    expect(artifacts.submission.metadata.scores).toEqual({
+      opportunity: expect.any(Number),
+      pain: expect.any(Number),
+      timing: expect.any(Number),
+      builder_confidence: expect.any(Number),
+    });
+    const validated = validatePainEngineSubmission(artifacts);
+    expect(validated.envelope.producer).toBe("pain-engine");
+    expect(validated.envelope.recommendation).toBe("accept");
+  });
+
   test("accepts a record with a recorded title override", () => {
     const record = buildApprovedFixtureRecord();
     record.publishOverrides = {

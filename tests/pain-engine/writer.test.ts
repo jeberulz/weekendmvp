@@ -76,15 +76,25 @@ describe("writeDraft — house MDX format", () => {
     expect(draft.mdx).toContain("https://news.ycombinator.com/item?id=40000001");
   });
 
-  it("invents no market stats and no competitor pricing", () => {
+  it("invents no market stats and no competitor pricing (WP112-S4: no 'we found nothing' framing in the published copy)", () => {
     expect(draft.mdx).not.toMatch(/\$\d+(\.\d+)?\s*(billion|million)/i);
     expect(draft.mdx).not.toContain("TAM");
-    expect(draft.mdx).toContain("No market sizing was found in the evidence");
-    expect(draft.mdx).toContain("No competitor pricing was verified");
+    // The absence is recorded in the review record (draft.gaps), not
+    // narrated to the reader as an empty section.
+    expect(draft.mdx).not.toContain("No market sizing was found");
+    expect(draft.mdx).not.toContain("No competitor pricing was verified");
+    expect(draft.mdx).not.toContain("deliberate omission");
+    expect(draft.mdx).not.toContain("Before publish");
+    expect(draft.gaps.join(" ")).toContain("market sizing");
+    expect(draft.gaps.join(" ")).toContain("competitor pricing");
   });
 
-  it("labels proposed pricing as an assumption, not observed data", () => {
-    expect(draft.mdx).toContain("an assumption, not observed market data");
+  it("labels proposed pricing as a proposal to test, without reviewer meta-commentary (WP112-S4)", () => {
+    expect(draft.mdx).toContain("Proposed");
+    expect(draft.mdx).toContain("pricing to test with early buyers");
+    expect(draft.mdx).not.toContain("an assumption, not observed market data");
+    expect(draft.mdx).not.toContain("For the reviewer");
+    expect(draft.mdx).not.toContain("hypothesis to test");
   });
 
   it("meets the 2,200-word deep target and reports it in the manifest row", () => {
@@ -146,5 +156,96 @@ describe("writeDraft — source text is escaped for MDX", () => {
     expect(draft.mdx).toContain("\\{ unfinished JSON");
     expect(draft.mdx).toContain("\\<div>");
     await expect(compile(draft.mdx)).resolves.toBeDefined();
+  });
+});
+
+describe("writeDraft — category best-match + no reviewer language (WP112-S3/S4)", () => {
+  // Reproduces the Alternatives cluster's word pattern: a software-tool
+  // idea whose evidence includes one App Store review mentioning the
+  // "My Fitness Pal app" (the single "fitness" keyword that used to claim
+  // the whole cluster for health).
+  function alternativesFindings(): PainFinding[] {
+    return [
+      {
+        source: "hacker-news",
+        url: "https://news.ycombinator.com/item?id=40000002",
+        title: "Alternatives to Google products",
+        text: "I want alternatives to Google products. Every Google app feels bloated and I cannot find a simple tool that does one job well. The product should be a focused software tool, not a platform.",
+        context: "Hacker News · fixture-user",
+        date: "2026-11-01",
+        agreementCount: 1673,
+        quote: "I want alternatives to Google products.",
+      },
+      {
+        source: "app-store",
+        url: "https://itunes.apple.com/us/review?id=341232718&type=Purple%20Software",
+        title: "My Fitness Pal app is disappointing",
+        text: "I logged in and this is what you give me now. So disappointing. I have used the My Fitness Pal app for over 10 years and the new version is worse.",
+        context: "App Store review · MollieDogMom · 1 star",
+        date: "2026-10-15",
+        agreementCount: 1273,
+        quote: "I have used the My Fitness Pal app for over 10 years.",
+      },
+    ];
+  }
+
+  it("categorises a software-tool idea as saas, not health, when one incidental word matches health (WP112-S3)", () => {
+    const [cluster] = clusterFindings(alternativesFindings());
+    const draft = writeDraft(cluster);
+    expect(draft.manifestRow.category).toBe("saas");
+  });
+
+  it("still categorises a genuinely health cluster as health (WP112-S3)", () => {
+    const healthFindings: PainFinding[] = [
+      {
+        source: "reddit",
+        url: "https://www.reddit.com/r/fitness/comments/fixture2/",
+        title: "My sleep and posture are wrecked by my desk setup",
+        text: "My sleep is terrible and my posture is wrecked. I need a health app that tracks sleep and posture and reminds me to move. My clinic said the same.",
+        context: "r/fitness · u/fixture-patient",
+        date: "2026-11-01",
+        agreementCount: 300,
+        quote: "My sleep is terrible and my posture is wrecked.",
+      },
+      {
+        source: "hacker-news",
+        url: "https://news.ycombinator.com/item?id=40000003",
+        title: "Sleep tracking is still broken",
+        text: "Sleep tracking is still broken. Every health app I try gets sleep wrong and the fitness data is noisy. I want a simple health tool for sleep and recovery.",
+        context: "Hacker News · fixture-user",
+        date: "2026-10-28",
+        agreementCount: 120,
+        quote: "Sleep tracking is still broken.",
+      },
+    ];
+    const [cluster] = clusterFindings(healthFindings);
+    const draft = writeDraft(cluster);
+    expect(draft.manifestRow.category).toBe("health");
+  });
+
+  it("emits no reviewer meta-commentary and no empty sections (WP112-S4)", () => {
+    const [cluster] = clusterFindings(alternativesFindings());
+    const draft = writeDraft(cluster);
+    const leaked = [
+      "What is NOT proven",
+      "For the reviewer",
+      "hypothesis to test",
+      "dates as supplied by the sources",
+      "No market sizing was found",
+      "No competitor pricing was verified",
+      "No real prices were found",
+      "deliberate omission",
+      "Before publish",
+      "an assumption, not observed market data",
+    ];
+    for (const phrase of leaked) expect(draft.mdx).not.toContain(phrase);
+    // No prices in the evidence → the Value ladder section is omitted
+    // entirely rather than published as a "no ladder to show" note.
+    expect(draft.mdx).not.toContain("### Value ladder");
+    // The gaps stay in the review record for the reviewer, not the page.
+    expect(draft.gaps.length).toBeGreaterThanOrEqual(1);
+    expect(draft.notProven.length).toBeGreaterThanOrEqual(1);
+    // The canonical sections are still all present.
+    for (const heading of CANONICAL_HEADINGS) expect(draft.mdx).toContain(heading);
   });
 });

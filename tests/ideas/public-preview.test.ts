@@ -83,4 +83,74 @@ describe("idea public preview", () => {
     expect(preview.prompts).toEqual([]);
     expect(preview.thinSummary).toBe(true);
   });
+
+  test("an editorial publication markdown builds the same public preview as a legacy MDX file (WP112-S5)", () => {
+    // Mirrors the live Alternatives publication: the markdown lives in
+    // Convex (editorial_public_versions), not in a file on disk. The
+    // anonymous branch now feeds it to buildPublicIdeaPreview instead of
+    // the empty string loadPublicMarkdown returns for a missing file.
+    const editorialMarkdown = [
+      "## The Problem",
+      "",
+      "Every Google app feels bloated and I cannot find a simple tool that does one job well. People keep asking for alternatives to Google products, and the same complaint appears again and again: the tools they are forced to use are heavy, slow, and full of features they never asked for. They want a focused alternative that respects their time and does the one job they actually need, without a dashboard full of distractions or a settings page that takes an afternoon to understand.",
+      "",
+      "## The Solution",
+      "",
+      "Elsewhere is a focused tool that lists honest alternatives to Google products, one job at a time, with a clear comparison. Instead of a sprawling directory, it starts from the task the person is trying to finish and shows the two or three tools that genuinely fit, with what each one costs, what it does well, and where it falls short. The result is a shortlist a person can act on in minutes, not a research project that eats a weekend.",
+      "",
+      "## Market Research",
+      "",
+      "The evidence shows repeated complaints with agreement behind them — thousands of people asking for the same thing independently.",
+      "",
+      "## Competitive Landscape",
+      "",
+      "People solve this today with manual work and a patchwork of tools, so the competition for version one is the status quo.",
+      "",
+      "## Business Model",
+      "",
+      "Proposed Elsewhere pricing to test with early buyers: a free starter, a solo plan and a team plan.",
+      "",
+      "## Recommended Tech Stack",
+      "",
+      "A suggested stack for Elsewhere: Next.js, Postgres and a small AI layer.",
+      "",
+      "## AI Prompts to Build This",
+      "",
+      "### Project Setup",
+      "",
+      "```",
+      "Build a Next.js app that lists alternatives to Google products.",
+      "```",
+      "",
+      "## Sources",
+      "",
+      "- Hacker News · fixture-user",
+    ].join("\n");
+    const preview = buildPublicIdeaPreview({
+      title: "Alternatives to Google Products",
+      description: "Alternatives to Google Products — Elsewhere, a weekend-buildable tool.",
+      markdown: editorialMarkdown,
+      audiences: ["solo-founders", "weekend-builders"],
+      buildTime: "10",
+      tools: ["claude", "cursor", "v0"],
+    });
+    // The public summary is the Problem/Solution, not just the description.
+    expect(preview.summaryParagraphs.join(" ")).toMatch(/alternatives to Google products/i);
+    expect(preview.summaryParagraphs.join(" ")).toMatch(/Elsewhere/);
+    expect(preview.thinSummary).toBe(false);
+    expect(preview.teasers.map((t) => t.heading)).toEqual([
+      "The Problem",
+      "The Solution",
+      "Market Research",
+      "Competitive Landscape",
+      "Business Model",
+      "Recommended Tech Stack",
+    ]);
+    for (const teaser of preview.teasers) {
+      expect(teaser.teaser.length).toBeGreaterThan(20);
+    }
+    // The prompts are part of the public summary (legacy behaviour); the
+    // full article body is what stays behind the EmailGate.
+    expect(preview.prompts.length).toBeGreaterThanOrEqual(1);
+  });
 });

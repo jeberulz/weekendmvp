@@ -75,6 +75,14 @@ type ResolvedIdea = {
   title: string;
   description: string;
   content: string;
+  /**
+   * Markdown to build the anonymous public preview from. For an editorial
+   * release this is the approved publication markdown (WP112-S5); for
+   * legacy ideas it is empty and the preview falls back to the MDX file
+   * on disk. This is never the rendered body for anonymous users — the
+   * anonymous branch renders EmailGate + IdeaPublicSummary only.
+   */
+  publicMarkdown: string;
   /** Convex metadata row; null when Convex is unavailable (e.g. at build). */
   idea: IdeaDoc | null;
   /** Site-relative OG path — per-idea when the file exists, else default. */
@@ -151,10 +159,14 @@ async function resolveIdea(slug: string, token?: string | null): Promise<Resolve
       title: publication.title,
       description: publication.metadata.description,
       content: token && "markdown" in publication && typeof publication.markdown === "string" ? publication.markdown : "",
+      // The approved markdown, for the anonymous public preview (WP112-S5).
+      // The anonymous branch never renders this as the body.
+      publicMarkdown: typeof publication.markdown === "string" ? publication.markdown : "",
       idea,
-      // The static legacy OG file may describe an earlier revision. An E6
-      // release uses the generic art until a versioned OG asset is verified.
-      ogImage: DEFAULT_OG,
+      // A live editorial release gets the dynamic branded OG card (WP112-S2)
+      // rendered from its title, category and og accent. The static legacy
+      // OG file may describe an earlier revision, so it is not used here.
+      ogImage: `/ideas/${slug}/opengraph-image`,
       artifactHash: publication.artifactHash,
     };
   }
@@ -177,6 +189,7 @@ async function resolveIdea(slug: string, token?: string | null): Promise<Resolve
   return {
     source: body?.source ?? "convex",
     content: token ? body?.content ?? "" : "",
+    publicMarkdown: "",
     title:
       (typeof fmTitle === "string" && fmTitle.trim() ? fmTitle : null) ??
       idea?.title ??
@@ -401,7 +414,14 @@ export default async function IdeaPage({
     notFound();
   }
   if (!token) {
-    const markdown = await loadPublicMarkdown(slug);
+    // Editorial ideas have no MDX file on disk; their public preview is
+    // built from the approved publication markdown (WP112-S5). Legacy
+    // ideas still read their MDX file. Either way only the public preview
+    // is rendered — the full body stays behind the EmailGate.
+    const markdown =
+      resolved.source === "editorial" && resolved.publicMarkdown
+        ? resolved.publicMarkdown
+        : await loadPublicMarkdown(slug);
     const fromManifest = manifestMeta(slug);
     const preview = buildPublicIdeaPreview({
       title: resolved.title,
