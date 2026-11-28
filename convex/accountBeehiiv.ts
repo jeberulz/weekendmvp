@@ -230,7 +230,8 @@ export const finish = internalMutation({
   },
 });
 
-/** Operator recovery after fixing configuration or a read-only lookup outage. */
+/** Operator recovery after fixing configuration, a read-only lookup outage,
+ * or a stuck opted-in import. */
 export const retryFailed = internalMutation({
   args: { userId: v.id("users") },
   returns: v.boolean(),
@@ -238,7 +239,7 @@ export const retryFailed = internalMutation({
     const row = await ctx.db.query("account_beehiiv_sync").withIndex("by_user", (q) => q.eq("userId", userId)).unique();
     if (!row || row.state !== "failed" || !(
       row.result === "configuration_required" || row.result?.startsWith("lookup_") ||
-      (row.signupOptInAt && ["import_unavailable:retry_limit", "import_failed:retry_limit", "awaiting_import:retry_limit", "segment_refresh_failed:retry_limit"].includes(row.result ?? ""))
+      (row.signupOptInAt && ["import_unavailable:retry_limit", "import_failed:retry_limit", "awaiting_import:retry_limit", "segment_refresh_failed:retry_limit", "unexpected_pending"].includes(row.result ?? ""))
     )) return false;
     await ctx.db.patch("account_beehiiv_sync", row._id, { state: "pending", attempts: 0, result: undefined, updatedAt: Date.now() });
     await ctx.scheduler.runAfter(0, internal.accountBeehiiv.sync, { userId });

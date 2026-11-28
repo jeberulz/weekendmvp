@@ -75,9 +75,11 @@ describe("new account Beehiiv sync", () => {
 
   test("operator replay is limited to safe failed lookups and configuration", async () => {
     const t = convexTest(schema, modules);
-    const [safeId, ambiguousId] = await t.run(async (ctx) => {
+    const [safeId, ambiguousId, optedInPendingId, heldPendingId] = await t.run(async (ctx) => {
       const safeId = await ctx.db.insert("users", { email: "safe@example.test", emailVerificationTime: 1 });
       const ambiguousId = await ctx.db.insert("users", { email: "ambiguous@example.test" });
+      const optedInPendingId = await ctx.db.insert("users", { email: "optedin-pending@example.test", emailVerificationTime: 1 });
+      const heldPendingId = await ctx.db.insert("users", { email: "held-pending@example.test", emailVerificationTime: 1 });
       await ctx.db.insert("account_beehiiv_sync", {
         userId: safeId, email: "safe@example.test", state: "failed", attempts: 5,
         updatedAt: 1, result: "lookup_unavailable:retry_limit",
@@ -86,10 +88,23 @@ describe("new account Beehiiv sync", () => {
         userId: ambiguousId, email: "ambiguous@example.test", state: "failed", attempts: 1,
         updatedAt: 1, result: "journey_outcome_unknown",
       });
-      return [safeId, ambiguousId] as const;
+      await ctx.db.insert("account_beehiiv_sync", {
+        userId: optedInPendingId, email: "optedin-pending@example.test", state: "failed", attempts: 1,
+        updatedAt: 1, result: "unexpected_pending", signupOptInAt: 1,
+      });
+      await ctx.db.insert("account_beehiiv_sync", {
+        userId: heldPendingId, email: "held-pending@example.test", state: "failed", attempts: 1,
+        updatedAt: 1, result: "unexpected_pending",
+      });
+      return [safeId, ambiguousId, optedInPendingId, heldPendingId] as const;
     });
     expect(await t.mutation(internal.accountBeehiiv.retryFailed, { userId: safeId })).toBe(true);
     expect(await t.mutation(internal.accountBeehiiv.retryFailed, { userId: ambiguousId })).toBe(false);
+    // An opted-in import that read back pending is recoverable: the re-run
+    // looks the subscription up again instead of failing terminally.
+    expect(await t.mutation(internal.accountBeehiiv.retryFailed, { userId: optedInPendingId })).toBe(true);
+    // Without a recorded opt-in the same result stays unrecoverable.
+    expect(await t.mutation(internal.accountBeehiiv.retryFailed, { userId: heldPendingId })).toBe(false);
     expect(await t.mutation(internal.accountBeehiiv.claim, { userId: safeId })).toEqual({ email: "safe@example.test" });
   });
 });
