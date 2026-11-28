@@ -255,7 +255,22 @@ export async function deriveRevision(state: EditorialState, revisionId: string):
           : null,
     };
   });
-  const checksCurrent = checkViews.length > 0 && checkViews.every((check) => check.current);
+  // WP110: the engine-artifact policy can only run on engine-origin ideas
+  // (convex/editorial/checkInputs.ts refuses any other origin, and the
+  // policy needs a pinned editorial_engine_records row, which only engine
+  // submissions have). For a non-engine idea — a Pain Engine submission
+  // (origin "manual") or a legacy import — the checks are not applicable,
+  // so they are satisfied rather than blocking approval forever. Those
+  // ideas are already validated by the fail-closed server-side submission
+  // (validateAndImportPainEngine) plus the human review (verify claims,
+  // attest, approve). This is a scope fix, not a weakening of the engine
+  // path: an engine-origin idea still needs its checks to have run and be
+  // current. The single checksCurrent value flows to every gate that reads
+  // derived.checksCurrent (approval eligibility, approval validity, the
+  // release worker, the repository rollback precondition).
+  const checksApplicable = idea.origin === "engine";
+  const checksCurrent =
+    !checksApplicable || (checkViews.length > 0 && checkViews.every((check) => check.current));
 
   const claimViews: ClaimView[] = claimsWithAnchors.map((claim) => {
     const review = statusView(claim.kind === "assumed" ? "assumptions" : `claim:${claim.id}`);
@@ -285,6 +300,7 @@ export async function deriveRevision(state: EditorialState, revisionId: string):
     checks: checkViews,
     requiredCheckIds: state.env.checks.requiredCheckIds,
     checksCurrent,
+    checksApplicable,
     missingSections,
     claims: claimViews,
     reviewItems: itemViews,
@@ -351,7 +367,7 @@ export async function deriveRevision(state: EditorialState, revisionId: string):
     readOnly: readOnlyReason(state, idea, revision) !== null,
     readOnlyReason: readOnlyReason(state, idea, revision),
     quarantine: revision.quarantine,
-    policy: { version: state.policyVersion, checksCurrent, checksRunAt },
+    policy: { version: state.policyVersion, checksCurrent, checksRunAt, checksApplicable },
     notes: state.notes
       .filter((note) => note.ideaId === idea.id)
       .sort((a, b) => (a.at < b.at ? 1 : -1))

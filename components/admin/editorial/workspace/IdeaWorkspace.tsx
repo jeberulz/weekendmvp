@@ -398,8 +398,14 @@ export function IdeaWorkspace({
     </Link>
   ) : null);
 
-  const runChecksBlocked =
-    state.status === "saved" || state.status === "read_only" ? null : "Save first: checks run on the saved copy.";
+  // WP110: the engine-artifact policy cannot run on a non-engine idea
+  // (convex/editorial/checkInputs.ts refuses it), so the button must be
+  // disabled with the reason instead of silently doing nothing.
+  const runChecksBlocked = !view.policy.checksApplicable
+    ? "Only a validated engine idea can run this policy."
+    : state.status === "saved" || state.status === "read_only"
+      ? null
+      : "Save first: checks run on the saved copy.";
   const menuActions: MenuAction[] = [
     {
       key: "checks",

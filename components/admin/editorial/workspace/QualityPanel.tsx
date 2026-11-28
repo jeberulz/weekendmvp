@@ -54,14 +54,18 @@ export function QualityPanel({
         </h2>
         <p className="text-sm">
           Policy <span className="font-mono">{view.policy.version}</span> ·{" "}
-          {view.policy.checksCurrent ? (
+          {!view.policy.checksApplicable ? (
+            <span className="text-(--ed-text-2)">checks do not apply to this idea</span>
+          ) : view.policy.checksCurrent ? (
             <span className="text-(--ed-success)">current for this content</span>
           ) : (
             <span className="text-(--ed-warning)">out of date — content or policy changed since the last run</span>
           )}
         </p>
         <p className="text-xs text-(--ed-text-2)">
-          {view.policy.checksRunAt ? (
+          {!view.policy.checksApplicable ? (
+            "Checks do not apply to this idea — it did not come from the engine, so the engine-artifact policy cannot run on it."
+          ) : view.policy.checksRunAt ? (
             <>
               Last run <Time iso={view.policy.checksRunAt} nowMs={nowMs} /> on the saved copy. Checks in the local demo are simulated.
             </>

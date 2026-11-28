@@ -253,7 +253,7 @@ export type RevisionView = RevisionSummary & {
   readOnly: boolean;
   readOnlyReason: string | null;
   quarantine: { reasons: string[] } | null;
-  policy: { version: string; checksCurrent: boolean; checksRunAt: string | null };
+  policy: { version: string; checksCurrent: boolean; checksRunAt: string | null; checksApplicable: boolean };
   notes: EditorialNoteView[];
   changesRequestedNote: string | null;
 };

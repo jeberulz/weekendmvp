@@ -374,7 +374,12 @@ function PublishDialog({
           </dd>
           <dt className="text-(--ed-text-2)">Checks</dt>
           <dd>
-            {view.policy.checksCurrent ? "Current" : "Out of date"} · {passed} passed · {blockers} blocking · policy{" "}
+            {!view.policy.checksApplicable
+              ? "Not applicable"
+              : view.policy.checksCurrent
+                ? "Current"
+                : "Out of date"}{" "}
+            · {passed} passed · {blockers} blocking · policy{" "}
             <span className="font-mono">{view.policy.version}</span>
           </dd>
           <dt className="text-(--ed-text-2)">Approval</dt>
