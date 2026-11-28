@@ -24,3 +24,9 @@ Append-only progress log. Do not rely on chat history for project state.
 
 - Build: `npm run build` green (exit 0), run twice — the second run covers the final state including a footnote-list styling fix found on review (the footnote `<ol>`/`<li>` in `renderMarkdown` are raw JSX, not produced by the `render()` switch, so they needed the legacy ol/li classes added explicitly).
 - Full editorial suite (`npm run test:editorial`): 333 passed / 2 failed, 4 skipped. Both failures were timeouts, never assertions: a 5s test timeout in `tests/editorial/private-engine-cli.test.ts` and a 10s hook timeout in `tests/editorial/runtime/actions.test.ts` (its `beforeEach` reseeds the whole demo). Both files pass together on re-run (11/11) — the same CPU-contention load flakes WP110 recorded on this 1.5-shared-CPU VM. No assertion failure anywhere.
+
+## 2026-11-28 - Pushed; draft PR #378 open for Codex review
+
+- Commit: pushed via `github push-files` to `marley/editorial-reuse-idea-components` (remote head `0af0e69`). 5 files (3 modified + 2 new WP docs; manifest `/tmp/wp111-push-manifest.txt`). The three `engine/pain/review/*.json` records were NOT included (untracked, untouched).
+- Draft PR: **https://github.com/jeberulz/weekendmvp/pull/378** (base main, head marley/editorial-reuse-idea-components, draft, verified `draft: true`). Title `feat(editorial): reuse legacy idea-page components in the safe renderer (WP111)`. Body covers the fix, what it does NOT change, and the verification results.
+- Never merge or deploy; Sir Rulz merges.
