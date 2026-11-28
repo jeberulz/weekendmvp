@@ -513,6 +513,94 @@ export function defineRepositoryContract(name: string, factory: HarnessFactory) 
     });
   });
 
+  describe(`${name}: checks applicability (WP109)`, () => {
+    test("a non-engine idea has no checks blocker and can be approved without running checks", async () => {
+      const h = await factory();
+      const { ideaId } = await importLegacy(h);
+      await accept(h, ideaId);
+      const view = await working(h.editor(), ideaId);
+      expect(view.policy.checksApplicable).toBe(false);
+      expect(view.policy.checksCurrent).toBe(true);
+      expect(view.issues.some((issue) => issue.id === "checks:stale")).toBe(false);
+      expect(
+        view.eligibility.blockers.some((blocker) => blocker.code === "CHECKS_STALE" || blocker.code === "CHECKS_NOT_RUN"),
+      ).toBe(false);
+      // Full path: review everything and approve without ever running checks.
+      const reviewed = await reviewAll(h, ideaId);
+      expect(reviewed.policy.checksCurrent).toBe(true);
+      expect(reviewed.policy.checksApplicable).toBe(false);
+      value(
+        await h.editor().approveRevision(reviewed.id, reviewed.hashes.artifact, { attest: true, note: null }),
+        "approve",
+      );
+      const approved = await working(h.editor(), ideaId);
+      expect(approved.reviewState).toBe("approved");
+    });
+
+    test("an engine idea still runs its checks and stays applicable", async () => {
+      // The engine path is unchanged: checks apply, and once they have run
+      // they are current, so there is no checks blocker. The import-time
+      // state differs by adapter — the fixture import carries the
+      // submission's trusted checks, while the live import goes through
+      // importSubmission with authority "none" (which drops untrusted
+      // checks) — so normalize by running checks first, exactly as
+      // reviewAll does. The "engine with no checks → blocker" logic itself
+      // is proven by the deriveIssues unit tests.
+      const h = await factory();
+      const { ideaId } = await importCandidate(h);
+      await accept(h, ideaId);
+      const repo = h.editor();
+      let view = await working(repo, ideaId);
+      expect(view.policy.checksApplicable).toBe(true);
+      if (!view.policy.checksCurrent) {
+        value(await repo.runChecks(view.id, view.hashes.artifact), "runChecks");
+        view = await working(repo, ideaId);
+      }
+      expect(view.policy.checksCurrent).toBe(true);
+      expect(view.issues.some((issue) => issue.id === "checks:stale")).toBe(false);
+    });
+
+    test("an engine idea with stale checks is blocked until checks run again", async () => {
+      const h = await factory();
+      const { ideaId, revisionId } = await importCandidate(h);
+      await accept(h, ideaId);
+      const repo = h.editor();
+      let view = await working(repo, ideaId);
+      value(await repo.runChecks(view.id, view.hashes.artifact), "runChecks");
+      view = await working(repo, ideaId);
+      expect(view.policy.checksCurrent).toBe(true);
+      // Edit a fork so the artifact changes and the checks go stale.
+      const { revisionId: draftId } = value(await repo.createRevision(ideaId, revisionId, key("fork")));
+      const draft = value(await repo.getRevision(ideaId, draftId));
+      value(
+        await repo.saveDraft(ideaId, draftId, draft.version, { markdown: `${draft.markdown}\nOne more line.` }, key("save")),
+      );
+      const staleView = value(await repo.getRevision(ideaId, draftId));
+      expect(staleView.policy.checksApplicable).toBe(true);
+      expect(staleView.policy.checksCurrent).toBe(false);
+      const stale = staleView.issues.find((issue) => issue.id === "checks:stale");
+      expect(stale).toBeDefined();
+      expect(stale?.message).toBe("Checks are out of date for this revision. Run checks again.");
+      // And the stale checks block approval until they run again.
+      const result = await repo.approveRevision(draftId, staleView.hashes.artifact, { attest: true, note: null });
+      expect(code(result)).toBe("APPROVAL_BLOCKED");
+      if (!result.ok) {
+        expect(result.error.blockers?.some((blocker) => blocker.code === "CHECKS_STALE")).toBe(true);
+      }
+    });
+
+    test("a non-engine idea can be published without running checks", async () => {
+      // Proves the release path (approval validity in rules.ts, the release
+      // worker, the repository) also unblocks when checks do not apply.
+      const h = await factory();
+      const { ideaId } = await importLegacy(h);
+      await accept(h, ideaId);
+      const { releaseId } = await publishToLive(h, ideaId);
+      const releases = value(await h.editor().listReleases({ group: "all", ideaId }, null, 100), "listReleases");
+      expect(releases.items.find((release) => release.id === releaseId)?.state).toBe("succeeded");
+    });
+  });
+
   describe(`${name}: approval`, () => {
     test("approval is blocked until every item is reviewed, and names what remains", async () => {
       const h = await factory();
