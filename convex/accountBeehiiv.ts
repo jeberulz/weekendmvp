@@ -332,7 +332,7 @@ async function preferenceLookup(email: string) {
   const { data } = await response.json();
   if (typeof data?.id !== "string" || typeof data.status !== "string" || data.email?.toLowerCase() !== email.toLowerCase()) throw new Error("Invalid newsletter record");
   return { base, headers, subscriber: { id: data.id as string, status: data.status as string },
-    marked: data.custom_fields?.some((f: { name: string; value: unknown }) => f.name === field && f.value === "true") === true && data.tags?.includes(field?.toLowerCase()) === true };
+    marked: data.custom_fields?.some((f: { name: string; value: unknown }) => f.name === field && f.value === "true") === true && data.tags?.some((tag: string) => tag.toLowerCase() === field?.toLowerCase()) === true };
 }
 
 type Preference = "new" | "off" | "active" | "existing" | "suppressed" | "pending" | "processing" | "failed";
