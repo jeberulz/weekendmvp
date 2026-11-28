@@ -6,6 +6,7 @@
 import { describe, expect, test } from "vitest";
 
 import { projectPublicIdeaRow } from "../../convex/editorial/publication";
+import { saveDraftPatchSchema } from "../../lib/editorial/contracts/commands";
 
 const base = {
   slug: "product-show-alternatives-place",
@@ -42,5 +43,39 @@ describe("projectPublicIdeaRow — scores (WP112-S1)", () => {
     const row = projectPublicIdeaRow(base);
     expect(row).not.toHaveProperty("scores");
     expect(row.category).toBe("saas");
+  });
+});
+
+describe("panel-saved metadata round-trips to the public row (WP113)", () => {
+  // A full valid metadata object: the schema requires highlights/og keys (nullable).
+  const metadataBase = {
+    description: base.description,
+    category: base.category,
+    buildTime: base.buildTime,
+    revenueGoal: base.revenueGoal,
+    tools: base.tools,
+    audiences: base.audiences,
+    highlights: null,
+    og: null,
+  };
+
+  test("a saveDraft patch carrying scores parses and the projection copies them", () => {
+    // The panel autosave sends exactly this patch shape; the schema must not strip the scores.
+    const patch = saveDraftPatchSchema.parse({
+      metadata: {
+        ...metadataBase,
+        scores: { opportunity: 8, pain: 3, timing: 3, builder_confidence: 4 },
+      },
+    });
+    expect(patch.metadata?.scores).toEqual({ opportunity: 8, pain: 3, timing: 3, builder_confidence: 4 });
+    const row = projectPublicIdeaRow({ ...base, scores: patch.metadata?.scores });
+    expect(row.scores).toEqual({ opportunity: 8, pain: 3, timing: 3, builder_confidence: 4 });
+  });
+
+  test("a saveDraft patch without scores leaves the row unscored", () => {
+    const patch = saveDraftPatchSchema.parse({ metadata: metadataBase });
+    expect(patch.metadata).not.toHaveProperty("scores");
+    const row = projectPublicIdeaRow({ ...base, scores: patch.metadata?.scores });
+    expect(row).not.toHaveProperty("scores");
   });
 });

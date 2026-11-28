@@ -328,6 +328,31 @@ export function defineRepositoryContract(name: string, factory: HarnessFactory) 
       expect(code(await repo.createRevision(ideaId, null, key("fork"), carry))).toBe("PRECONDITION_FAILED");
     });
 
+    test("a metadata patch with scores stores them on the working draft, in place (WP113)", async () => {
+      const h = await factory();
+      const { ideaId, revisionId } = await importCandidate(h);
+      const repo = h.editor();
+      // The imported revision is a submitted snapshot, so fork an editable draft first.
+      const { revisionId: draftId } = value(await repo.createRevision(ideaId, revisionId, key("fork")));
+      const draft = value(await repo.getRevision(ideaId, draftId));
+      const metadata = {
+        ...draft.metadata,
+        scores: { opportunity: 8, pain: 3, timing: 3, builder_confidence: 4 },
+      };
+      value(await repo.saveDraft(ideaId, draftId, draft.version, { metadata }, key("save")));
+      const after = value(await repo.getRevision(ideaId, draftId));
+      // Same revision, version bumped: the autosave updates the working draft in place, it never mints a new one.
+      expect(after.id).toBe(draftId);
+      expect(after.version).toBe(draft.version + 1);
+      expect(after.metadata.scores).toEqual({ opportunity: 8, pain: 3, timing: 3, builder_confidence: 4 });
+      // Clearing the scores (all four blank) omits them again.
+      const unscored = { ...after.metadata };
+      delete unscored.scores;
+      value(await repo.saveDraft(ideaId, draftId, after.version, { metadata: unscored }, key("save-clear")));
+      const cleared = value(await repo.getRevision(ideaId, draftId));
+      expect(cleared.metadata).not.toHaveProperty("scores");
+    });
+
     test("a stale base version conflicts instead of overwriting (two tabs)", async () => {
       const h = await factory();
       const { ideaId, revisionId } = await importCandidate(h);
