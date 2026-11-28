@@ -118,3 +118,17 @@ All six historical production HTML fixtures and their JSON-LD match, including t
 
 An available ticket on pristine main rendered the error boundary because its button called an auth hook outside the authenticated provider. A dedicated fix uses the existing checkout API as the authority for signed-in state. A production browser run confirmed the visible $29 ticket, a real signed-out 401 and attributed signup return, and the client handling of simulated sold-out and success responses. No Stripe request was sent. The checkout endpoint, pricing, seat and recording rules remain in place.
 The full suite passed 7,225 tests. Both typechecks, lint, the production build and server traces passed. The final price text-run change also passed the focused Build-Along and live suites.
+
+## PR 9 · Homepage migration
+
+Local branch `codex/wp104-home-cms` stacks on the Build-Along. The published homepage reference uses main at `692b7b3f` and the frozen editorial fixture. Keystatic supplies all eleven editorial groups and tokenised metadata. The FAQ view and structured data use one copy object. The live count, overlay, idea rows and prompts, build CTA gating and signup remain code-owned.
+
+Both widths matched pixel for pixel after preserving the estimate's text runs. The browser's eleven rendered sections, links, metadata and JSON-LD matched the reference. An editor saved and restored the singleton. Both typechecks, lint, the production build and server traces passed. The full suite passed 7,227 tests. All homepage tests passed after the final correction to the text runs.
+
+## Editorial save regression · PRs 2–9
+
+A disposable edit of the seven singletons failed eleven home tests because the editable entries were rendered directly against historical snapshots. For each affected stage, use a frozen Keystatic entry for migration parity and exercise the current entry through its rendering and code-owned invariants.
+
+The homepage also had assertions for its original search title and estimate prose. Its tests now check token substitution using the current entry.
+
+A disposable edit across all nine pages passed all 300 homepage tests, with five opt-in checks skipped. The test changed visible prose, supported search fields and labels, reordered eligible groups and edited an AI-independent prompt and FAQ. It restored all published JSON after the test.

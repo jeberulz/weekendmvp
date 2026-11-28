@@ -27,6 +27,25 @@ import type { HeroIdea, SpotlightIdea } from "../../lib/home/types";
  * S5 touched these components. Passing no CTA prop is the "off" state.
  */
 
+const publishedHomeCopy = {
+  hero: {
+    title: "Pick an idea. Paste the prompt.",
+    accent: "Ship it by Sunday.",
+    intro: "Researched startup ideas sized for one weekend, with copy-paste prompts for the AI tools you already use. Keep your job.",
+    countLabel: "IDEAS · EVERY ONE WITH BUILD PROMPTS",
+    signUp: "Get the free Starter Kit",
+    ownIdea: "Have your own idea?",
+    stamp: "RESEARCHED · WEEKEND-SIZED ·"
+  },
+  ideaOfTheWeek: {
+    eyebrow: "IDEA OF THE WEEK",
+    research: "Read the research",
+    process: "How it works",
+    figures: "The numbers",
+    sources: "cited sources behind the research"
+  }
+};
+
 const hero: HeroIdea = {
   slug: "example-idea",
   title: "Example Idea",
@@ -74,14 +93,14 @@ function describeTree(node: React.ReactNode): unknown {
 
 describe("flag off: the rendered output is the pre-S5 output", () => {
   test("homepage hero", async () => {
-    await expect(renderToStaticMarkup(<Hero idea={hero} total={225} />)).toMatchFileSnapshot(
+    await expect(renderToStaticMarkup(<Hero idea={hero} total={225} copy={publishedHomeCopy.hero} />)).toMatchFileSnapshot(
       "./__snapshots__/wp74-cta-flag-off/hero.html",
     );
   });
 
   test("idea of the week", async () => {
     await expect(
-      renderToStaticMarkup(<IdeaOfTheWeek idea={spotlight} weekLabel="Nov 2" total={225} />),
+      renderToStaticMarkup(<IdeaOfTheWeek idea={spotlight} weekLabel="Nov 2" total={225} copy={publishedHomeCopy.ideaOfTheWeek} />),
     ).toMatchFileSnapshot("./__snapshots__/wp74-cta-flag-off/idea-of-the-week.html");
   });
 

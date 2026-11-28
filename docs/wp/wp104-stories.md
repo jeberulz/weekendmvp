@@ -58,3 +58,14 @@
 - Baseline the available historical render states from main before switching the copy. Pristine main's open checkout throws because it expects a provider absent from the route. Repair that separately and verify the signed-out redirect, checkout request and error behaviour against loopback fixtures.
 - Keep the checkout API and attribution flow in place. Verify the fixed ticket anchor, sold-out and ended layouts, charge and inventory rules, and confirmation copy.
 - Expose Build-Along search copy with required tokens for the configured title, platform, schedule, duration, standard price and seat limit.
+
+## PR 9 · Homepage
+
+- Capture the published homepage, original FAQ graph and metadata before the reader switch. Preserve all eleven sections, dynamic idea selection, count, audience and library rows, the gated signup action and section anchors.
+- Move the editorial copy into the home singleton. Preserve the idea-count and estimate tokens, and use the same CMS FAQ in the public page and FAQPage schema.
+- Verify both visual widths and the frozen HTML and graph. Keep the live editorial visibility overlay per request. Validate a browser editor save and the full test suite.
+
+## PRs 2–9 · Publishable copy
+
+- Render historical parity checks from frozen Keystatic entries. Exercise each current entry with independent tests for links, tokens, data, or page behavior.
+- Verify ordinary copy edits against the default test suite before setting each stage up for hosted review.
