@@ -14,6 +14,7 @@ import {
 } from "@/lib/idea-requests";
 import { CATEGORY_META } from "@/components/ideas/idea-meta";
 import { useSessionHint } from "@/lib/use-session-hint";
+import { trackEvent } from "@/lib/track";
 import { cn } from "@/lib/utils";
 
 const FOCUS =
@@ -88,6 +89,10 @@ export function IdeaRequestPanel({
         problem: validated.problem,
         ...(validated.category ? { category: validated.category } : {}),
       });
+      // WP109-S3. Success only — validation errors return before this point
+      // and mutation failures go to the catch below. `deduped` lets GA
+      // separate a new request from a vote for one already on the list.
+      trackEvent("idea_request_submitted", { deduped: result.deduped });
       setTitle("");
       setProblem("");
       setCategory("");

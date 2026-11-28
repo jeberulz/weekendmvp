@@ -11,6 +11,7 @@ import {
 import { Em } from "@/components/home/ui";
 import { Logo } from "@/components/primitives/Logo";
 import { authCallbackTarget, safePlatformReturn } from "@/lib/auth-return";
+import { SIGNUP_METHOD_KEY, type SignupMethod } from "@/lib/track";
 
 export type AuthCardMode = "login" | "signup";
 
@@ -125,9 +126,25 @@ export function AuthCard({
     return () => window.clearTimeout(timer);
   }, [resendCooldown]);
 
+  /**
+   * WP109. In signup mode only, remember how the account was started so the
+   * dashboard tracker can report the method with the sign_up event. A
+   * returning sign-in never writes this, and the tracker only fires for
+   * freshly verified accounts — so a login cannot masquerade as a signup.
+   */
+  function stashSignupMethod(method: SignupMethod) {
+    if (currentMode !== "signup") return;
+    try {
+      localStorage.setItem(SIGNUP_METHOD_KEY, method);
+    } catch {
+      // Private mode or blocked storage: the event fires without a method.
+    }
+  }
+
   async function signInWithGoogle() {
     setGooglePending(true);
     setGoogleFailed(false);
+    stashSignupMethod("google");
     try {
       await signIn("google", {
         redirectTo: authCallbackTarget(signupDestination()),
@@ -140,6 +157,7 @@ export function AuthCard({
 
   async function sendSignInLink(targetEmail: string) {
     setEmailState("pending");
+    stashSignupMethod("email");
     try {
       await signIn("email", {
         email: targetEmail,
