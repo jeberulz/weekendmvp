@@ -344,6 +344,39 @@ describe("server-derived current-user contract", () => {
       email: "current@example.test",
       name: "Current",
       image: undefined,
+      verifiedAt: undefined,
+    });
+  });
+
+  test("returns the caller's own verification time (WP109-S1)", async () => {
+    const t = convexTest(schema, modules);
+    let userId!: Id<"users">;
+    let sessionId!: Id<"authSessions">;
+    await t.run(async (ctx) => {
+      userId = await ctx.db.insert("users", {
+        email: "verified@example.test",
+        emailVerificationTime: 12345,
+      });
+      sessionId = await ctx.db.insert("authSessions", {
+        userId,
+        expirationTime: 1,
+      });
+    });
+
+    const result = await t
+      .withIdentity({
+        subject: `${userId}|${sessionId}`,
+        issuer: "https://local.test",
+        tokenIdentifier: "https://local.test|verified_reference",
+      })
+      .query(api.currentUser.requireCurrent, {});
+
+    expect(result).toEqual({
+      id: userId,
+      email: "verified@example.test",
+      name: undefined,
+      image: undefined,
+      verifiedAt: 12345,
     });
   });
 

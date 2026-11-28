@@ -1,0 +1,35 @@
+# WP109 Progress - Lead-gen analytics events
+
+Append-only progress log. Do not rely on chat history for project state.
+
+## 2026-11-28 - Setup
+
+- Branch/worktree: `marley/lead-gen-events` in `~/workspace/weekendmvp-pain-engine/.worktrees/lead-gen-events`, from origin/main e38c566 (verified against `git ls-remote origin main`).
+- Assignment: build the three missing lead-gen analytics events (`sign_up`, `newsletter_opt_in`, `idea_request_submitted`) as a draft PR. Sir Rulz merges.
+- File boundaries: `convex/currentUser.ts`, `convex/authUser.test.ts`, `lib/track.ts`, `components/auth/AuthCard.tsx`, `components/platform/SignupTracker.tsx` (new), `app/dashboard/layout.tsx`, `app/dashboard/newsletter-opt-in/page.tsx`, `components/idea-requests/IdeaRequestPanel.tsx`, `tests/platform/signup-tracker.test.tsx` (new), `tests/platform/newsletter-opt-in.test.tsx` (new), `tests/ideas/idea-request-events.test.tsx` (new), `tests/platform/wp95-track.test.ts`, plus these two WP109 docs.
+- Required checks: targeted vitest files, `npx tsc --noEmit`, `npx eslint` on changed files.
+- Initial risks:
+  - AuthCard cannot tell a new account from a returning sign-in (both just call `signIn`); firing there would over-count. Resolved by design: the tracker fires from the dashboard layout using the server-derived `emailVerificationTime` freshness check, not from AuthCard.
+  - Email flow creates an issuance placeholder user row at link-request time, so `_creationTime` predates verification — `emailVerificationTime` is the correct freshness anchor.
+
+## 2026-11-28 - Implementation
+
+- Actions taken:
+  - S1: `requireCurrent` returns the caller's own `verifiedAt`; new `SignupTracker` (dashboard layout, `WhenConvexReady` + `QuietErrorBoundary`) fires `sign_up` via the existing `trackWorkspaceEventOnce` when verified within the last hour; AuthCard stashes the method (`google` | `email`) in localStorage in signup mode only; `sign_up` added to the `WorkspaceEvent` union + allowlist and to the Meta map as `CompleteRegistration`.
+  - S2: opt-in page fires `newsletter_opt_in` after `optInAtSignup` succeeds, guarded by a per-mount ref (the mutation is idempotent, so a repeat visit could record again).
+  - S3: `IdeaRequestPanel` fires `idea_request_submitted` with `{ deduped }` on successful submit (covers the full page and the floating widget — same panel).
+  - `newsletter_opt_in` maps to Meta `Lead`; `idea_request_submitted` stays unmapped (falls through to `trackCustom`).
+- Decisions made:
+  - `emailVerificationTime` (not `_creationTime`) as the freshness anchor; 1-hour window; once per account per browser via the existing scope key.
+  - Method is best-effort via localStorage (cross-device magic-link completion fires without it); noted as a limitation in the stories doc.
+  - The `wp95-track.test.ts` allowlist-vocabulary test needed "method" added (closed enum, not free text).
+- Checks run:
+  - `npx vitest run tests/platform/signup-tracker.test.tsx tests/platform/newsletter-opt-in.test.tsx tests/ideas/idea-request-events.test.tsx tests/platform/wp95-track.test.ts convex/authUser.test.ts` — 62/62 pass.
+  - Related files also run green: `tests/auth/idea-requests-gate.test.ts`, `tests/auth/ideas-account-gate.test.ts`, `tests/auth/auth-platform-provider.test.ts`, `tests/platform/wp74-cta-flag-off/on.test.tsx`, `tests/platform/wp54-retired-draft-views.test.tsx`.
+  - `npx tsc --noEmit` — 0 errors. `npx eslint` on changed files — 0 errors.
+  - One test failure found and fixed during the run: the opt-in failure test exposed an unstable `useRouter` mock (a fresh object per render re-triggered the page effect and double-invoked the mutation); fixed by hoisting a stable router object in the test.
+- Result: all three stories done; draft PR to open.
+- Gotchas:
+  - The dashboard layout is a server component — the tracker goes in via `<WhenConvexReady>` exactly like `PreviewClaimRunner` in `DashboardPage`.
+  - The opt-in page effect depends on `router`, so a test mock must return a stable router object.
+- Next: open the draft PR (snapshot-push; plain `git push` has no credential in this VM).
