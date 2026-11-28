@@ -37,3 +37,4 @@
 - Move the public draft's editorial copy into a Keystatic JSON singleton. Retain the existing placeholder strings, `noindex, nofollow`, and sitemap exclusion.
 - Keep schedule, timezones, numerical claims, valuation amounts, the $29 CTA, structured data and the seat form owned by code.
 - Record the draft on pristine main and compare both viewports, the rendered draft tree, placeholders and structured data before advancing.
+- Resolve the code-owned offer tokens in all editable ticket, value stack, summary and seat-waitlist text that accepts them.

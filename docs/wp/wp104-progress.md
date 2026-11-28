@@ -92,3 +92,5 @@ Dare now reads editorial copy and metadata from Keystatic and still prerenders. 
 
 The production HTML matched the reference section tree, robots tag and JSON-LD. The served sitemap contained Shipable and Live while excluding Dare. Search and social metadata matched. Both viewport captures matched pixel for pixel. The app and Convex typechecks, lint, production build and trace checks passed.
 An operator saved, reloaded and restored the Dare singleton in the local browser smoke. The first run stalled during teardown after its assertions passed. The rerun exited normally. The full suite passed 7,203 tests.
+
+A post-merge review of PR #368 found that valid offer tokens could remain literal in several editable fields. A regression exercises the draft renderer with tokens in the ticket, value stack and waitlist copy. The fix passed the homepage and sitemap suites, production build and artifact checks. Both Dare screenshots matched pixel for pixel using Chrome for Testing 158.0.8127.18.
