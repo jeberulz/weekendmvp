@@ -2,7 +2,7 @@
 
 Branch: `marley/panel-score-fields-wp113`
 Lane: Work Package
-Status: Implemented and verified — draft PR open (PENDING), commit (PENDING). Files changed: `components/admin/editorial/workspace/DetailsPanel.tsx`, `tests/editorial/ui/details-panel.test.tsx` (new), `tests/editorial/contract/repository-contract.ts`, `tests/editorial/publication.test.ts`, `docs/wp/wp113-stories.md`, `docs/wp/wp113-progress.md`. No `engine/pain/review/` records in the push. Do NOT merge, deploy, or create a preview deployment.
+Status: Implemented and verified — draft PR #381 open (https://github.com/jeberulz/weekendmvp/pull/381), commit `dc15177`. 6 files changed (+443/−1). No `engine/pain/review/` records in the push. Do NOT merge, deploy, or create a preview deployment. Note: main moved during the work (PR #380, Codex WP104, merged — main is now `9e9a181`); WP104 touched none of these files (landing-AI area only), so the branch was created from current main and the diff is exactly the WP113 change.
 
 ## 2026-11-28 - Scoping (coordinator)
 
