@@ -4,6 +4,7 @@ Run the commands below from an isolated checkout of the spike with Node 22, the 
 
 ```sh
 node scripts/keystatic-smoke/run.mjs dev-local
+node scripts/keystatic-smoke/run.mjs dev-local home --enhance
 node scripts/keystatic-smoke/run.mjs dev-github
 node scripts/keystatic-smoke/run.mjs build
 node scripts/keystatic-smoke/run.mjs prod-github
@@ -16,4 +17,6 @@ The local case edits the guide's search title through Chrome, checks the file, r
 
 For a local round-trip of the Starter singleton, run `node scripts/keystatic-smoke/run.mjs dev-local starter-5-to-9` in a disposable checkout.
 
-To round-trip a landing singleton in a disposable checkout, pass `starter-kit`, `shipable`, `dare` or `live-hub` after `dev-local`.
+To round-trip a landing singleton in a disposable checkout, pass `starter-kit`, `shipable`, `dare`, `live-hub`, `live-48-hours`, `live-build-along` or `home` after `dev-local`.
+
+With `home --enhance`, the fixture serves Anthropic responses on loopback using a synthetic key. Chrome generates a preview, discards it, generates another, then approves and reopens the draft in Keystatic. The test checks that preview and discard leave the file untouched and that approval changes only the reviewed copy. It restores the original JSON when finished.

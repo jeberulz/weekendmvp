@@ -21,6 +21,12 @@ const origin = `http://127.0.0.1:${appPort}`;
 const singleton = process.argv[3] ?? "guide-5-to-9-builder";
 assert(singleton === "guide-5-to-9-builder" || (mode === "dev-local" && ["starter-5-to-9", "starter-kit", "shipable", "dare", "live-hub", "live-48-hours", "live-build-along", "home"].includes(singleton)),
   "The selected content singleton is supported in dev-local mode");
+const enhance = process.argv[4] === "--enhance";
+assert(!process.argv[4] || (enhance && mode === "dev-local" && singleton === "home"),
+  "The --enhance flag requires dev-local home");
+const proposalPrefix = "Start with a practical idea you can test. ";
+const fixtureKey = "synthetic-keystatic-model";
+let modelCalls = 0;
 const fixtureFile = `content/landing-pages/${singleton}/index.json`;
 const github = mode.includes("github") || mode === "build";
 const iat = Math.floor(Date.now() / 1000);
@@ -39,6 +45,10 @@ const env = {
   NEXT_PUBLIC_CONVEX_URL: `http://127.0.0.1:${convexPort}`,
   // Exercise the actual account requirement even with the general editorial demo enabled.
   EDITORIAL_FIXTURE_MODE: "local-demo",
+  ...(enhance ? {
+    ANTHROPIC_API_KEY: fixtureKey,
+    ANTHROPIC_BASE_URL: `http://127.0.0.1:${convexPort}`,
+  } : {}),
   ...(github ? {
     NEXT_PUBLIC_KEYSTATIC_GITHUB_APP_SLUG: "weekend-spike",
     KEYSTATIC_GITHUB_CLIENT_ID: "spike-client",
@@ -50,6 +60,26 @@ const env = {
 const sessionServer = createServer(async (req, res) => {
   let body = "";
   for await (const chunk of req) body += chunk;
+  if (enhance && req.method === "POST" && req.url === "/v1/messages") {
+    const input = JSON.parse(body);
+    const { before } = JSON.parse(input.messages[0].content);
+    const [tool] = input.tools;
+    modelCalls++;
+    const validKey = req.headers.authorization === `Bearer ${fixtureKey}`;
+    if (!validKey || typeof before["whatIs.intro"] !== "string" || tool?.name !== "return_editorial_proposal") {
+      const requestShape = { validKey, fields: Object.keys(before), tool: tool?.name };
+      process.stderr.write(`Unexpected model fixture request ${JSON.stringify(requestShape)}\n`);
+      res.writeHead(400).end();
+      return;
+    }
+    res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({
+      id: "msg_keystatic_smoke", type: "message", role: "assistant", model: input.model,
+      content: [{ type: "tool_use", id: "toolu_keystatic_smoke", name: tool.name,
+        input: { ...before, "whatIs.intro": proposalPrefix + before["whatIs.intro"] } }],
+      stop_reason: "tool_use", stop_sequence: null, usage: { input_tokens: 42, output_tokens: 18 },
+    }));
+    return;
+  }
   if (req.method !== "POST" || req.url !== "/api/query" ||
       JSON.parse(body || "{}").path !== "editorial/reads:session") {
     res.writeHead(404).end();
@@ -90,9 +120,55 @@ async function checkRefusals() {
     }
     await checkStatus("/api/keystatic/tree", 404, token);
     await checkStatus("/api/keystatic/update", 404, token, "POST");
+    await checkStatus("/api/admin/page-ai/catalog", 404, token, "POST");
     await checkStatus("/api/admin/page-ai/generate", 404, token, "POST");
+    await checkStatus("/api/admin/page-ai/approve", 404, token, "POST");
     await checkStatus("/api/keystatic/github/login", 404, token, "POST");
   }
+}
+
+async function checkEnhanceReview(page, unchanged, approved) {
+  const [pagePicker, sectionPicker] = await page.$$("main form select");
+  await pagePicker.select("home");
+  await page.waitForFunction(() => document.querySelector('main form select option[value="whatIs"]') !== null);
+  assert.deepEqual(await sectionPicker.select("whatIs"), ["whatIs"]);
+  assert.match(await page.$eval("#preview-cost", (note) => note.textContent), /Estimated usage/);
+
+  async function generate() {
+    const preview = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/admin/page-ai/generate");
+    await page.locator('::-p-aria(Generate preview[role="button"])').click();
+    assert.equal((await preview).status(), 200, `Loopback model calls: ${modelCalls}`);
+    const review = await page.waitForSelector('section[aria-label="Draft preview"]');
+    assert.match(await review.evaluate((section) => section.textContent), /Reported usage · 42 input tokens · 18 output tokens/);
+    const matchesReview = await review.evaluate((section, wording) => [...section.querySelectorAll("dd")]
+      .some((field) => field.textContent === "After" + wording), approved.whatIs.intro);
+    assert(matchesReview, "The returned wording appears in the After column");
+    assert.equal(await readFile(fixtureFile, "utf8"), unchanged, "Preview changed the local draft");
+  }
+
+  await generate();
+  const discard = await page.waitForSelector('section[aria-label="Draft preview"] button:last-of-type', { visible: true });
+  await discard.press("Enter");
+  await page.waitForFunction(() => !document.querySelector('section[aria-label="Draft preview"]'), { timeout: 15000 });
+  assert.equal(await readFile(fixtureFile, "utf8"), unchanged, "Discard changed the local draft");
+
+  await generate();
+  const save = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/admin/page-ai/approve");
+  const catalog = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/admin/page-ai/catalog");
+  const approve = await page.waitForSelector('section[aria-label="Draft preview"] button:first-of-type', { visible: true });
+  assert.equal(await approve.evaluate((button) => button.textContent), "Approve and save draft");
+  await approve.press("Enter");
+  assert.equal((await save).status(), 200);
+  assert.deepEqual(JSON.parse(await readFile(fixtureFile, "utf8")), approved);
+  assert.equal(modelCalls, 2, "Only the two previews should call the model");
+  const refreshed = await catalog;
+  assert.equal(refreshed.status(), 200);
+  assert((await refreshed.json()).blocks.some(({ id }) => id === "whatIs"), "The saved draft's sections reload");
+
+  const reopened = await page.waitForSelector('main a[href="/admin/pages/singleton/home"]', { visible: true });
+  await page.goto(await reopened.evaluate((link) => link.href), { waitUntil: "domcontentloaded" });
+  await page.waitForSelector('input[aria-labelledby][aria-required="true"]');
+  assert.equal(new URL(page.url()).pathname, "/admin/pages/singleton/home");
 }
 
 async function checkEditor(browser) {
@@ -128,6 +204,25 @@ async function checkEditor(browser) {
   });
   page.on("pageerror", (error) => process.stderr.write(error.message + "\n"));
   await page.setViewport({ width: 1440, height: 1000 });
+  if (enhance) {
+    const original = await readFile(fixtureFile, "utf8");
+    const baseline = JSON.parse(original);
+    const approved = { ...baseline, whatIs: { ...baseline.whatIs, intro: proposalPrefix + baseline.whatIs.intro } };
+    try {
+      await page.goto(origin + "/admin/pages/enhance", { waitUntil: "networkidle0" });
+      assert.equal(await page.$eval("main h1", (heading) => heading.textContent), "Enhance with AI");
+      await checkEnhanceReview(page, original, approved);
+      assert.deepEqual(resourceViolations, [], "CSP blocked Enhance resources");
+    } finally {
+      const current = await readFile(fixtureFile, "utf8");
+      if (current !== original) {
+        assert.deepEqual(JSON.parse(current), approved, "Refusing to overwrite an unexpected edit");
+        await writeFile(fixtureFile, original);
+      }
+    }
+    return;
+  }
+
   const entry = await page.goto(origin + "/admin/pages", { waitUntil: "domcontentloaded" });
   assert.match(entry.headers()["content-security-policy"], /script-src 'self'/);
   assert.equal(entry.headers()["referrer-policy"], "no-referrer");
@@ -205,6 +300,16 @@ async function checkEditor(browser) {
     });
     assert.equal(configured.status, 503);
     assert.match(configured.body.error, /Anthropic key/);
+    const unreviewed = await page.evaluate(async () => {
+      const response = await fetch("/api/admin/page-ai/approve", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ page: "home", blockId: "hero", action: "rewrite", after: {}, approval: "unreviewed" }),
+      });
+      return { status: response.status, body: await response.json() };
+    });
+    assert.equal(unreviewed.status, 409);
+    assert.match(unreviewed.body.error, /does not match the preview/);
   } finally {
     const after = await readFile(fixtureFile, "utf8");
     if (after !== original) {

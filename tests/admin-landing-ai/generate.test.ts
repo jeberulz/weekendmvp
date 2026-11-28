@@ -90,6 +90,30 @@ test("model output validation returns a safe error without reflecting the output
   expect(await response.text()).not.toContain("UNTRUSTED MODEL STRING");
 });
 
+test("a preview rejects duplicate Builder Guide role names before approval", async () => {
+  const { dependencies, model } = await setup();
+  const page = "guide-5-to-9-builder";
+  const blockId = "sections:roles:1";
+  const path = `content/landing-pages/${page}/index.json`;
+  const original = await readFile(path, "utf8");
+  const fixture = await readFile(`tests/home/fixtures/wp104-guide/cms/${page}/index.json`, "utf8");
+  const document: unknown = JSON.parse(fixture);
+  const block = landingBlocks(page, document).find(({ id }) => id === blockId)!;
+  const before = beforeCopy(block);
+  const names = Object.keys(before).filter((field) => /\.roles\.\d+\.name$/.test(field));
+  expect(names.length).toBeGreaterThanOrEqual(2);
+  const [first, second] = names;
+  expect(before[first]).not.toBe(before[second]);
+  dependencies.read.mockResolvedValue(document);
+  model.mockResolvedValue({ output: { ...before, [second]: before[first] }, usage });
+
+  const response = await handleGenerate(request({ page, blockId, action: "rewrite" }), dependencies);
+  expect(response.status).toBe(422);
+  expect(await response.json()).toEqual({ error: "The proposal does not meet the page's editing rules." });
+  expect(document).toEqual(JSON.parse(fixture));
+  expect(await readFile(path, "utf8")).toBe(original);
+});
+
 test("the public Host matches browser origin when Next uses an internal listener address", async () => {
   const { dependencies } = await setup();
   const headers = { host: "editor.example", origin: "https://editor.example", "sec-fetch-site": "same-origin" };
