@@ -513,7 +513,7 @@ export function defineRepositoryContract(name: string, factory: HarnessFactory) 
     });
   });
 
-  describe(`${name}: checks applicability (WP109)`, () => {
+  describe(`${name}: checks applicability (WP110)`, () => {
     test("a non-engine idea has no checks blocker and can be approved without running checks", async () => {
       const h = await factory();
       const { ideaId } = await importLegacy(h);

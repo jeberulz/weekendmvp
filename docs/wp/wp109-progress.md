@@ -1,38 +1,42 @@
-# WP109 Progress - Checks not required for non-engine ideas
+# WP109 Progress - Lead-gen analytics events
 
 Append-only progress log. Do not rely on chat history for project state.
 
 ## 2026-11-28 - Setup
 
-- Branch/worktree: `marley/pain-engine-checks-manual-origin` (created by Sir Rulz; local checkout at main head `e38c566`, remote branch exists)
-- Assignment: fix the checks catch-22 blocking approval of the three Pain Engine ideas submitted 2026-11-28. The in-panel "Run checks" button silently does nothing on them because `convex/editorial/checkInputs.ts` refuses any idea whose origin is not `"engine"`; the ideas are origin `"manual"`, so the "Checks have not run" blocker can never clear and approval + release are both gated on it.
-- File boundaries: `lib/editorial/core/derive.ts`, `lib/editorial/contracts/views.ts`, `components/admin/editorial/workspace/QualityPanel.tsx`, `components/admin/editorial/workspace/IdeaWorkspace.tsx`, `components/admin/editorial/workspace/ReleasePanel.tsx`, `components/admin/editorial/workspace/ReviewControls.tsx`, tests in `tests/editorial/contract/repository-contract.ts` (and/or `tests/editorial/domain/domain.test.ts`), docs `docs/wp/wp109-stories.md`, `docs/wp/wp109-progress.md`.
-- Required checks: `npm run typecheck`, `npm run lint`, `npm test` (editorial + Convex suites covering checksCurrent/deriveIssues/runChecks), `npm run build`.
-- Lane: Work Package (multi-file, product behaviour in the approval/release path; touches the shared `RevisionView` contract).
-- WP number: WP109 (WP108 is the verify-claim work; confirmed next free by listing `docs/wp/`).
-- Known follow-up (not this WP): rollback of a non-engine idea still requires a fresh engine audit run within 10 minutes (`worker.ts` / `repository.ts` rollback preconditions read `checksRunAt`, which stays null when checks never ran). Unreachable until an idea is live; no idea is live yet.
-- Never merge or deploy; Sir Rulz merges. Do not touch E7, releases, publishing, or the three `engine/pain/review/*.json` records (never include them in a push manifest).
+- Branch/worktree: `marley/lead-gen-events` in `~/workspace/weekendmvp-pain-engine/.worktrees/lead-gen-events`, from origin/main e38c566 (verified against `git ls-remote origin main`).
+- Assignment: build the three missing lead-gen analytics events (`sign_up`, `newsletter_opt_in`, `idea_request_submitted`) as a draft PR. Sir Rulz merges.
+- File boundaries: `convex/currentUser.ts`, `convex/authUser.test.ts`, `lib/track.ts`, `components/auth/AuthCard.tsx`, `components/platform/SignupTracker.tsx` (new), `app/dashboard/layout.tsx`, `app/dashboard/newsletter-opt-in/page.tsx`, `components/idea-requests/IdeaRequestPanel.tsx`, `tests/platform/signup-tracker.test.tsx` (new), `tests/platform/newsletter-opt-in.test.tsx` (new), `tests/ideas/idea-request-events.test.tsx` (new), `tests/platform/wp95-track.test.ts`, plus these two WP109 docs.
+- Required checks: targeted vitest files, `npx tsc --noEmit`, `npx eslint` on changed files.
+- Initial risks:
+  - AuthCard cannot tell a new account from a returning sign-in (both just call `signIn`); firing there would over-count. Resolved by design: the tracker fires from the dashboard layout using the server-derived `emailVerificationTime` freshness check, not from AuthCard.
+  - Email flow creates an issuance placeholder user row at link-request time, so `_creationTime` predates verification — `emailVerificationTime` is the correct freshness anchor.
 
-## 2026-11-28 - S1–S2 implemented, targeted tests green
+## 2026-11-28 - Implementation
 
-- S1 (core): `lib/editorial/core/derive.ts` computes `checksApplicable = idea.origin === "engine"` (the same origin test `convex/editorial/checkInputs.ts` uses) and `checksCurrent = !checksApplicable || (checkViews.length > 0 && every check current)`, with the rationale in a code comment. The single `checksCurrent` value flows to every gate that reads `derived.checksCurrent` (approval eligibility, `approvalValidity` in `rules.ts`, the release worker, the repository rollback precondition) — no gate was changed individually. `view.policy` gains `checksApplicable` (`lib/editorial/contracts/views.ts`).
-- Key catch found while implementing: making `checksCurrent` true alone is NOT enough. `deriveIssues` has an `else` branch that adds a `checks:missing:<id>` blocker (code `CHECKS_NOT_RUN`) for every required check id absent from `revision.checks` — a non-engine idea has no checks, so it would still be blocked under a different code. Fix: `lib/editorial/domain/eligibility.ts` `deriveIssues` takes a new `checksApplicable` input and skips the entire checks block (stale blocker AND missing-required loop AND failing-check issues) when checks do not apply. The engine path inside that block is byte-identical logic, just nested one level deeper.
-- S2 (UI): `components/admin/editorial/workspace/QualityPanel.tsx` shows "checks do not apply to this idea" (not "not run" / "out of date") for a non-engine idea; `IdeaWorkspace.tsx` sets `runChecksBlocked` to "Only a validated engine idea can run this policy." when checks do not apply, which disables both the Quality-panel "Run checks" button and the workspace menu "Run checks" action with that reason shown; `ReleasePanel.tsx` and `ReviewControls.tsx` show "Not applicable" instead of "Current" on their Checks lines. Engine-origin ideas render exactly as before.
-- Tests: 5 new `deriveIssues` unit tests in `tests/editorial/domain/domain.test.ts` (not applicable → no checks issues; engine + no checks → `CHECKS_STALE` "not run"; engine + stale → `CHECKS_STALE` "out of date"; engine + current covering required ids → none; engine + current but a required id missing → `CHECKS_NOT_RUN`). 4 new contract tests in `tests/editorial/contract/repository-contract.ts`, run against both the fixture and partitioned adapters (8 runs): (a) non-engine (legacy) idea has no checks blocker and can be approved without running checks; (b) engine idea still runs its checks as part of submission and stays applicable (checksCurrent true, no stale issue) — the "engine with no checks → blocker" case cannot be produced through the repository (the submission always carries its checks) and is proven by the `deriveIssues` unit test instead; (c) engine idea with stale checks is blocked from approval (`APPROVAL_BLOCKED` + `CHECKS_STALE`) until checks run again; (d) non-engine idea can be published to `succeeded` without running checks, proving the release path (approval validity, worker, repository) unblocks too.
-- Results so far: targeted runs — domain + both contract adapters 97 passed / 0 failed; WP109-only contract runs 8 passed / 0 failed. `npx tsc --noEmit` = 0 errors. eslint on all 9 changed files = clean.
-- Not done yet: `npm run build` (running), full `npm run test:editorial` / `npm run test:convex`, push + draft PR.
+- Actions taken:
+  - S1: `requireCurrent` returns the caller's own `verifiedAt`; new `SignupTracker` (dashboard layout, `WhenConvexReady` + `QuietErrorBoundary`) fires `sign_up` via the existing `trackWorkspaceEventOnce` when verified within the last hour; AuthCard stashes the method (`google` | `email`) in localStorage in signup mode only; `sign_up` added to the `WorkspaceEvent` union + allowlist and to the Meta map as `CompleteRegistration`.
+  - S2: opt-in page fires `newsletter_opt_in` after `optInAtSignup` succeeds, guarded by a per-mount ref (the mutation is idempotent, so a repeat visit could record again).
+  - S3: `IdeaRequestPanel` fires `idea_request_submitted` with `{ deduped }` on successful submit (covers the full page and the floating widget — same panel).
+  - `newsletter_opt_in` maps to Meta `Lead`; `idea_request_submitted` stays unmapped (falls through to `trackCustom`).
+- Decisions made:
+  - `emailVerificationTime` (not `_creationTime`) as the freshness anchor; 1-hour window; once per account per browser via the existing scope key.
+  - Method is best-effort via localStorage (cross-device magic-link completion fires without it); noted as a limitation in the stories doc.
+  - The `wp95-track.test.ts` allowlist-vocabulary test needed "method" added (closed enum, not free text).
+- Checks run:
+  - `npx vitest run tests/platform/signup-tracker.test.tsx tests/platform/newsletter-opt-in.test.tsx tests/ideas/idea-request-events.test.tsx tests/platform/wp95-track.test.ts convex/authUser.test.ts` — 62/62 pass.
+  - Related files also run green: `tests/auth/idea-requests-gate.test.ts`, `tests/auth/ideas-account-gate.test.ts`, `tests/auth/auth-platform-provider.test.ts`, `tests/platform/wp74-cta-flag-off/on.test.tsx`, `tests/platform/wp54-retired-draft-views.test.tsx`.
+  - `npx tsc --noEmit` — 0 errors. `npx eslint` on changed files — 0 errors.
+  - One test failure found and fixed during the run: the opt-in failure test exposed an unstable `useRouter` mock (a fresh object per render re-triggered the page effect and double-invoked the mutation); fixed by hoisting a stable router object in the test.
+- Result: all three stories done; draft PR to open.
+- Gotchas:
+  - The dashboard layout is a server component — the tracker goes in via `<WhenConvexReady>` exactly like `PreviewClaimRunner` in `DashboardPage`.
+  - The opt-in page effect depends on `router`, so a test mock must return a stable router object.
+- Next: open the draft PR (snapshot-push; plain `git push` has no credential in this VM).
 
-## 2026-11-28 - Build green; full suites triaged; one real test failure found and fixed
+## 2026-11-28 - Draft PR open
 
-- Build: `npm run build` green (exit 0).
-- Full editorial suite (`npm run test:editorial`): 332 passed / 1 failed on the final run (earlier runs: 317 passed / 2 failed, then more failures on a re-run — the count varies run to run). Every failure was a timeout, never an assertion: hook timeouts (10s) in `tests/editorial/runtime/actions.test.ts` / `workflow-actions.test.ts` and a 5s test timeout in `tests/editorial/private-engine-cli.test.ts`, plus full-suite failures in `fixtures.test.ts` and `tests/editorial/ui/workflow.test.tsx` / `workspace.test.tsx`. All of them pass alone or in small groups (workspace 12/12, workflow + fixtures 27/27, private-engine-cli + actions 11/11) — the same CPU-contention load flakes WP108 recorded on this 1.5-shared-CPU VM. No assertion failure anywhere.
-- Full Convex suite (`npm run test:convex`): 1561 passed / 1 failed on the final run. The one failure, `convex/editorial/release.test.ts` ("an exact private revision is activated once…"), passes alone (2/2) — same timeout flake as WP108.
-- Real failure found and fixed: the WP109 contract test "an engine idea still runs its checks and stays applicable" failed in the Convex (live rules) adapter only (`checksCurrent` false after import). Root cause is a pre-existing adapter difference, not this WP's code: the live import goes through `convex/editorial/service.ts` `importSubmission` with authority `"none"`, which drops untrusted checks, so a live-imported engine idea has no checks until `runChecks` is called; the fixture import carries the submission's trusted checks. The engine-path formula is identical before/after this WP, so this is not a regression. Fix: the test now normalizes by running checks first (the same pattern `reviewAll` uses), proving the engine path is intact on all three adapters. The "engine with no checks → blocker" logic is proven by the `deriveIssues` unit tests. All 12 WP109 contract runs (4 tests × fixture, partitioned, Convex-live adapters) now pass, plus the 5 `deriveIssues` unit tests.
-
-## 2026-11-28 - Pushed; draft PR #375 open for Codex review
-
-- Commit: local `bdce07f`, pushed via `github push-files` to `marley/pain-engine-checks-manual-origin` (remote head `e4437da`). 11 files (9 modified + 2 new WP docs; manifest `/tmp/wp109-push-manifest.txt`). The three `engine/pain/review/*.json` records were NOT included (untracked, untouched).
-- Draft PR: **https://github.com/jeberulz/weekendmvp/pull/375** (base main, head marley/pain-engine-checks-manual-origin, draft). Title `feat(editorial): checks not required for non-engine ideas (WP109)`. Body covers the catch-22, the fix, what it unblocks, what it does NOT change, and the verification results.
-- Note: main has moved since this branch was cut (base `e38c566`, main now `cf3d825`). The PR may need a rebase at merge time; that is Sir Rulz's call.
-- WP-number collision risk: there is ANOTHER open draft PR claiming WP109 — #374 "feat(analytics): add the three missing lead-gen events (WP109)" on branch `marley/lead-gen-events`. Main itself has no wp109 docs (highest is wp108), so WP109 was free on main when this WP started, but whichever of #374 / #375 merges second will hit an add/add conflict on `docs/wp/wp109-*.md` and need to renumber (same as the WP105 collision that WP108 had to fix). Flagged for the merge decision; not renumbered here.
-- Never merge or deploy; Sir Rulz merges. Do not touch E7, releases, publishing, or the three `engine/pain/review/*.json` records.
+- Rebased onto main cf3d825 (PR #372 merged mid-task; it did not touch these files); targeted tests re-run green after the rebase.
+- Pushed via the GitHub connector snapshot-push (branch `marley/lead-gen-events` created from current main; head verified cf3d825; new-file absence confirmed on main). Sync record saved next to the worktree.
+- Draft PR: https://github.com/jeberulz/weekendmvp/pull/374 — open, draft, 14 files, +532/−3, 1 commit (92d389f). Awaiting Sir Rulz's merge.
+- Remaining after merge (not code): mark `sign_up`, `newsletter_opt_in` and `idea_request_submitted` as key events in GA4, alongside the existing `signup_form_success`, `dare_seat_saved` and `purchase`.

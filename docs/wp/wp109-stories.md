@@ -1,50 +1,51 @@
-# WP109 Stories - Checks not required for non-engine ideas
+# WP109 Stories - Lead-gen analytics events
 
-Branch: `marley/pain-engine-checks-manual-origin`
+Branch: `marley/lead-gen-events`
 Lane: Work Package
 Registry: `docs/PROJECT_STRATEGY.md`
-Definition of done: A manual-origin (Pain Engine) editorial idea with no checks has no "Checks have not run" blocker and can be approved when everything else is met; engine-origin ideas are unchanged (checks must run and be current); the Quality panel disables "Run checks" with the reason and shows checks as not applicable instead of "not run"; all required checks green; draft PR open for Codex review.
-
-## Background — the catch-22
-
-The three Pain Engine ideas submitted 2026-11-28 (`idea_smgigzcnudylhj3z2cfg`, `idea_gtej7sq3kjkh23zdufbp`, `idea_q6hfj2gbilhylr4i76gz`) landed as private candidates with origin `"manual"` and verificationAuthority `"none"` (see `convex/editorial/ingest.ts` ~line 42; `lib/editorial/core/repository.ts:657`: origin is `"manual"` unless the producer is `"engine"`). The engine-artifact policy checks (`engine-artifact-v2-2026-10-03`) cannot run on them: `convex/editorial/checkInputs.ts` `load` fails `PRECONDITION_FAILED` ("Only a validated engine idea can run this policy.") unless `idea.origin === "engine"` AND an `editorial_engine_records` row exists. Pain Engine submissions write to `editorial_pain_engine_records`, not `editorial_engine_records`. So the in-panel "Run checks" button silently does nothing, and the "Checks have not run on this revision yet." blocker (`lib/editorial/domain/eligibility.ts` ~line 63, via `checksCurrent` in `lib/editorial/core/derive.ts` ~line 258) can never clear. Approval AND release both gate on `derived.checksCurrent` (`lib/editorial/core/rules.ts:42`, `worker.ts:180`, `repository.ts:1831`), so the three ideas could never be approved or published without this fix.
+Definition of done: the three missing lead-gen events fire on their success paths only (never on returning sign-ins, failures, or cancels), each covered by tests asserting fire-on-success and no-fire on the negative paths; targeted vitest, `tsc --noEmit` and `eslint` on changed files all pass; draft PR open for Sir Rulz to merge.
 
 ## Stories
 
-- [ ] `WP109-S1` - Checks applicability in deriveRevision
-  - Scope: `lib/editorial/core/derive.ts`, `lib/editorial/contracts/views.ts`
+ - [x] `WP109-S1` - Platform account sign-up event (`sign_up`)
+  - Scope: `convex/currentUser.ts`, `lib/track.ts`, `components/auth/AuthCard.tsx`, `components/platform/SignupTracker.tsx` (new), `app/dashboard/layout.tsx`, `convex/authUser.test.ts`, `tests/platform/signup-tracker.test.tsx` (new)
   - Acceptance criteria:
-    - `deriveRevision` computes `checksApplicable = idea.origin === "engine"` (the same origin test `convex/editorial/checkInputs.ts` uses).
-    - `checksCurrent` is true when checks do not apply (`!checksApplicable`), otherwise it still requires checks to have run and be current (`checkViews.length > 0 && every check current`).
-    - The single `checksCurrent` value flows to every gate that reads `derived.checksCurrent` (approval eligibility via `deriveIssues`, `approvalValidity` in `rules.ts`, the release worker, the repository rollback precondition) — no gate is changed individually.
-    - The derived view exposes `checksApplicable` on `view.policy` so the UI can render "not applicable" honestly instead of "current".
-    - A code comment records the rationale: Pain Engine ideas are already validated by the fail-closed server-side submission (`validateAndImportPainEngine`) plus the human review (verify claims, attest, approve); the engine-artifact policy checks are an engine-origin validation that does not apply to them. This is a scope fix, not a weakening of the engine path.
+    - `sign_up` fires once when a NEW WeekendMVP account is created (Google or email magic link), with `method` (`google` | `email`) when known.
+    - It never fires for returning sign-ins: the tracker only fires when the account was verified within the last hour (`emailVerificationTime`, not `_creationTime` — the email flow creates an issuance placeholder row at link-request time, so creation time predates verification).
+    - It fires at most once per account per browser (the existing `trackWorkspaceEventOnce` scope key), and never before analytics consent (no `gtag` = no send, no mark burned).
+    - `requireCurrent` returns the caller's own `verifiedAt` only; no other user data is exposed.
   - Verification:
-    - Contract tests: (a) manual-origin idea with no checks → `checksCurrent` true, no "Checks have not run" blocker, `canApprove` when everything else is met; (b) engine-origin idea with no checks → blocker present, cannot approve; (c) engine-origin idea with stale checks → blocker present.
-    - `npm run typecheck`
+    - `npx vitest run tests/platform/signup-tracker.test.tsx convex/authUser.test.ts`
+    - `npx tsc --noEmit`, `npx eslint` on changed files
 
-- [ ] `WP109-S2` - Quality panel: disable Run checks, show not applicable
-  - Scope: `components/admin/editorial/workspace/QualityPanel.tsx`, `components/admin/editorial/workspace/IdeaWorkspace.tsx`, `components/admin/editorial/workspace/ReleasePanel.tsx`, `components/admin/editorial/workspace/ReviewControls.tsx`
+ - [x] `WP109-S2` - Newsletter opt-in completed event (`newsletter_opt_in`)
+  - Scope: `app/dashboard/newsletter-opt-in/page.tsx`, `tests/platform/newsletter-opt-in.test.tsx` (new)
   - Acceptance criteria:
-    - When checks do not apply (`origin !== "engine"`), the "Run checks" button in the Quality panel is disabled with the reason (the existing "Only a validated engine idea can run this policy." text) instead of silently doing nothing.
-    - The Quality panel shows checks as not applicable rather than "not run" / "out of date" for a non-engine idea.
-    - The Release panel and the approve dialog's Checks line show "Not applicable" instead of "Current" for a non-engine idea, so the UI never claims checks ran when they did not.
-    - Engine-origin ideas render exactly as before.
-    - No emoji or text-symbol icons; reuses existing UI patterns and classes.
+    - `newsletter_opt_in` fires after `optInAtSignup` succeeds, once per page mount.
+    - It does not fire when the mutation fails, when the user clicks Skip, or while the choice screen is showing.
   - Verification:
-    - Existing workspace UI tests pass (`tests/editorial/ui/`).
-    - `npm run build`
-    - `npm run lint`
+    - `npx vitest run tests/platform/newsletter-opt-in.test.tsx`
+    - `npx tsc --noEmit`, `npx eslint` on changed files
+
+ - [x] `WP109-S3` - Idea request submitted event (`idea_request_submitted`)
+  - Scope: `components/idea-requests/IdeaRequestPanel.tsx`, `tests/ideas/idea-request-events.test.tsx` (new)
+  - Acceptance criteria:
+    - `idea_request_submitted` fires on a successful `submitRequest` (including the deduped case, with `deduped: true` in props), from both the full page and the floating widget (same panel).
+    - It does not fire on validation errors or on mutation failure.
+  - Verification:
+    - `npx vitest run tests/ideas/idea-request-events.test.tsx`
+    - `npx tsc --noEmit`, `npx eslint` on changed files
 
 ## Out Of Scope
 
-- E7 activation, releases, publishing, or any change to the release switch or reader commit.
-- The checks policy itself (`engine-artifact-v2-2026-10-03`) and how engine-origin ideas are checked.
-- The three already-submitted Pain Engine drafts (no re-submission, no production data change).
-- The verify-claim code (WP108 / PR #356, already merged) except where this fix genuinely intersects it.
-- Rollback of a non-engine idea still requires a fresh engine audit run within 10 minutes (`worker.ts`, `repository.ts` rollback preconditions read `checksRunAt`, which stays null when checks never ran). That is a known follow-up, not this WP: rollback is unreachable until an idea is live, and no idea is live yet.
+- Marking the GA4 key events in the Analytics dashboard (separate, done in GA once this merges — covers `sign_up`, `newsletter_opt_in`, `idea_request_submitted` plus the existing `signup_form_success`, `dare_seat_saved`, `purchase`).
+- Any server-side tracking or schema change (no new tables/fields; `verifiedAt` is derived from the existing `emailVerificationTime`).
+- Changing the email hold (`existing_only`) or the opt-in model.
+- Surfacing sync-row state in /admin (separate follow-up from the Lewis audit).
 
 ## Notes
 
-- `IdeaOrigin` is `"engine" | "legacy" | "manual"` (`lib/editorial/contracts/views.ts:21`). Legacy ideas are also non-engine, so they get the same not-applicable treatment — consistent, since the policy cannot run on them either.
-- `RevisionRecord.origin` is also `"manual"` for a Pain Engine submission (`lib/editorial/core/repository.ts`: `origin: legacy ? "legacy" : submission.producer === "engine" ? "engine" : "manual"`), but applicability is keyed on `idea.origin` to match `checkInputs.ts` exactly, including for later editor revisions (origin `"editor"`) of a manual-origin idea.
+- Event names follow the existing convention (`signup_form_success`, `dare_seat_saved`, `purchase`): snake_case, no `generate_lead` rename.
+- `sign_up` maps to Meta Pixel `CompleteRegistration` and `newsletter_opt_in` to `Lead` in `lib/track.ts`, matching the existing map (`signup_form_success` → `CompleteRegistration`, `signup_form_submitted` → `Lead`). `idea_request_submitted` stays unmapped and falls through to `trackCustom`.
+- Known limitation: the `method` prop for `sign_up` is best-effort — it is stashed in localStorage by AuthCard in signup mode, so a magic link completed on another device fires the event without `method`. Cross-device double-fire is possible in principle (once-per-browser scope key) but the 1-hour freshness window makes it rare.
+- Promote unknown product decisions to `docs/wp/RULINGS.md`.

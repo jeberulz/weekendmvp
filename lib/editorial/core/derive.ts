@@ -255,7 +255,7 @@ export async function deriveRevision(state: EditorialState, revisionId: string):
           : null,
     };
   });
-  // WP109: the engine-artifact policy can only run on engine-origin ideas
+  // WP110: the engine-artifact policy can only run on engine-origin ideas
   // (convex/editorial/checkInputs.ts refuses any other origin, and the
   // policy needs a pinned editorial_engine_records row, which only engine
   // submissions have). For a non-engine idea — a Pain Engine submission

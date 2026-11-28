@@ -398,7 +398,7 @@ export function IdeaWorkspace({
     </Link>
   ) : null);
 
-  // WP109: the engine-artifact policy cannot run on a non-engine idea
+  // WP110: the engine-artifact policy cannot run on a non-engine idea
   // (convex/editorial/checkInputs.ts refuses it), so the button must be
   // disabled with the reason instead of silently doing nothing.
   const runChecksBlocked = !view.policy.checksApplicable

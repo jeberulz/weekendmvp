@@ -172,7 +172,7 @@ describe("artifact and review dependencies", () => {
   });
 });
 
-describe("checks applicability (WP109)", () => {
+describe("checks applicability (WP110)", () => {
   function checkView(overrides: Partial<CheckView> = {}): CheckView {
     return {
       id: "safety-links",

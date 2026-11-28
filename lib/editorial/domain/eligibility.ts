@@ -32,7 +32,7 @@ export function deriveIssues(input: {
   checks: readonly CheckView[];
   requiredCheckIds: readonly string[];
   checksCurrent: boolean;
-  /** False when the engine-artifact policy cannot run on this idea (WP109: origin is not "engine"). */
+  /** False when the engine-artifact policy cannot run on this idea (WP110: origin is not "engine"). */
   checksApplicable: boolean;
   missingSections: readonly SectionKey[];
   claims: readonly ClaimView[];
@@ -62,7 +62,7 @@ export function deriveIssues(input: {
     });
   }
 
-  // WP109: when the engine-artifact policy cannot run on this idea
+  // WP110: when the engine-artifact policy cannot run on this idea
   // (non-engine origin) there are no checks issues at all — neither the
   // "not run" blocker nor the missing-required-checks blockers. Skipping
   // the whole block matters: a non-engine idea has no checks, so the
