@@ -201,3 +201,29 @@ test("permanently gone sources and temporary HTTP failures have different outcom
   expect(await run(404)).toMatchObject({ status: "withheld" });
   expect(await run(429)).toMatchObject({ status: "deferred" });
 });
+
+test("retries malformed critic output once and preserves the evidence packet", async () => {
+  const prompts = [];
+  const result = await assessIdea({
+    idea,
+    body,
+    discover: async () => [],
+    fetcher: async (url) => sources.find((s) => s.url === url),
+    model: async (phase, prompt) => {
+      if (phase === "assess") return JSON.stringify(candidate);
+      prompts.push(JSON.parse(prompt));
+      return prompts.length === 1
+        ? "invalid"
+        : JSON.stringify({
+            passes: false,
+            reason: "No independent timing evidence.",
+          });
+    },
+  });
+  expect(prompts).toHaveLength(2);
+  expect(prompts[1]).toEqual({
+    ...prompts[0],
+    previousFormatError: "invalid JSON",
+  });
+  expect(result.status).toBe("deferred");
+});
