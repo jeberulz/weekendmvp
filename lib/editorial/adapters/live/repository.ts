@@ -87,7 +87,7 @@ export function withMeasuredCounts(view: RevisionView): RevisionView {
   const sections = sectionsByKey(splitSections(view.markdown));
   return {
     ...view,
-    counts: measureContent(view.markdown),
+    counts: { ...measureContent(view.markdown), sectionsExpected: view.sections.length },
     sections: view.sections.map((section) => {
       const block = sections.get(section.key);
       return { ...section, words: block ? sectionWordCount(block.body) : 0 };

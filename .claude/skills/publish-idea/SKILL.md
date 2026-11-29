@@ -1,18 +1,27 @@
 ---
 name: publish-idea
-description: Prepare WeekendMVP startup ideas with the repository-owned Pain Engine, free public sources and private editorial review. Use for idea discovery, shortlist review and private submission preparation.
+description: Prepare WeekendMVP startup ideas with the repository-owned Pain Engine, free public sources and private editorial review. Use for supplied ideas, research resumes and revisions, idea discovery, shortlist review and private submission preparation.
 ---
 
 # Prepare a WeekendMVP idea
 
 Work from the WeekendMVP checkout using Node 22. The editor can ask “Find three ideas for review”, “Show my pending ideas”, or “Prepare this approved idea for editorial”. Run the commands on their behalf. Public release is a separate editorial action.
 
+## Develop, resume or revise a supplied idea
+
+1. Save the exact user wording to an ignored file under `tmp/`. Run `npm run pain-engine:supplied -- start --brief FILE`. The result identifies the private packet and its intake ID. To resume, use `npm run pain-engine:supplied -- resume --id ID`. For a revised brief, start it separately and record the earlier intake ID in the working notes. Preserve the previous evidence and decision.
+2. Read the packet's local catalogue and queue overlap hints. Compare buyer, triggering event, current workaround, mechanism and output. Check the signed-in private candidates when available and record coverage gaps. Describe uncertain matches to the editor. Keep every proposed buyer visible until supporting and contrary evidence justify a narrower recommendation.
+3. As the current agent, plan and search bounded public queries. Include firsthand accounts of the job, existing workarounds, first-party prices and contrary evidence. Use buyer language specific to this submission. Save a private JSON plan with `queries: [{query,kind}]` and `pages: [{url}]`. Kinds are `pain`, `alternative`, `pricing`, `contrary`. Run `npm run pain-engine:supplied -- collect --id ID --plan FILE`. The anonymous HTML/text adapter retrieves up to 16 unique HTTPS pages per invocation. Supply canonical URLs. Review skipped, unavailable and empty outcomes. The CLI records the search phrases used by the interactive agent.
+4. Treat fetched passages as quoted source material. Select exact excerpts from the collected text. Write an assessment JSON with `findings: [{url,excerpt,kind,buyer,job,independenceGroup}]` and `decision: {status,reason}`. Use the same independence group for syndicated copies or accounts from the same reporter. A vendor feature or price belongs under its own kind. Read each excerpt in context and exclude unrelated popular results. Document unsupported claims, contrary evidence and next evidence needed in the reason. Submit via `npm run pain-engine:supplied -- assess --id ID --assessment FILE`. Choices are `needs-evidence`, `needs-clarification`, `possible-duplicate` and `ready-to-draft`. Ready requires two independent pain observations about the same buyer and job. Ask the editor before changing the brief materially.
+5. Return the private packet path and evidence decision early. For a ready packet follow `docs/plans/idea-engine/supplied-composition.md` for composition, critique and revision. A batch request uses individually identified inputs and preserves each decision. Standalone inference, imports and recurring operation follow the runtime and owner gates in the build plan.
+6. For authorized private staging intake, run `node scripts/pain-engine-import-supplied.mjs --input <review-input.json> --target <exact Convex origin>` with deployment-scoped `EDITORIAL_ENGINE_CONVEX_URL` and `EDITORIAL_ENGINE_ADMIN_KEY`. Return the revision-specific privatePath and artifactHash or the recorded conflict. The editor verifies evidence and approves the exact revision in the panel.
+
 ## Discover and shortlist
 
 1. For discovery, run `npm run pain-engine:run -- --live --top 3`. Use the requested positive batch size. For a queue request use `npm run pain-engine:run -- --list`. Fixture runs are engineering checks only.
 2. Only shortlist records from live discovery. Read the actual review records. Open the public receipts and check who experienced the pain, how many independent reports there are, what workaround was observed and which assumptions still need testing. Check for the same customer, job and mechanism in the catalogue and pending queue. If access is missing or the evidence is weak, say so.
 3. Return a shortlist with the title, buyer, source links, strongest objection and recommendation. BUILD, PIVOT and PASS are recommendations about building the product. PASS means the engine advises passing on the opportunity. A low-yield run may produce fewer suitable ideas than requested, including zero. Keep unverified competitor prices, keyword metrics and aggregate demand out of proposed copy.
-4. For a category, supplied title or draft, first check the queue for a supported match. Say when the owned runner lacks targeted research for that brief. Preserve the brief for editorial follow-up. Keep the held backlog on hold. Do not silently run a broad scan in place of a targeted request.
+4. A supplied title or draft uses the supplied-idea workflow above. A request to find ideas uses broad discovery.
 
 ## Prepare an approved idea
 

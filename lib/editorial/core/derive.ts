@@ -293,7 +293,12 @@ export async function deriveRevision(state: EditorialState, revisionId: string):
     };
   });
 
-  const missingSections = SECTION_DEFINITIONS.filter((section) => !sections.has(section.key)).map(
+  const omitMarket =
+    revision.submissionKey?.startsWith("manual:supplied_") &&
+    !sections.has("market") &&
+    !revision.claims.some((claim) => claim.topic === "market_size");
+  const expectedSections = SECTION_DEFINITIONS.filter((section) => !(omitMarket && section.key === "market"));
+  const missingSections = expectedSections.filter((section) => !sections.has(section.key)).map(
     (section) => section.key,
   );
   const issues = deriveIssues({
@@ -330,7 +335,7 @@ export async function deriveRevision(state: EditorialState, revisionId: string):
     });
   }
 
-  const sectionViews: SectionView[] = SECTION_DEFINITIONS.map((definition, order) => {
+  const sectionViews: SectionView[] = expectedSections.map((definition, order) => {
     const block = sections.get(definition.key);
     const item = itemById.get(`section:${definition.key}`);
     return {
@@ -360,7 +365,10 @@ export async function deriveRevision(state: EditorialState, revisionId: string):
     checks: checkViews,
     hashes,
     sections: sectionViews,
-    counts: state.env.measure ? state.env.measure.content(revision.markdown) : structuralCounts(sections),
+    counts: {
+      ...(state.env.measure ? state.env.measure.content(revision.markdown) : structuralCounts(sections)),
+      sectionsExpected: expectedSections.length,
+    },
     reviewItems: itemViews,
     issues: toIssueViews(issues),
     eligibility: { canApprove: blockers.length === 0, blockers },

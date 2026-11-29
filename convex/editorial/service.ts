@@ -40,6 +40,10 @@ export const importSubmission = internalMutation({
     } catch {
       // Not JSON: the receiver refuses it as an invalid submission.
     }
+    if (args.producer === "manual" && typeof envelope === "object" && envelope !== null &&
+        "submissionId" in envelope && String(envelope.submissionId).startsWith("supplied_")) {
+      throw new ConvexError({ code: "INVALID_INPUT", message: "Supplied ideas require the supplied-brief intake." });
+    }
     const ingestion: IngestionPrincipal = {
       kind: "service",
       id: `ingestion-${args.producer}`,
@@ -315,5 +319,58 @@ export const setKillSwitch = internalMutation({
       throw new ConvexError({ code: "INVALID_INPUT", message: "Give a reason of 3 to 500 characters." });
     }
     return serviceRepository(ctx).setKillSwitch(args.engaged, OPERATOR, reason);
+  },
+});
+
+/** A validated writer packet, its private receipts, and the imported revision commit together. */
+export const importSuppliedResearch = internalMutation({
+  args: {
+    envelope: v.string(),
+    recordJson: v.string(),
+    summary: v.object({
+      originalText: v.string(),
+      assumptions: v.array(v.string()),
+      gaps: v.array(v.string()),
+      contraryEvidence: v.array(v.string()),
+      critique: v.array(v.string()),
+    }),
+  },
+  handler: async (ctx, args) => {
+    const bytes = new TextEncoder();
+    if (bytes.encode(args.recordJson).length > 480_000 || bytes.encode(args.envelope).length > 250_000 ||
+        bytes.encode(JSON.stringify(args.summary)).length > 90_000) {
+      throw new ConvexError({ code: "INVALID_INPUT", message: "Supplied research exceeds the private intake limit." });
+    }
+    const normalized = args.summary.originalText.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
+    const submissionId = `supplied_${(await sha256Hex(normalized)).slice(0, 48)}`;
+    const envelope = editorialSubmissionSchema.parse(JSON.parse(args.envelope));
+    if (envelope.producer !== "manual" || envelope.mode !== "live" || envelope.submissionId !== submissionId ||
+        envelope.checks.length || envelope.engineContractVersion !== null) {
+      throw new ConvexError({ code: "INVALID_INPUT", message: "The research does not match the private intake envelope." });
+    }
+    const recordHash = await sha256Hex(args.recordJson);
+    const existing = await ctx.db.query("editorial_supplied_research")
+      .withIndex("by_submissionId", (q) => q.eq("submissionId", submissionId)).unique();
+    if (existing && existing.recordHash !== recordHash) {
+      // A repair/re-import must not replace the original, even if only private notes changed.
+      return { ok: true as const, value: {
+        ideaId: existing.ideaId, revisionId: existing.revisionId, artifactHash: existing.artifactHash,
+        outcome: "existing_brief" as const,
+      } };
+    }
+    const result = await serviceRepository(ctx).importTrusted(
+      { kind: "service", id: "ingestion-supplied-research", role: "ingestion", producer: "manual" },
+      envelope, "none",
+    );
+    if (!result.ok) return result;
+    const { ideaId, revisionId, duplicate, slugConflict } = result.value;
+    if (!existing) {
+      await ctx.db.insert("editorial_supplied_research", {
+        submissionId, ideaId, revisionId, artifactHash: envelope.artifactHash, recordHash,
+        recordJson: args.recordJson, summary: args.summary,
+      });
+    }
+    const outcome = slugConflict ? "slug_conflict" as const : duplicate ? "duplicate" as const : "created" as const;
+    return { ok: true as const, value: { ideaId, revisionId, artifactHash: envelope.artifactHash, outcome } };
   },
 });

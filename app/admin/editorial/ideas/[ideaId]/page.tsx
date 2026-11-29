@@ -128,7 +128,7 @@ async function WorkspaceContent({ params, searchParams }: { params: Params; sear
       initialInspector={query.inspector ?? "evidence"}
       notice={notice}
       baseHref={`${EDITORIAL_BASE}/ideas/${idea.id}`}
-      publishing={publishing}
+      publishing={{ ...publishing, simulated: workspace.status === "fixture" }}
     />
   );
 }

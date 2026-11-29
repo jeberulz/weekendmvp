@@ -1155,7 +1155,7 @@ export const publicOnlyFetch: FetchLike = createPublicOnlyFetch();
 
 export type SendOptions = {
   fetchImpl: FetchLike;
-  resolveHost: (hostname: string) => Promise<string[]>;
+  resolveHost?: (hostname: string) => Promise<string[]>;
   /** The operation deadline shared by every hop. */
   signal: AbortSignal;
   maxRedirects?: number;

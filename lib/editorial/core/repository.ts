@@ -861,7 +861,7 @@ export abstract class EditorialCore implements EditorialRepository {
         reviewState: "draft",
         changesRequestedNote: null,
         discarded: false,
-        submissionKey: null,
+        submissionKey: from.submissionKey?.startsWith("manual:supplied_") ? from.submissionKey : null,
       };
       if (text) {
         // The editor's unsaved text, in the same command: nothing in between can fail.

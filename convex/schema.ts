@@ -943,6 +943,23 @@ export default defineSchema({
     }),
   ).index("by_ideaId", ["ideaId"]),
 
+  /** Private, immutable receipt from the supplied-brief writer and critic. */
+  editorial_supplied_research: defineTable({
+    submissionId: v.string(),
+    ideaId: v.string(),
+    revisionId: v.string(),
+    artifactHash: v.string(),
+    recordHash: v.string(),
+    recordJson: v.string(),
+    summary: v.object({
+      originalText: v.string(),
+      assumptions: v.array(v.string()),
+      gaps: v.array(v.string()),
+      contraryEvidence: v.array(v.string()),
+      critique: v.array(v.string()),
+    }),
+  }).index("by_submissionId", ["submissionId"]).index("by_ideaId", ["ideaId"]),
+
   editorial_pain_engine_records: defineTable(
     v.object({
       ideaId: v.string(),
