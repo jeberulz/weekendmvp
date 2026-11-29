@@ -535,6 +535,20 @@ describe("supplied research in the private review workspace", () => {
       .withIndex("by_key", q => q.eq("key", revisionId)).unique());
     expect(saved?.checks).toMatchObject([{ id: "supplied-receipt-audit", outcome: "pass", evaluatedHash: artifactHash }]);
     await t.run(async ctx => {
+      const row = saved!;
+      await ctx.db.patch(row._id, { sources: row.sources.map((source, index) =>
+        index === 0 ? { ...source, excerpt: "New wording outside the archived evidence." } : source) });
+    });
+    const { hashes } = value(await editor.query(api.editorial.reads.getRevision, {
+      ideaId: saved!.ideaId, revisionId, nowMs: Date.now(),
+    }));
+    value(await editor.action(api.editorial.checks.run, { revisionId, expectedArtifactHash: hashes.artifact }));
+    const changed = value(await editor.query(api.editorial.reads.getRevision, {
+      ideaId: saved!.ideaId, revisionId, nowMs: Date.now(),
+    }));
+    expect(changed.checks).toMatchObject([{ id: "supplied-receipt-audit", outcome: "fail" }]);
+    expect(changed.issues.some(issue => issue.id === "check:supplied-receipt-audit" && issue.severity === "blocker")).toBe(true);
+    await t.run(async ctx => {
       const record = await ctx.db.query("editorial_supplied_research").unique();
       await ctx.db.patch(record!._id, { recordJson: "{}" });
     });
