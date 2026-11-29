@@ -1,0 +1,51 @@
+---
+slug: "lovable-seo-guide"
+title: "Lovable SEO: How to Check Whether Google Can Read Your App"
+description: "Use Google Search Console to see what Google can read on a published Lovable page. Diagnose a blank render, a login redirect, or an unexpected canonical URL."
+category: "Tutorial"
+publishedAt: "2026-11-29"
+wordCount: 830
+readMinutes: 4
+heroAlt: "A magnifying glass over a line on a dark index card under mint light"
+---
+
+You published a calculator built in <LovableLink>Lovable</LovableLink>. It works from your phone. A search for its name turns up someone else's tool. Before you rewrite the headline, check what Google actually receives when it visits the calculator's address.
+
+<AffiliateDisclosure />
+
+You need the published URL, access to its verified Google Search Console property, and one distinctive sentence from the page. For this walkthrough, imagine a print-quote calculator with the sentence “Enter the finished trim size in millimetres.” If you're choosing a practice project, pick a [startup idea with a public tool](/startup-ideas) that someone could use before signing in.
+
+## 1. Choose the URL a customer should find
+
+Copy the production address of the calculator itself. Open that address in a signed-out browser. Can you read the purpose of the tool, see the instructions, and reach the form? A visitor landing on a login screen has a different experience from the one you saw in the editor.
+
+Keep account dashboards private. If the calculator needs a login, give it a separate public explanation with an example input and result. Inspect that public address instead. Lovable documents different rendering paths for older React and Vite projects and newer server-rendered projects. A blank-looking source view in your own browser is a reason to inspect the live render before changing frameworks. [Lovable search visibility guide](https://docs.lovable.dev/features/seo-aeo).
+
+## 2. Read Google's existing record
+
+In Search Console, select the property that covers your published host. Paste the complete address into **URL Inspection**. The first result shows what Google has on record from its indexing systems. Write down the last crawl date, page indexing status, and Google-selected canonical if available. The canonical is the address Google treats as the representative version when it finds similar pages. [Google URL Inspection guide](https://support.google.com/webmasters/answer/9012289/).
+
+Suppose you published the trim-size instructions on Friday and the last crawl was Tuesday. Tuesday's record cannot tell you if Google sees the new instructions. Keep it as your baseline and check the current deployment.
+
+## 3. Find one sentence in the live render
+
+Select **Test live URL**. After a successful fetch, open **View tested page**. Search the HTML for the trim-size sentence. Look at the screenshot and confirm the visible heading belongs to the calculator. Under **More info**, look for resources that failed to load if the page appears incomplete. The screenshot is available for a successful live test. Google's chosen canonical is available in indexed data. [Google's inspection and rendering instructions](https://support.google.com/webmasters/answer/9012289/).
+
+A generic site title and navigation can load even when the calculator fails. The distinctive sentence is your control. If it appears, you have evidence that Google's inspection tool received information specific to that route. If it is missing, compare the HTML with what a signed-out visitor sees before you edit the page.
+
+You can repeat the exercise on another public tool from the [weekend startup ideas library](/startup-ideas). Pick a different sentence for each route so you can spot pages that accidentally return identical content.
+
+## 4. Match the repair to the result
+
+- **The live test fetched a sign-in page.** Check the published site's access settings and any redirect on the calculator route. Make the intended public explanation accessible and keep customer records behind sign-in.
+- **The fetch succeeded but only the navigation appeared.** Check whether the description is loaded after a click or relies on a private data request. Publish the tool's title, instructions, and a sample result as public page content. Run the live test again and look for the same sentence.
+- **The indexed report names a different canonical.** Compare the two addresses. If they're intentional duplicates, send customers and internal links to the preferred one. If both should appear separately, give each distinct content and review the canonical tag on each page.
+- **Google reports a crawl or indexing block.** Read the specific reason. A robots rule affects crawling. A noindex directive asks Google to leave an accessible page out of its index. Limit any change to the pages you intend to publish. [Google's guide to diagnosing a single page](https://support.google.com/webmasters/answer/12482179).
+
+In Lovable, the **SEO & AI** tab in Analytics offers a scan for issues including canonicals, sitemaps, and metadata. Use the finding that corresponds to the failed check. Publish the repair before you repeat the live test. [Lovable SEO review instructions](https://docs.lovable.dev/features/seo-aeo).
+
+## 5. Check what changed after the next crawl
+
+Once the live test can read the right content, use **Request indexing** for the repaired URL. Save the address, date, previous status, and sentence you found. Revisit the indexed report after Google crawls again. A passing fetch establishes access. Inclusion in the index and position for a particular search are separate outcomes. [Google's indexing request guidance](https://support.google.com/webmasters/answer/9012289/).
+
+For the print calculator, you can now report three things precisely: whether the production page opens signed out, whether Google's live test reads the instructions, and whether the indexed report selects the calculator's own address. Use the same checks when you launch your next [public-facing startup idea](/startup-ideas).

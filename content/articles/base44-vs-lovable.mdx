@@ -1,0 +1,52 @@
+---
+slug: "base44-vs-lovable"
+title: "Base44 vs Lovable for a Client Portal"
+description: "Compare Base44 and Lovable on one client portal brief. Check sign-in, access to client records, approval history, and what your customer takes over at handoff."
+category: "Guide"
+publishedAt: "2026-11-29"
+wordCount: 815
+readMinutes: 4
+heroAlt: "A project folder with two lavender divider tabs on a dark desk"
+---
+
+A design studio wants clients to approve proofs without hunting through email. Its owner will post each proof. Its clients should see their own work, record a decision, and come back later to check which version they approved. Who will change those rules six months from now?
+
+**Start with Base44 if a studio operator wants to manage records and permissions in a dashboard. Start with Lovable if a developer will maintain the portal through Git and already works with database access policies.** Both builders support code sync. The deciding factor is whether the person taking over can trace a client's access from sign-in to a specific proof.
+
+<AffiliateDisclosure />
+
+You can use this brief as written, or pick a workflow from the [startup ideas library](/startup-ideas) where two customers need different views of the same service.
+
+## Give both builders the same job
+
+Paste this brief into a new project on each platform. The names and projects below are sample data.
+
+> Build a proof-approval portal for a design studio. The studio manages two client companies, Alder Press and Finch Books. Each company has a reviewer. The studio uploads a proof, supplies a version number, and assigns it to one company. Its reviewer can approve that version or request a change with a comment. Keep the decision, reviewer, and date with the version. A revised proof needs a fresh decision. Only studio staff can change the company assignment.
+
+Use the same two sample PDFs for both trials. Give both briefs the same stopping point, too. You want to see one client approve a proof, then have a second reviewer confirm the result after signing back in. Billing, custom branding, and automated reminders can wait.
+
+## What does the studio operator do in Base44?
+
+Base44 lets you set who may enter an app and manage which records those people may read or change. Open the permissions for the proof table. Check the read rule against the client company on the proof. A rule granting access to the person who *created* a proof would leave the reviewer locked out because a studio employee uploaded it. [Base44 app access](https://docs.base44.com/Setting-up-your-app/Managing-access) and [table permissions](https://docs.base44.com/Setting-up-your-app/Managing-security-settings).
+
+Next, ask the operator to invite a second Alder reviewer. Watch which job takes longer: adding the person or figuring out which records they should see. A good outcome is that the operator can explain the rule, make the assignment, and confirm both Alder reviewers can see the same outstanding approval.
+
+## What does the maintainer do in Lovable?
+
+In <LovableLink>Lovable</LovableLink>, ask the builder to show the relationship between a signed-in reviewer, their company membership, and the proof. A maintainer using Lovable's built-in database can review row-level security policies, the database rules that determine which records an account may read or change. Ask the maintainer to point out where the rule permits an Alder reviewer to add a decision and where it reserves reassignment for staff. [Lovable database access guide](https://docs.lovable.dev/features/database-access).
+
+Give the maintainer a small change request. The studio wants “Request changes” to require a comment. Have them locate the relevant code in the connected repository and explain how they would review and release a change. Both platforms document two-way GitHub sync. Base44 specifies that an app owner must connect it on Builder or higher. Decide who will own the repository before the pilot starts. [Base44 GitHub setup](https://docs.base44.com/developers/app-code/local-development/github) and [Lovable GitHub setup](https://docs.lovable.dev/integrations/github).
+
+If approvals feel incidental to your buyer's day, choose another [client workflow to prototype](/startup-ideas) before customizing either build.
+
+## Run the same acceptance test
+
+1. **Studio staff** upload version one for each company. Use recognizable filenames so the two reviewers can tell what belongs to them.
+2. **The Alder reviewer** signs in, opens the Alder PDF, and approves it. The Finch proof and its attachment should be unavailable to this account. Check the file permissions as well as the list of proofs.
+3. **The Finch reviewer** requests a change to the Finch proof. After signing out and back in, they should see their original comment and the correct version.
+4. **Studio staff** post Finch version two. The old decision should still refer to version one, while the new proof awaits review.
+5. **The person taking over** adds a reviewer, withdraws access for a departing reviewer, and identifies where they would retrieve the decision history.
+
+Record which steps the future owner completed alone and which required your help. If either build exposes the other company's material, keep using sample files until the access rules pass. If both pass, pick the one your customer can operate after you leave. A studio owner who can onboard a reviewer during a call has a concrete reason to prefer Base44. A developer who can review a policy change alongside the application code has a concrete reason to prefer Lovable.
+
+For another weekend brief, browse the [startup ideas collection](/startup-ideas) and write the handoff test before you open a builder.

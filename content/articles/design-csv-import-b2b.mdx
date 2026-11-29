@@ -1,0 +1,65 @@
+---
+slug: "design-csv-import-b2b"
+title: "How to Design a CSV Import for Your First B2B Users"
+description: "Design a CSV import for B2B onboarding. Walk a sample file through column mapping, preserve leading zeros, and let customers fix failed rows without duplicates."
+category: "Tutorial"
+publishedAt: "2026-11-29"
+wordCount: 1034
+readMinutes: 5
+heroAlt: "A printed grid on a dark desk with one misaligned row circled in lavender pencil"
+---
+
+Your first customer keeps an equipment register in a spreadsheet. They want to try your maintenance app on Monday. They would happily enter the next drill they buy, but nobody has volunteered to retype the drills they already own.
+
+A useful first CSV import gives the person who owns that spreadsheet three answers before lunch. Which column identifies a drill? What will happen when they click Import? Can they fix one bad record without starting again?
+
+If you’re choosing a product from the [startup ideas library](/startup-ideas), ask a prospective customer what file they would bring on day one. An anonymized example export gives you a better starting point for onboarding than a blank upload screen.
+
+## Start with one file and one rule for existing records
+
+For this walkthrough, each row creates one piece of equipment in one customer workspace. An asset tag is a stable identifier within that workspace. A customer must provide a tag and an item name. The site is optional. Make the first release create-only so an upload cannot silently overwrite a location that someone corrected yesterday.
+
+Ask the customer to demonstrate an export and explain one row. You may discover that “ID” is the model number shared by fifty drills, while “Tag” is the sticker on an individual handle. Pick the wrong column and a perfectly valid file can turn fifty pieces of equipment into one.
+
+Here’s a small test file you can copy. In this example the workspace already contains tag `00990`.
+
+```csv
+Tag,Item,Site
+00123,"Drill, cordless",North
+,Step ladder,West
+00990,Tile saw,East
+```
+
+Accept a documented format to start, such as a UTF-8 comma-separated file with a header. Use a CSV parser. A comma inside a quoted field belongs to the value, and a quoted field can span physical lines. Display the logical record number and some recognizable content alongside each error. [RFC 4180’s CSV format description](https://www.rfc-editor.org/rfc/rfc4180#section-2)
+
+## Map the headers and show what the app understood
+
+Display each source header beside a sample value and a destination field. In this file you can suggest **Tag → Asset tag**, **Item → Equipment name**, and **Site → Location**. Offer “Skip column” for extra fields. Require a deliberate choice when the same destination is selected twice or a required field has no source.
+
+The preview of the first record should read **00123 · Drill, cordless · North**. That one line lets the customer catch two expensive mistakes. If the name is just “Drill,” the parser has split the quoted value. If the tag reads “123,” someone converted an identifier to a number.
+
+Read tags as text from the beginning. If the uploaded file itself already contains `123`, adding two zeros is a guess. Ask for a fresh export from the original system. If the customer uses Excel to inspect the file, Microsoft documents how to import a column as text and why later formatting cannot restore digits that have already disappeared. [Microsoft’s guide to preserving leading zeros](https://support.microsoft.com/en-us/excel/keeping-leading-zeros-and-large-numbers)
+
+## Let the customer choose what gets written
+
+Validate the whole file before showing a confirmation button. Check required values, duplicate tags within the file, and tags already in this workspace. Where two incoming rows claim the same new tag, flag both so file order cannot decide which record wins.
+
+For the sample above, the confirmation screen should say **1 ready to create · 1 needs a tag · 1 already exists**. Label the button **Import 1 asset**. Keep a link to the existing tile saw so the customer can inspect it. Someone who wanted to update its location can see immediately why this import leaves that work for a separate edit.
+
+Show problems beside the affected field. “Step ladder in West is missing its asset tag” tells the warehouse manager which sticker to check. HubSpot’s own importer offers field mapping and lets users correct some errors during import. For your first release, even a clear list of affected records and a way to retry them can do the job. [HubSpot’s guide to correcting import errors](https://knowledge.hubspot.com/import-and-export/troubleshoot-import-errors)
+
+Try that confirmation exercise with another [B2B startup idea](/startup-ideas). For an appointment scheduler, two bookings can have the same name and start time in different rooms. Your choice of identifier and duplicate policy should make sense to the person running that particular business.
+
+## Recover the missing row without creating the drill twice
+
+After confirmation, show the persisted result. In this example the drill was created, the ladder still needs a tag, and the saw was skipped. Let the manager open the ladder row, type the sticker value `00817`, and confirm **Import 1 corrected asset**. Recheck the tag in case a colleague added it while the manager was in the warehouse.
+
+Keep the import tied to its workspace. Give each confirmed submission a durable identifier and store each record’s outcome alongside the write. Enforce tag uniqueness within the workspace when you save. If the browser loses its connection after the drill is created, retrying that submission should retrieve its result. If a different submission already used the same tag, report that conflict on the affected row.
+
+A useful release test is to submit the sample, refresh the page, correct the ladder and upload the original file again. The workspace should then contain one drill, one ladder and the original saw. The original file still has an empty ladder tag, so its retry should still flag that row. If the importer manages to identify the ladder from its name alone, you’ve found a matching rule your customer never agreed to.
+
+## What if the customer’s first file won’t open?
+
+Check whether you can reliably identify the records at all. A missing tag is a row the customer can fix. An unclosed quote can absorb the rest of the file into one field. In the latter case, stop before writing and ask for a fresh export. Provide the accepted format and a tiny downloadable example that opens correctly.
+
+For a first customer walkthrough, ask the manager to finish without coaching. When they can predict the count before clicking, explain why the saw was skipped, and find the corrected ladder afterward, you have a practical definition of done. To apply the same exercise elsewhere, [choose a startup idea with a spreadsheet-driven workflow](/startup-ideas) and draft its three-row test file.

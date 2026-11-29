@@ -163,18 +163,22 @@
 - **Depends on:** topic 1 published; get vibe-coding-101 indexed
 
 #### Topic 16
-- [ ] **QUEUED**
-- **Title:** Base44 vs Lovable: Which AI App Builder Fits You?
+- [x] **PUBLISHED**
+- **Title:** Base44 vs Lovable for a Client Portal
 - **Slug:** base44-vs-lovable
 - **Framework:** Comparison
+- **Published:** 2026-11-29
+- **File:** content/articles/base44-vs-lovable.mdx
 - **Primary query:** base44 vs lovable
 - **Note:** Affiliate disclosure
 
 #### Topic 17
-- [ ] **QUEUED**
-- **Title:** Lovable SEO: How to Get a Lovable App Ranking on Google
+- [x] **PUBLISHED**
+- **Title:** Lovable SEO: How to Check Whether Google Can Read Your App
 - **Slug:** lovable-seo-guide
 - **Framework:** How-To
+- **Published:** 2026-11-29
+- **File:** content/articles/lovable-seo-guide.mdx
 - **Primary query:** lovable seo
 - **Note:** Affiliate disclosure
 
@@ -205,6 +209,33 @@
 - **File:** content/articles/collect-user-feedback-on-your-mvp.mdx
 - **Primary query:** how to collect user feedback on an mvp
 - **Evidence:** conversational GSC query lands on `/articles` index (pos ~91)
+
+#### Topic 21
+- [x] **PUBLISHED**
+- **Title:** How to Run a Concierge MVP With Your First Customer
+- **Slug:** concierge-mvp-first-customer
+- **Framework:** How-To
+- **Published:** 2026-11-29
+- **File:** content/articles/concierge-mvp-first-customer.mdx
+- **Primary query:** concierge MVP
+
+#### Topic 22
+- [x] **PUBLISHED**
+- **Title:** How to Scope a Paid SaaS Pilot
+- **Slug:** scope-paid-saas-pilot
+- **Framework:** How-To
+- **Published:** 2026-11-29
+- **File:** content/articles/scope-paid-saas-pilot.mdx
+- **Primary query:** paid SaaS pilot
+
+#### Topic 23
+- [x] **PUBLISHED**
+- **Title:** How to Design a CSV Import for Your First B2B Users
+- **Slug:** design-csv-import-b2b
+- **Framework:** How-To
+- **Published:** 2026-11-29
+- **File:** content/articles/design-csv-import-b2b.mdx
+- **Primary query:** CSV import for B2B onboarding
 
 ---
 
