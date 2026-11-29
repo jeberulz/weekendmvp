@@ -10,8 +10,8 @@ Work from the WeekendMVP checkout using Node 22. The editor can ask “Find thre
 ## Discover and shortlist
 
 1. For discovery, run `npm run pain-engine:run -- --live --top 3`. Use the requested positive batch size. For a queue request use `npm run pain-engine:run -- --list`. Fixture runs are engineering checks only.
-2. Inspect the actual review records. Open the public receipts and check who experienced the pain, how many independent reports there are, what workaround was observed and which assumptions still need testing. Check for the same customer, job and mechanism in the catalogue and pending queue. If access is missing or the evidence is weak, say so.
-3. Return a shortlist with the title, buyer, source links, strongest objection and recommendation. A low-yield run may produce fewer suitable ideas than requested. Keep unverified competitor prices, keyword metrics and aggregate demand out of proposed copy.
+2. Only shortlist records from live discovery. Read the actual review records. Open the public receipts and check who experienced the pain, how many independent reports there are, what workaround was observed and which assumptions still need testing. Check for the same customer, job and mechanism in the catalogue and pending queue. If access is missing or the evidence is weak, say so.
+3. Return a shortlist with the title, buyer, source links, strongest objection and recommendation. BUILD, PIVOT and PASS are recommendations about building the product. PASS means the engine advises passing on the opportunity. A low-yield run may produce fewer suitable ideas than requested, including zero. Keep unverified competitor prices, keyword metrics and aggregate demand out of proposed copy.
 4. For a category, supplied title or draft, first check the queue for a supported match. Say when the owned runner lacks targeted research for that brief. Preserve the brief for editorial follow-up. Keep the held backlog on hold. Do not silently run a broad scan in place of a targeted request.
 
 ## Prepare an approved idea
