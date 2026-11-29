@@ -146,7 +146,10 @@ describe("WP44-S5 pages", () => {
   test("cards show art, pitch, four scores, hours, tools and Save", () => {
     expect(cardSource).toContain("<IdeaArt");
     expect(cardSource).toContain("idea.description");
-    expect(cardSource).toContain('<ScoreMeters scores={idea.scores} size="sm" />');
+    const meter = cardSource.match(/<ScoreMeters\b[^>]*>/)?.[0];
+    expect(meter).toContain("scores={idea.scores}");
+    expect(meter).toContain("context={idea.ratingContext}");
+    expect(meter).toContain('size="sm"');
     expect(cardSource).toContain("HRS");
     expect(cardSource).toContain("toolList(idea.tools)");
     expect(cardSource).toContain("saved={idea.saved}");
