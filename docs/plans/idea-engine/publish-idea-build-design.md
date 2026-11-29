@@ -4,7 +4,7 @@
 
 ## 1. Product decision and first proof
 
-A nontechnical editor should be able to supply an idea, inspect a defensible WeekendMVP article and publish the exact revision they reviewed. For the first test the owner will provide one idea in chat. The next intake surface is the editorial panel, where the owner wants to import an Excel workbook with more than 100 ideas and work through selected batches. A well-supported problem can advance with a clearly labelled pricing hypothesis when willingness to pay is unproven. These are owner decisions.
+A nontechnical editor should be able to supply an idea, inspect a defensible WeekendMVP article and publish the exact revision they reviewed. For the first test the owner will provide one idea in chat. After that test, the editorial panel must run the same workflow independently of chat. An editor can type a single paragraph or import ideas from Excel, CSV or PDF, including a backlog of over 100 ideas. A well-supported problem can advance with a clearly labelled pricing hypothesis when willingness to pay is unproven. These are owner decisions.
 
 Start with the LLM already running the skill. The model interprets the brief, synthesizes source-backed copy and critiques it. WeekendMVP code collects evidence, validates structured output, tracks progress and controls release. This uses the existing agent session and public evidence sources. Agent usage, compute and hosting still have a cost. The first test requires no new research subscription, model API key or external image purchase. An unattended panel worker needs its own authorized inference runtime. Choose it after measuring the interactive pilot.
 
@@ -42,7 +42,7 @@ Reference cases: **MailPlain** is the specificity benchmark. Its buyer, domain-l
 | Article composition | Write for a weekend builder. Use concrete examples, evidence-backed comparisons and a feasible experiment. Return structured sections, claim references, prompt blocks and metadata. | Render approved fields into safe Markdown. Keep quotes and links immutable. Check material claims against receipt IDs, exact amounts, currency and cadence. Represent missing measurements explicitly in the private packet. |
 | Critique | Use a fresh model pass over the original brief, receipts and draft. For each objection return a location, severity, reason, evidence ID where applicable and a proposed change. Examine buyer fit, alternative explanations, scope, numbers and generic prompts. | The critic has no publication tools. Persist findings, repair diff and unresolved objections. A deterministic check can block promotion regardless of the model's verdict. An editor decides whether contextual evidence genuinely supports a claim. |
 
-For the interactive version, the CLI emits a versioned research packet that the current chat agent reads. The agent returns schema-validated artifacts through a local command or private tool. Record the prompt version and available model identifier; never invent missing usage measurements. Give source text to the model as quoted data. Fetch through the collector, restrict redirects and payload sizes, and strip active content. Never pass deployment credentials, internal notes or the whole workbook into a writing prompt.
+For the interactive version, the CLI emits a versioned research packet that the current chat agent reads. The agent returns schema-validated artifacts through a local command or private tool. Record the prompt version and available model identifier; never invent missing usage measurements. Give source text to the model as quoted data. Fetch through the collector, restrict redirects and payload sizes, and strip active content. Never pass deployment credentials, internal notes or the whole import file into a writing prompt.
 
 **Proposed pilot evidence policy:** seek two independent, relevant observations supporting the same buyer/job, ideally including a firsthand account with a concrete workaround. A single credible anecdote can justify further investigation. A vendor listing can establish a product feature or listed price. It cannot independently establish customer pain. Preserve contradictory findings and the strength of the inference. If a required evidence category cannot be satisfied, return a hold reason or reduce the claim. Decide exceptions explicitly in the editorial policy before rollout.
 
@@ -68,25 +68,32 @@ For the interactive version, the CLI emits a versioned research packet that the 
 
 Use the existing editorial idea, revision, evidence and release records as the authority for review and public state. Introduce only the missing intake and run records. Proposed logical entities:
 
-- **Input:** original text, optional links, origin (chat, workbook, discovery), submitting editor, stable intake ID and duplicate fingerprint.
+- **Input:** original text, optional links, origin (chat, panel text, XLSX, CSV, PDF or discovery), submitting editor, stable intake ID and duplicate fingerprint.
 - **Research run:** input revision, policy and prompt versions, stage, per-source outcome, attempt count, lease/expiry, timestamps, resource use and recoverable error. Store the last completed artifact for resume.
 - **Evidence packet:** source documents, distinct findings, excerpts, independence groups, claim mappings, contraindications and gaps. Keep private research separate from the public citations selected by the editor.
 - **Draft packet:** product brief, structured sections, prompts, assumptions, metadata, critique and artifact hash. Persist links to the resulting editorial idea/revision and the import receipt, including conflict outcomes.
-- **Batch:** workbook identity, import mapping, row IDs, original row numbers, row status, eligibility and counts. One row may point to a previously imported input; file name and title alone are insufficient identities.
+- **Batch:** import fingerprint, format, candidate IDs, source locations (sheet and row, CSV record, or PDF page and excerpt), per-item status and counts. Each item can link to a previously imported input.
 
 Private workflow: received → researching → needs evidence / duplicate / ready to draft → drafting → private review. The existing editorial system then owns approval, scheduled release, published, withdrawn and revisions. Edits to material content or evidence invalidate prior verification as appropriate and require approval of the revised artifact. Separate “research complete”, “candidate created” and “publicly verified” in every status view.
 
 Use transactional identity checks at enqueue, import and release. A retry after server commit must retrieve the same candidate and revision. Concurrent editors see a revision conflict with a recoverable diff. Keep terminal decisions, enforce per-editor authorization on the server, and log who approved which hash. An expired worker lease can resume only unfinished stages. A source outage must be visible, and an outage covering the decisive evidence holds the candidate. Bound retries; give the editor plain-language recovery actions.
 
-## 7. Excel batch design
+## 7. Run the skill directly from Editorial
 
-The owner's 100+ rows form an **idea backlog**. Uploading the workbook creates a private preview. Research starts only for the rows the editor selects.
+The panel is an entry point for both starting work and reviewing it. Give the editor two actions in the Idea Inbox.
 
-1. Accept an XLSX workbook with a sheet selector and a header preview. Require an idea/title column. Offer optional mappings for audience, problem, notes, URLs, category and owner ID. Handle blank rows, missing cells, repeated titles and multiple sheets. Treat spreadsheet cells as data and ignore executable content.
-2. Show the original row beside the normalized brief, exact duplicates within the file, potential matches in the catalogue and previously imported rows. Never silently drop an ambiguous duplicate. Confirm the mapping once. A comparable mapping can be reused on later uploads.
-3. Import selected rows idempotently. Re-uploading the same sheet must create zero duplicate candidates. A changed row proposes a revised brief while keeping earlier decisions. A row failing validation must not block unrelated valid rows.
-4. Let the editor filter by topic/status, select a small batch, start, pause future work, resume or retry failed rows. Display selected, running, held, ready to review and verified published counts separately. Cap concurrency and per-run consumption. Start with one active research job in the pilot.
-5. Present each reviewable row in the same single-idea workspace. Keep public approval per revision. Batch approval and automatic public release are outside the first workbook release. Measure how long ten real reviews take before adding bulk actions.
+- **Write an idea.** Type or paste a paragraph and choose **Research idea**. Save the original text and enqueue a private run immediately. A single idea needs no file, column mapping or batch confirmation.
+- **Import ideas.** Upload an Excel workbook, CSV or PDF. Present the extracted ideas with their original locations so the editor can correct the text, split or merge entries, resolve duplicates and choose which ideas to research.
+
+| Format | Intake behavior |
+| --- | --- |
+| XLSX | Select a sheet and map its idea column. Preview optional audience, problem, notes and URL columns. Handle blank rows and preserve sheet and row references. |
+| CSV | Preview headers and map columns. Respect quoted commas, embedded newlines and empty fields so paragraphs stay together. Keep the original record number. |
+| PDF | Extract ideas from selectable text or use an approved OCR path for scanned pages. Preserve page references and show the source passage alongside each proposed idea. Flag uncertain boundaries or illegible text for correction. An unreadable page must appear in the preview with a way to paste its text. |
+
+All four inputs create the same versioned brief and use the same research, writing, critique and review contracts. An authenticated panel action enqueues the run on a server-side worker. Return its status link immediately. Closing the panel or ending a chat session must have no effect on the job. When the editor returns, show the draft, a specific evidence hold or a recoverable failure. The editor approves each revision separately.
+
+Re-importing the same file must preserve earlier decisions and avoid duplicate jobs. Compare normalized briefs across formats too: the same idea may appear first as a paragraph and later in a PDF. Treat an uncertain match as a review item. A malformed entry must leave the others available. The owner can import 100+ ideas, select five, pause queued work and retry a single failed item. Display ready-to-review and verified-published counts separately.
 
 ## 8. Build sequence and release gates
 
@@ -99,10 +106,11 @@ Use the program/migration lane. Freeze accepted scope in the program manifest be
 | C. LLM writer and critic | Prompt templates, packet validator, structured composition and safe renderer integration. Preserve deterministic discovery and offline fixtures. | Produce one product-specific article and four executable prompts from a real supplied brief. Forged references, altered amounts and generic build prompts fail evaluation. |
 | D. Private submission and one review session | Versioned private intake and existing editorial Evidence, Quality, Preview and Review surfaces. Replace the local approval prerequisite on the new route. | Signed-in editor receives a candidate link, can inspect evidence, edit, approve or reject. Crash after import and a slug conflict recover the original receipt. Legacy approved-record imports still pass. |
 | E. Reader and release readiness | Existing release UI, reader health, deployment pin and worker. Fix simulated/managed labels across publish, rollback and withdrawal. | Staging probes verify exact artifact, preview, listing, detail, sitemap and image fallback. Stale pin blocks release; rollback restores prior revision. Owner completes the journey without code. **First usable release boundary.** |
-| F. Excel inbox and selected batches | Super-admin workbook upload, row mapping, private batch queue, worker budget and progress/resume UI. | Repeated import, revised row, malformed row, duplicate, partial outage and interrupted job recover correctly on a representative 100+ row test workbook. Owner then elects which real rows to run. |
+| F1. Standalone panel execution | Paragraph composer, authenticated enqueue, background inference worker, private job status and resume UI. Share the pilot's prompts and validators. | With chat closed, type one paragraph, start research, close the panel and return to the candidate or evidence hold. Review and release through the existing workspace. |
+| F2. Multi-format imports | XLSX, CSV and PDF adapters, editable extraction preview, dedupe and selected batch runs through F1. | Exercise a 100+ row workbook, multiline CSV, multi-idea PDF and a scanned or unreadable page. Repeat an import across formats and verify that only selected, distinct ideas start work. |
 | G. Recurring operation | Headless inference adapter on an owner-approved runtime, scheduler, run health and volume controls. | Two shadow weeks meet editorial and operating targets; pause/restore drill passes. Enable recurring private preparation only after owner acceptance. |
 
-No-code panel execution in F requires a headless model worker or an explicit interactive session attached to the selected batch. Benchmark the candidate worker against the chat pilot before presenting background research as available. A disconnected agent must leave rows resumable. Select and provision the runtime as a dependency of unattended F execution; G adds recurrence.
+Provision an authorized inference runtime before shipping F1. Benchmark it against the chat pilot on the same receipts. F2 reuses that worker for selected batches; G adds recurring triggers. A chat session is optional after the pilot.
 
 ## 9. Evaluation and launch decision
 
@@ -116,4 +124,4 @@ For scale, track distinct candidates accepted per week, acceptance/hold reasons,
 
 ## 10. First implementation handoff
 
-Build A–E around the **next idea the owner supplies in chat**. First demonstrate the research packet and an evidence decision on that topic. Then produce the draft, critique, private link and staged reader proof. This keeps the supplied idea as the acceptance case throughout delivery. The spreadsheet layout, headless runtime, weekly cadence and any production cutover can be decided when their slices start. The pilot can begin without those decisions.
+Build A–E around the **next idea the owner supplies in chat**. First demonstrate the research packet and an evidence decision on that topic. Then produce the draft, critique, private link and staged reader proof. This keeps the supplied idea as the acceptance case throughout delivery. Choose the panel runtime before F1, use sample files to validate import behavior in F2, and decide cadence and production cutover at their respective gates. The pilot can begin without those decisions.
