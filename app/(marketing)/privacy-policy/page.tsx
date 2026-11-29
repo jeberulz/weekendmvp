@@ -84,7 +84,7 @@ export default function PrivacyPolicyPage() {
       <main id="main">
         <PageHeader
           title="Privacy Policy"
-          meta={["Last updated: 29 Oct 2026"]}
+          meta={["Last updated: 28 Nov 2026"]}
           size="md"
           className="pb-10 lg:pb-12"
         />
@@ -106,7 +106,11 @@ export default function PrivacyPolicyPage() {
             When you consent to analytics, we collect anonymized usage data
             including page views, time on site, and interaction events. This
             data is processed by Google Analytics and is subject to
-            Google&apos;s privacy policy.
+            Google&apos;s privacy policy. With analytics enabled, Weekend MVP also
+            stores product page types, visit counts and estimated focused time
+            against your signed-in account in Convex. The site owner can see
+            these alongside your email address and recent product actions.
+            Account deletion removes this page activity.
           </SectionRow>
 
           <SectionRow id="email-collection" heading="Email Collection">
@@ -114,10 +118,10 @@ export default function PrivacyPolicyPage() {
             email address and first name through Beehiiv. This information is
             used to deliver the kit and occasional updates. When you create a
             Weekend MVP account, we use your verified email for sign-in and
-            access to the ideas library. We also send it to Beehiiv so you can
-            confirm a separate newsletter subscription and receive onboarding
-            emails. Beehiiv asks new subscribers to confirm before marketing
-            emails begin. You can unsubscribe from those emails without losing
+            access to the ideas library. If you select the newsletter checkbox at signup, we record your choice
+            after sign-in and add your verified address to the Weekend MVP audience
+            in Beehiiv without a separate newsletter confirmation. We also identify
+            existing Beehiiv contacts who have a verified site account. You can unsubscribe from those emails without losing
             your site account or ideas access. A previously unsubscribed
             Beehiiv contact is not reactivated by creating a site account.
           </SectionRow>

@@ -2,8 +2,7 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 
-import { guideSpec } from "@/app/(marketing)/guides/5-to-9-builder/guide.spec";
-import { guideCopy } from "@/app/(marketing)/guides/5-to-9-builder/guideCopy";
+import { guideSpec, guideCopy } from "./fixtures/wp104-guide/legacy";
 import { auditGuide, currencySymbols, offerReaderStrings, publicSpecStrings, receiptAmounts, receiptSources, type AuditInput } from "@/lib/guides/audit";
 import { evaluateLive, type LiveSnapshot, type PageState } from "@/lib/guides/audit-live";
 import { effectiveStatus, isOfferEnabled, resolvePrice } from "@/lib/guides/offer-live";
@@ -49,15 +48,29 @@ describe("guide spec schema", () => {
     expect(guideSpecSchema.safeParse(guideSpec).success).toBe(true);
   });
 
-  test("a bad slug, path, headline and section id are all rejected", () => {
+  test("a bad slug, path, headline emphasis and section id are all rejected", () => {
     const spec = clone(guideSpec) as Record<string, unknown>;
     spec.slug = "Bad Slug";
     spec.path = "/somewhere";
     spec.headline = "No emphasis tail here";
     (spec.sections as { id: string }[])[0].id = "one";
     const paths = auditGuide({ spec, deck: guideCopy, fileExists: everythingExists }).findings.map((f) => f.path);
-    expect(paths).toEqual(expect.arrayContaining(["slug", "path", "headline", "sections.0.id"]));
+    expect(paths).toEqual(expect.arrayContaining(["slug", "path", "headlineEmphasis", "sections.0.id"]));
   });
+
+  test("accepts a headline with an emphasis suffix and no sentence break", () => {
+    const spec = { ...guideSpec, headline: "Build what people will pay for", headlineEmphasis: "people will pay for" };
+    expect(guideSpecSchema.safeParse(spec).success).toBe(true);
+  });
+
+  test.each([undefined, "", "   ", guideSpec.headline, "AI made building free."])(
+    "rejects invalid headline emphasis %j",
+    (headlineEmphasis) => {
+      const parsed = guideSpecSchema.safeParse({ ...guideSpec, headlineEmphasis });
+      expect(parsed.success).toBe(false);
+      expect(parsed.error?.issues).toContainEqual(expect.objectContaining({ path: ["headlineEmphasis"] }));
+    },
+  );
 });
 
 describe("static audit", () => {
@@ -228,7 +241,7 @@ describe("static audit", () => {
 describe("live audit evaluation", () => {
   const ids = guideSpec.sections.map((section) => section.id);
   const state = (overrides: Partial<PageState> = {}): PageState => ({
-    mode: "returning", visibleSections: ids, text: "Plain page about $29.", imageAlts: ["John Iseghohi, founder of WeekendMVP, working at his desk"], ...overrides,
+    mode: "returning", visibleSections: ids, text: "Plain page about $29.", imageAlts: ["John Iseghohi, founder of Weekend MVP, working at his desk"], ...overrides,
   });
   const healthy = (): LiveSnapshot => ({
     url: "https://example.test/guides/5-to-9-builder",
@@ -473,7 +486,7 @@ describe("offer switch", () => {
   const off = () => false;
   // The real founder note links to the sprint only while the switch is on in config. These tests force the offer off
   // whatever config says, so they use a note with no sprint link and never depend on that value.
-  const noSprintLinkDeck = { ...guideCopy, "Founder note · Body": "I run WeekendMVP. I'd like to hear what you test." };
+  const noSprintLinkDeck = { ...guideCopy, "Founder note · Body": "I run Weekend MVP. I'd like to hear what you test." };
 
   test("a switched-off offer is not judged on its sale status or its thin copy, and the audit says so", () => {
     const result = audit({ deck: noSprintLinkDeck, isOfferEnabled: off, now: AFTER_EVENT_ENDS });

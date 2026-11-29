@@ -13,6 +13,7 @@ export function EmailGate({
   intro,
   children,
   buildFirst = false,
+  artifactHash,
 }: {
   slug: string;
   intro: React.ReactNode;
@@ -23,9 +24,10 @@ export function EmailGate({
    * place and its heading.
    */
   buildFirst?: boolean;
+  artifactHash?: string;
 }) {
   return (
-    <main className="mx-auto grid max-w-6xl gap-y-8 px-6 pb-20 pt-24 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-x-12 lg:gap-y-0 lg:px-8 lg:pt-36">
+    <main data-editorial-artifact-hash={artifactHash} className="mx-auto grid max-w-6xl gap-y-8 px-6 pb-20 pt-24 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-x-12 lg:gap-y-0 lg:px-8 lg:pt-36">
       {intro}
       <aside className="lg:sticky lg:top-28 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:self-start">
         <AuthPlatformProvider fallbackClassName="bg-[#fcfaf7]">

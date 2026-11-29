@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { clusterFindings } from "../../lib/pain-engine/cluster";
 import {
+  buildMetadata,
   buildSubmission,
   overrideTitleIssues,
   verifyPainEngineSourceReview,
@@ -55,6 +56,7 @@ function approvedRecord(patch?: (record: ReviewRecord) => void): ReviewRecord {
   const [cluster] = clusterFindings(findings());
   const draft = writeDraft(cluster);
   const record: ReviewRecord = {
+    mode: "live",
     slug: draft.slug,
     status: "approved",
     createdAt: "2026-11-24T11:00:00.000Z",
@@ -279,6 +281,60 @@ describe("buildSubmission — happy path", () => {
       r.cluster.findings[0].url = "14822888478";
     });
     expect(() => buildSubmission(record)).toThrow(/has no usable URL/);
+  });
+});
+
+describe("buildMetadata — scores (WP112-S1)", () => {
+  const baseRow = () => ({
+    description: "A weekend-buildable tool.",
+    category: "saas",
+    buildTime: "10",
+    revenueGoal: "5k-month",
+    tools: ["claude", "cursor", "v0"],
+    audiences: ["solo-founders"],
+    scores: { opportunity: 8, pain: 3, timing: 3, builder_confidence: 4 },
+  });
+
+  it("carries the four research scores from the draft manifest row", () => {
+    const metadata = buildMetadata(baseRow());
+    expect(metadata.scores).toEqual({
+      opportunity: 8,
+      pain: 3,
+      timing: 3,
+      builder_confidence: 4,
+    });
+  });
+
+  it("omits scores when the manifest row has none", () => {
+    const row = baseRow();
+    delete (row as Record<string, unknown>).scores;
+    const metadata = buildMetadata(row);
+    expect(metadata).not.toHaveProperty("scores");
+  });
+
+  it("omits scores when any dial is out of range or not an integer", () => {
+    const outOfRange = buildMetadata({
+      ...baseRow(),
+      scores: { opportunity: 11, pain: 3, timing: 3, builder_confidence: 4 },
+    });
+    expect(outOfRange).not.toHaveProperty("scores");
+    const fractional = buildMetadata({
+      ...baseRow(),
+      scores: { opportunity: 8.5, pain: 3, timing: 3, builder_confidence: 4 },
+    });
+    expect(fractional).not.toHaveProperty("scores");
+    const missing = buildMetadata({
+      ...baseRow(),
+      scores: { opportunity: 8, pain: 3, timing: 3 },
+    });
+    expect(missing).not.toHaveProperty("scores");
+  });
+
+  it("a full submission carries the scores into the envelope metadata", () => {
+    const submission = buildSubmission(approvedRecord());
+    expect(submission.metadata.scores).toEqual(
+      (approvedRecord().draft.manifestRow as Record<string, unknown>).scores,
+    );
   });
 });
 

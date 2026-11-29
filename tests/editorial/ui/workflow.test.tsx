@@ -110,21 +110,21 @@ describe("review attestation", () => {
 });
 
 describe("releases", () => {
-  const publishing = { strongAuthFresh: false, strongAuthMechanism: "Simulated confirmation (local demo).", killSwitchEngaged: false };
+  const publishing = { simulated: true, strongAuthFresh: false, strongAuthMechanism: "Simulated confirmation (local demo).", killSwitchEngaged: false };
 
   test("a preview-ready release offers publish only from its own revision; elsewhere it links there", async () => {
     const { detail } = await load(env.scenarios.previewReady);
     const release = detail.releases.find((entry) => entry.state === "preview_ready");
     if (!release?.revisionId) throw new Error("scenario has no preview-ready release");
     const { view } = await load(env.scenarios.previewReady, release.revisionId);
-    const panel = (selected: RevisionView) =>
+    const panel = (selected: RevisionView, simulated = true) =>
       html(
         <ReleasePanel
           detail={detail}
           view={selected}
           liveMarkdown={null}
           nowMs={NOW}
-          publishing={publishing}
+          publishing={{ ...publishing, simulated }}
           baseHref="/admin/editorial/ideas/x"
           onPrepare={done}
           onPublish={done}
@@ -135,6 +135,7 @@ describe("releases", () => {
           onLoadRevision={async () => "unused"}
         />,
       );
+    expect(panel(view, false)).not.toContain("Local demo: releases are simulated.");
     const own = panel(view);
     expect(own).toContain("Local demo: releases are simulated.");
     expect(own).toContain(`Publish v${release.revisionNumber}…`);

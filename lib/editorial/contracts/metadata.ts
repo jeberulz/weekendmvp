@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import { EDITORIAL_LIMITS as L } from "./limits";
-import { singleLineText } from "./primitives";
+import { EDITORIAL_LIMITS as L } from "./limits.ts";
+import { singleLineText } from "./primitives.ts";
 import {
   AUDIENCE_SLUGS,
   BUILD_TIME_VALUES,
@@ -11,7 +11,7 @@ import {
   MIN_TOOLS,
   REVENUE_GOAL_SLUGS,
   TOOL_SLUGS,
-} from "./taxonomy";
+} from "./taxonomy.ts";
 
 function uniqueArray<T extends z.ZodType<string>>(item: T, min: number, max: number, label: string) {
   return z
@@ -53,6 +53,14 @@ export const ogInputSchema = z.strictObject({
   accent: z.string().regex(/^[a-z][a-z-]{0,23}$/, "Accent must be a short lowercase name"),
 });
 
+/** The four research scores (0–10 each). The Pain Engine writes these from its scorecard dials; a revision that does not carry them stays unscored. */
+export const scoresSchema = z.strictObject({
+  opportunity: z.number().int().min(0).max(10),
+  pain: z.number().int().min(0).max(10),
+  timing: z.number().int().min(0).max(10),
+  builder_confidence: z.number().int().min(0).max(10),
+});
+
 /**
  * Explicit, closed metadata for one revision. There is deliberately no
  * free-form bag: every field maps to an existing manifest/tag contract.
@@ -66,6 +74,7 @@ export const editorialMetadataSchema = z.strictObject({
   audiences: uniqueArray(z.enum(AUDIENCE_SLUGS), MIN_AUDIENCES, AUDIENCE_SLUGS.length, "audiences"),
   highlights: highlightsSchema.nullable(),
   og: ogInputSchema.nullable(),
+  scores: scoresSchema.optional(),
 });
 
 export type EditorialMetadata = z.infer<typeof editorialMetadataSchema>;

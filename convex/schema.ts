@@ -256,6 +256,10 @@ export default defineSchema({
     .index("by_createdAt", ["createdAt"]),
 
   account_beehiiv_sync: defineTable({
+    signupOptInAt: v.optional(v.number()),
+    consentVersion: v.optional(v.union(v.literal("signup-newsletter-v1"), v.literal("settings-newsletter-v1"))),
+    settingsDeclinedAt: v.optional(v.number()),
+    importSubmitted: v.optional(v.boolean()),
     userId: v.id("users"),
     email: v.string(),
     state: v.union(
@@ -307,6 +311,16 @@ export default defineSchema({
     .index("email", ["email"])
     .index("phone", ["phone"])
     .index("by_token", ["tokenIdentifier"]),
+
+  member_activity: defineTable({
+    ownerId: v.id("users"),
+    lastSeen: v.number(),
+    views: v.number(),
+    focusedMs: v.number(),
+    recent: v.array(v.object({
+      key: v.string(), page: v.string(), started: v.number(), focusedMs: v.number(),
+    })),
+  }).index("by_ownerId", ["ownerId"]).index("by_lastSeen", ["lastSeen"]),
 
   saved_ideas: defineTable({
     userId: v.id("users"),
@@ -928,6 +942,23 @@ export default defineSchema({
       createdAt: v.string(),
     }),
   ).index("by_ideaId", ["ideaId"]),
+
+  /** Private, immutable receipt from the supplied-brief writer and critic. */
+  editorial_supplied_research: defineTable({
+    submissionId: v.string(),
+    ideaId: v.string(),
+    revisionId: v.string(),
+    artifactHash: v.string(),
+    recordHash: v.string(),
+    recordJson: v.string(),
+    summary: v.object({
+      originalText: v.string(),
+      assumptions: v.array(v.string()),
+      gaps: v.array(v.string()),
+      contraryEvidence: v.array(v.string()),
+      critique: v.array(v.string()),
+    }),
+  }).index("by_submissionId", ["submissionId"]).index("by_ideaId", ["ideaId"]),
 
   editorial_pain_engine_records: defineTable(
     v.object({

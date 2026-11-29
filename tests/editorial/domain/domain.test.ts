@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vitest";
 
 import type { EditorialClaim, EditorialSource } from "@/lib/editorial/contracts/evidence";
+import type { CheckView } from "@/lib/editorial/contracts/views";
 import { assessmentDigest, computeRevisionHashes } from "@/lib/editorial/domain/artifact";
 import { countWords, measureContent } from "@/lib/editorial/domain/counts";
+import { deriveIssues } from "@/lib/editorial/domain/eligibility";
 import { canonicalJson, sha256Hex } from "@/lib/editorial/domain/hash";
 import { deriveReviewItems } from "@/lib/editorial/domain/review-items";
 import { containsNormalized, sectionsByKey, splitFrontmatter, splitSections } from "@/lib/editorial/domain/structure";
@@ -167,5 +169,87 @@ describe("artifact and review dependencies", () => {
       "prompts",
       "sources",
     ]);
+  });
+});
+
+describe("checks applicability (WP110)", () => {
+  function checkView(overrides: Partial<CheckView> = {}): CheckView {
+    return {
+      id: "safety-links",
+      label: "Links are public",
+      category: "safety",
+      severity: "blocker",
+      outcome: "pass",
+      message: null,
+      locations: [],
+      policyVersion: "fixture-policy-2026-09.1",
+      evaluatedHash: "a".repeat(64),
+      evaluatedAt: "2026-11-28T00:00:00.000Z",
+      producer: "fixture_simulated",
+      current: true,
+      resolution: null,
+      ...overrides,
+    };
+  }
+
+  function checksIssues(input: {
+    checks: CheckView[];
+    requiredCheckIds: string[];
+    checksCurrent: boolean;
+    checksApplicable: boolean;
+  }) {
+    return deriveIssues({
+      ...input,
+      missingSections: [],
+      claims: [],
+      reviewItems: [],
+      resolutions: new Map(),
+    }).filter((issue) => issue.id.startsWith("checks:") || issue.id.startsWith("check:"));
+  }
+
+  test("checks that do not apply produce no checks issues, even with no checks at all", () => {
+    const issues = checksIssues({ checks: [], requiredCheckIds: ["safety-links"], checksCurrent: true, checksApplicable: false });
+    expect(issues).toEqual([]);
+  });
+
+  test("an engine idea with no checks gets the not-run blocker", () => {
+    const issues = checksIssues({ checks: [], requiredCheckIds: ["safety-links"], checksCurrent: false, checksApplicable: true });
+    expect(issues.map((issue) => issue.id)).toEqual(["checks:stale"]);
+    expect(issues[0]?.message).toBe("Checks have not run on this revision yet.");
+    expect(issues[0]?.blockerCode).toBe("CHECKS_STALE");
+  });
+
+  test("an engine idea with stale checks gets the out-of-date blocker", () => {
+    const stale = checkView({ current: false, outcome: "pass" });
+    const issues = checksIssues({
+      checks: [stale],
+      requiredCheckIds: ["safety-links"],
+      checksCurrent: false,
+      checksApplicable: true,
+    });
+    expect(issues.map((issue) => issue.id)).toEqual(["checks:stale"]);
+    expect(issues[0]?.message).toBe("Checks are out of date for this revision. Run checks again.");
+    expect(issues[0]?.blockerCode).toBe("CHECKS_STALE");
+  });
+
+  test("an engine idea with current checks covering every required id gets no checks issues", () => {
+    const issues = checksIssues({
+      checks: [checkView({ current: true })],
+      requiredCheckIds: ["safety-links"],
+      checksCurrent: true,
+      checksApplicable: true,
+    });
+    expect(issues).toEqual([]);
+  });
+
+  test("an engine idea with current checks but a missing required id gets the missing-check blocker", () => {
+    const issues = checksIssues({
+      checks: [checkView({ id: "safety-links", current: true })],
+      requiredCheckIds: ["safety-links", "content-length"],
+      checksCurrent: true,
+      checksApplicable: true,
+    });
+    expect(issues.map((issue) => issue.id)).toEqual(["checks:missing:content-length"]);
+    expect(issues[0]?.blockerCode).toBe("CHECKS_NOT_RUN");
   });
 });

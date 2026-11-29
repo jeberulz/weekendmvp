@@ -22,6 +22,7 @@ const track = vi.hoisted(() => vi.fn());
 vi.mock("../../lib/track", () => ({ trackEvent: track }));
 
 import { FinalCall } from "../../components/home/sections/FinalCall";
+import homeCopy from "@/content/landing-pages/home/index.json";
 import { Hero } from "../../components/home/sections/Hero";
 import { OwnIdeaCta } from "../../components/workspace/OwnIdeaCta";
 import { safePlatformReturn } from "../../lib/auth-return";
@@ -49,24 +50,27 @@ describe("the own-idea href", () => {
 });
 
 describe("hero", () => {
+  const copy = { ...homeCopy.hero, ownIdea: "Have an idea to try?" };
+
   test("flag on: one own-idea link under the buttons", () => {
-    const html = renderToStaticMarkup(<Hero idea={null} total={225} buildCta />);
+    const html = renderToStaticMarkup(<Hero idea={null} total={225} buildCta copy={copy} />);
     expect(ownLinks(html)).toEqual([OWN_IDEA_CTA_LABEL]);
-    expect(html).toContain("Have your own idea?");
+    expect(html).toContain(copy.ownIdea);
   });
 
   test("flag off: nothing", () => {
-    const html = renderToStaticMarkup(<Hero idea={null} total={225} />);
+    const html = renderToStaticMarkup(<Hero idea={null} total={225} copy={copy} />);
     expect(ownLinks(html)).toEqual([]);
-    expect(html).not.toContain("Have your own idea?");
+    expect(html).not.toContain(copy.ownIdea);
   });
 });
 
 describe("final call", () => {
   test("flag on: one own-idea link", () => {
-    const html = renderToStaticMarkup(<FinalCall total={225} strip={strip} buildCta />);
+    const copy = { ...homeCopy.finalCall, ownIdea: "Ready to test an idea?" };
+    const html = renderToStaticMarkup(<FinalCall total={225} strip={strip} buildCta copy={copy} />);
     expect(ownLinks(html)).toEqual([OWN_IDEA_CTA_LABEL]);
-    expect(html).toContain("Already have an idea?");
+    expect(html).toContain(copy.ownIdea);
   });
 
   test("flag off: nothing", () => {

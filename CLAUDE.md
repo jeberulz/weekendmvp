@@ -30,12 +30,11 @@ No hand-built CSS pipeline — never edit compiled output.
 
 ## Content pipeline — use the skills, don't author by hand
 
-New ideas go through the owned Idea Engine (not Ideabrowser). Truth doc:
-`docs/plans/idea-engine/PIPELINE.md`. Live records need a sealed Source Critic
-PASS before compile or editorial submit. Articles/programmatic hubs still use
-`/publish-article` and `/publish-programmatic`. Grids/hubs need
-`npm run seed:convex` after MDX+manifest land; OG via `npm run og:generate`.
-New engine ideas stay on the private editorial path until WP46-E7 GO.
+For new ideas, follow `.claude/skills/publish-idea/SKILL.md`. The default
+Pain Engine uses free discovery and prepares a private editorial candidate.
+Use the paid-provider Idea Engine only for explicit legacy work, following
+`docs/plans/idea-engine/PIPELINE.md`. Articles and programmatic hubs use
+`/publish-article` and `/publish-programmatic`.
 
 An idea's four build prompts (Project Setup, Core Feature, Landing Page,
 Branding Package) follow the weekend prompt standard v1 in `ideas/SECTIONS.md`:
@@ -165,7 +164,9 @@ read the response as text before parsing JSON.
   Source Critic review next to it. `npm run guide:source-review -- draft|verify|seal|check --record=...` drives it:
   `verify` re-fetches cited pages with `--fetch` and reproduces first-hand evidence from this repo, and `check` is the
   gate before a guide is drafted. When a record exists, `audit:guide` requires a sealed PASS and that every figure in
-  the copy traces to a claim. Plan: `docs/plans/publish-guide/PLAN.md`
+  the copy traces to a claim. `recheck` fetches every cited page again on a cadence (30 days for a tool guide) and reports
+  drift with the old excerpt and the page's own wording now. `--write` saves `guides/records/{slug}.recheck.json`.
+  Plan: `docs/plans/publish-guide/PLAN.md`
 - `components/home/motion/*` — homepage motion (WP43). The hero intro is CSS in
   `app/globals.css`; sections 02–10 load GSAP after idle and read `data-scene` /
   `data-m` markers. Keep new homepage content visible without it

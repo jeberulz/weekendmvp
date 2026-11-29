@@ -34,6 +34,7 @@ import {
 import { sourceFreshness, worstFreshness } from "../domain/freshness";
 import { deriveReviewItems } from "../domain/review-items";
 import { containsNormalized, sectionsByKey, splitSections } from "../domain/structure";
+import { requiredAuditIds, SUPPLIED_RECEIPT_AUDIT } from "./state";
 import type {
   ActorRef,
   ApprovalRecord,
@@ -255,7 +256,13 @@ export async function deriveRevision(state: EditorialState, revisionId: string):
           : null,
     };
   });
-  const checksCurrent = checkViews.length > 0 && checkViews.every((check) => check.current);
+  // Supplied intake already validates new drafts. Once a rollback audit has run,
+  // its findings also participate in subsequent eligibility and activation checks.
+  const hasSuppliedAudit = revision.submissionKey?.startsWith("manual:supplied_") &&
+    revision.checks.some(check => check.id === SUPPLIED_RECEIPT_AUDIT);
+  const checksApplicable = idea.origin === "engine" || Boolean(hasSuppliedAudit);
+  const checksCurrent =
+    !checksApplicable || (checkViews.length > 0 && checkViews.every((check) => check.current));
 
   const claimViews: ClaimView[] = claimsWithAnchors.map((claim) => {
     const review = statusView(claim.kind === "assumed" ? "assumptions" : `claim:${claim.id}`);
@@ -278,13 +285,19 @@ export async function deriveRevision(state: EditorialState, revisionId: string):
     };
   });
 
-  const missingSections = SECTION_DEFINITIONS.filter((section) => !sections.has(section.key)).map(
+  const omitMarket =
+    revision.submissionKey?.startsWith("manual:supplied_") &&
+    !sections.has("market") &&
+    !revision.claims.some((claim) => claim.topic === "market_size");
+  const expectedSections = SECTION_DEFINITIONS.filter((section) => !(omitMarket && section.key === "market"));
+  const missingSections = expectedSections.filter((section) => !sections.has(section.key)).map(
     (section) => section.key,
   );
   const issues = deriveIssues({
     checks: checkViews,
-    requiredCheckIds: state.env.checks.requiredCheckIds,
+    requiredCheckIds: requiredAuditIds(revision, state.env.checks),
     checksCurrent,
+    checksApplicable,
     missingSections,
     claims: claimViews,
     reviewItems: itemViews,
@@ -314,7 +327,7 @@ export async function deriveRevision(state: EditorialState, revisionId: string):
     });
   }
 
-  const sectionViews: SectionView[] = SECTION_DEFINITIONS.map((definition, order) => {
+  const sectionViews: SectionView[] = expectedSections.map((definition, order) => {
     const block = sections.get(definition.key);
     const item = itemById.get(`section:${definition.key}`);
     return {
@@ -344,14 +357,17 @@ export async function deriveRevision(state: EditorialState, revisionId: string):
     checks: checkViews,
     hashes,
     sections: sectionViews,
-    counts: state.env.measure ? state.env.measure.content(revision.markdown) : structuralCounts(sections),
+    counts: {
+      ...(state.env.measure ? state.env.measure.content(revision.markdown) : structuralCounts(sections)),
+      sectionsExpected: expectedSections.length,
+    },
     reviewItems: itemViews,
     issues: toIssueViews(issues),
     eligibility: { canApprove: blockers.length === 0, blockers },
     readOnly: readOnlyReason(state, idea, revision) !== null,
     readOnlyReason: readOnlyReason(state, idea, revision),
     quarantine: revision.quarantine,
-    policy: { version: state.policyVersion, checksCurrent, checksRunAt },
+    policy: { version: state.policyVersion, checksCurrent, checksRunAt, checksApplicable },
     notes: state.notes
       .filter((note) => note.ideaId === idea.id)
       .sort((a, b) => (a.at < b.at ? 1 : -1))

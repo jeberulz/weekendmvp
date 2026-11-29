@@ -112,6 +112,20 @@ describe("request-time editorial takedown", () => {
     expect(response?.headers.get("cache-control")).toBe("no-store");
   });
 
+  test.each([
+    "/ideas/reader-fixture/opengraph-image",
+    "/_next/image?url=%2Fideas%2Freader-fixture%2Fopengraph-image&w=640&q=75",
+  ])("checks current publication before delivering generated art at %s", async (path) => {
+    for (const [state, status] of [["released", 200], ["removed", 404], ["legacy", 404], [null, 503]] as const) {
+      publication.mockResolvedValueOnce(state);
+      const response = await middleware(new NextRequest(`https://www.weekendmvp.app${path}`, {
+        headers: { host: "www.weekendmvp.app" },
+      }), event);
+      expect(response?.status).toBe(status);
+      expect(response?.headers.get("cache-control")).toBe("no-store");
+    }
+  });
+
   test("a managed update cannot serve the old optimized OG image", async () => {
     publication.mockResolvedValueOnce("released");
     const response = await middleware(new NextRequest(

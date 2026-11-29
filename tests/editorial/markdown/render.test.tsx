@@ -68,8 +68,16 @@ describe("safe preview: nothing executes", () => {
 
   test("code fences are preserved literally, including markup inside them", () => {
     const { markup } = html("```html\n<script>alert(1)</script>\n{x}\n```");
-    expect(markup).toContain("<pre><code>&lt;script&gt;alert(1)&lt;/script&gt;\n{x}</code></pre>");
-    expect(markup).toContain(">html</figcaption>");
+    // The code text is still escaped literal text, never a real tag.
+    expect(markup).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(markup).toContain("{x}");
+    expect(markup).not.toMatch(/<script/i);
+    // Fenced blocks render through the legacy CopyablePre (WP111): copy
+    // button, white rounded card, wrapped text — and no language label.
+    expect(markup).toContain('aria-label="Copy to clipboard"');
+    expect(markup).toContain("whitespace-pre-wrap");
+    expect(markup).toContain("bg-[#f5f2ed]");
+    expect(markup).not.toContain("<figcaption");
   });
 
   test("hostile nesting is depth-limited instead of exhausting the stack", () => {
@@ -90,10 +98,13 @@ describe("preview structure", () => {
   test("article headings never produce a second h1; tables keep header semantics", () => {
     const { markup } = html("# Top\n\n## The Problem\n\n| A | B |\n|---|--:|\n| 1 | 2 |");
     expect(markup).not.toContain("<h1");
-    expect(markup).toContain('<h2 id="preview-top">');
-    expect(markup).toContain('<h2 id="preview-the-problem">');
-    expect(markup).toContain('<th scope="col">A</th>');
-    expect(markup).toContain('<td class="text-right">2</td>');
+    // h2 ids use the legacy section ids (WP111), not the preview prefix.
+    expect(markup).toContain('<h2 id="section-top"');
+    expect(markup).toContain('<h2 id="section-problem"');
+    expect(markup).toContain(
+      '<th scope="col" class="text-left px-5 py-4 text-xs font-mono text-neutral-500 uppercase tracking-wider">A</th>',
+    );
+    expect(markup).toContain('<td class="px-5 py-4 text-neutral-600 text-right">2</td>');
   });
 
   test("claim anchors become labelled buttons next to highlighted text", () => {
@@ -120,5 +131,75 @@ describe("preview structure", () => {
     const { markup } = html(big);
     expect(markup.length).toBeGreaterThan(100_000);
     expect(Date.now() - started).toBeLessThan(3_000);
+  });
+});
+
+describe("legacy idea-page treatment (WP111)", () => {
+  test("h2s get the legacy section ids the sidebar links to", () => {
+    const { markup } = html("## AI Prompts to Build This\n\n## The Problem\n\n## A Custom Section\n\n### Scorecard");
+    expect(markup).toContain('<h2 id="section-prompts"');
+    expect(markup).toContain('<h2 id="section-problem"');
+    expect(markup).toContain('<h2 id="section-a-custom-section"');
+    // h3-h6 keep the prefixed ids (only h2s are sidebar targets).
+    expect(markup).toContain('<h3 id="preview-scorecard"');
+  });
+
+  test("h2/h3/h4 carry the legacy idea-page classes", () => {
+    const { markup } = html("## The Problem\n\n### Scorecard\n\n#### Value ladder");
+    expect(markup).toContain('class="text-2xl font-medium text-black tracking-tight mt-12 mb-6 scroll-mt-[7.5rem]"');
+    expect(markup).toContain('class="text-lg text-black font-medium mt-8 mb-3 scroll-mt-[7.5rem]"');
+    expect(markup).toContain('class="text-base text-black font-medium mt-6 mb-2"');
+  });
+
+  test("paragraphs, lists and quotes carry the legacy idea-page classes", () => {
+    const { markup } = html("Intro with **bold** and *italic*.\n\n- one\n- two\n\n> A quoted source title.\n\n---\n\n`inline` code.");
+    expect(markup).toContain('<p class="text-neutral-600 leading-relaxed mb-6">');
+    expect(markup).toContain(
+      '<ul class="space-y-3 text-neutral-600 leading-relaxed mb-6 list-disc pl-5 marker:text-neutral-400">',
+    );
+    expect(markup).toContain('<li class="pl-1">');
+    expect(markup).toContain(
+      '<blockquote class="border-l-2 border-black/15 pl-4 italic text-neutral-500 mb-6">',
+    );
+    expect(markup).toContain('<hr class="border-neutral-200 my-12"');
+    expect(markup).toContain('<strong class="text-black font-medium">bold</strong>');
+    expect(markup).toContain('<em class="text-neutral-700">italic</em>');
+    expect(markup).toContain(
+      '<code class="font-mono text-[0.85em] break-words text-neutral-800 bg-black/5 border border-black/10 rounded px-1.5 py-0.5">inline</code>',
+    );
+  });
+
+  test("fenced code blocks get the copy button and the wrapped card", () => {
+    const { markup } = html("```text\nBuild the thing in a weekend.\n```");
+    expect(markup).toContain('aria-label="Copy to clipboard"');
+    expect(markup).toContain("whitespace-pre-wrap");
+    expect(markup).toContain("bg-[#f5f2ed]");
+    expect(markup).toContain("rounded-3xl");
+    expect(markup).toContain("Build the thing in a weekend.");
+    expect(markup).not.toContain("<figcaption");
+  });
+
+  test("tables render the legacy rounded bordered card with styled cells", () => {
+    const { markup } = html("| Metric | Score |\n|---|---:|\n| Opportunity | 8 |");
+    expect(markup).toContain('class="overflow-x-auto rounded-xl border border-neutral-200 mb-8');
+    expect(markup).toContain('<table class="w-full text-sm">');
+    expect(markup).toContain('<thead class="border-b border-neutral-200 bg-neutral-100">');
+    expect(markup).toContain('<tbody class="divide-y divide-neutral-200">');
+    expect(markup).toContain(
+      '<th scope="col" class="text-left px-5 py-4 text-xs font-mono text-neutral-500 uppercase tracking-wider">Metric</th>',
+    );
+    expect(markup).toContain('<td class="px-5 py-4 text-neutral-600">Opportunity</td>');
+    expect(markup).toContain('<td class="px-5 py-4 text-neutral-600 text-right">8</td>');
+    // Accessibility from the safe renderer is unchanged.
+    expect(markup).toContain('role="region"');
+    expect(markup).toContain('aria-label="Table: Metric, Score"');
+  });
+
+  test("links keep the safe href behaviour and gain the legacy anchor class", () => {
+    const { markup } = html("[ok](https://site.example/a)");
+    expect(markup).toContain('href="https://site.example/a"');
+    expect(markup).toContain(
+      'class="text-black underline underline-offset-2 break-words hover:text-neutral-600 transition-colors"',
+    );
   });
 });

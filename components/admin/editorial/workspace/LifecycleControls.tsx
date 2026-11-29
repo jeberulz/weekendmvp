@@ -36,6 +36,7 @@ async function outcome<T>(call: Promise<CommandResult<T>>): Promise<string | nul
  * server's view of the revision.
  */
 export function useLifecycleControls({
+  simulated,
   detail,
   view,
   unsaved,
@@ -44,6 +45,7 @@ export function useLifecycleControls({
   onRestart,
   strongAuth,
 }: {
+  simulated: boolean;
   detail: IdeaDetail;
   view: RevisionView;
   /** Unpublish and trash need a recent sign-in confirmation. */
@@ -99,7 +101,7 @@ export function useLifecycleControls({
           description="Removal is staged and verified. The idea shows as pending until every surface confirms it is gone. Unpublishing is always available, even when checks fail."
           label="Reason"
           maxLength={EDITORIAL_LIMITS.reasonChars}
-          confirmLabel="Unpublish (simulated)"
+          confirmLabel={simulated ? "Unpublish (simulated)" : "Unpublish"}
           tone="danger"
           strongAuth={strongAuth}
           onConfirm={async (reason) => {
@@ -107,7 +109,7 @@ export function useLifecycleControls({
               unpublishIdeaAction({ ideaId: idea.id, expectedLiveReleaseId: liveRelease.id, reason, idempotencyKey: crypto.randomUUID() }),
             );
             if (!failure) {
-              onAnnounce("Unpublish requested. Removal is pending verification (simulated).");
+              onAnnounce(`Unpublish requested. Removal is pending verification${simulated ? " (simulated)" : ""}.`);
               refresh("#workspace-heading");
             }
             return failure;
@@ -121,7 +123,7 @@ export function useLifecycleControls({
               ))}
             </ul>
             <p className="mt-2 text-(--ed-text-2)">
-              Readers who saved it see “Idea unavailable”. Private editorial history is kept. In the local demo nothing public changes.
+              Readers who saved it see “Idea unavailable”. Private editorial history is kept.{simulated ? " In the local demo nothing public changes." : ""}
             </p>
           </div>
         </ReasonDialog>

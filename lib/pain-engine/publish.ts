@@ -96,7 +96,9 @@
  */
 import { createHash } from "node:crypto";
 
-import { EDITORIAL_CONTRACT_VERSION } from "../editorial/contracts/limits.ts";
+import { findingPriceObservations } from "./extract.ts";
+import { findingIdentity } from "./cluster.ts";
+import { EDITORIAL_CONTRACT_VERSION, EDITORIAL_LIMITS } from "../editorial/contracts/limits.ts";
 import { SECTION_DEFINITIONS, type SectionKey } from "../editorial/contracts/sections.ts";
 import {
   AUDIENCE_SLUGS,
@@ -359,15 +361,6 @@ function sourceTypeFor(finding: PainFinding): string {
   return "other";
 }
 
-function isoTimestamp(value: string, fallback: string): string {
-  const parsed = Date.parse(value);
-  if (Number.isNaN(parsed)) return fallback;
-  // Plain dates become midnight UTC; full timestamps pass through.
-  return /^\d{4}-\d{2}-\d{2}$/.test(value.trim())
-    ? `${value.trim()}T00:00:00.000Z`
-    : new Date(parsed).toISOString();
-}
-
 /** The record as it will be submitted: approved record + recorded
  * overrides, WITHOUT the submission bookkeeping marker (the marker is
  * written after submission; the hash must cover the submitted bytes). */
@@ -482,6 +475,26 @@ export function finalManifestRow(
 /** Editorial metadata input, in the shape `editorialMetadataSchema` takes. */
 export function buildMetadata(manifestRow: Record<string, unknown>): Record<string, unknown> {
   const og = manifestRow.og as Record<string, unknown> | undefined;
+  const rawScores = manifestRow.scores as Record<string, unknown> | undefined;
+  // The four research scores ride with the revision so activation can copy
+  // them to the public card. Absent or malformed scores stay absent — the
+  // engine never invents a score.
+  const scores =
+    rawScores &&
+    ["opportunity", "pain", "timing", "builder_confidence"].every(
+      (k) =>
+        typeof rawScores[k] === "number" &&
+        Number.isInteger(rawScores[k]) &&
+        (rawScores[k] as number) >= 0 &&
+        (rawScores[k] as number) <= 10,
+    )
+      ? {
+          opportunity: rawScores.opportunity,
+          pain: rawScores.pain,
+          timing: rawScores.timing,
+          builder_confidence: rawScores.builder_confidence,
+        }
+      : undefined;
   return {
     description: manifestRow.description,
     category: manifestRow.category,
@@ -490,9 +503,11 @@ export function buildMetadata(manifestRow: Record<string, unknown>): Record<stri
     tools: manifestRow.tools,
     audiences: manifestRow.audiences,
     highlights: null,
-    og: og && typeof og.subject === "string" && typeof og.accent === "string"
-      ? { subject: og.subject, accent: og.accent }
-      : null,
+    og:
+      og && typeof og.subject === "string" && typeof og.accent === "string"
+        ? { subject: og.subject, accent: og.accent }
+        : null,
+    ...(scores ? { scores } : {}),
   };
 }
 
@@ -505,10 +520,11 @@ export function mapEvidenceToEditorial(
   mdx: string,
 ): { sources: Record<string, unknown>[]; claims: Record<string, unknown>[] } {
   const findings = record.draft.evidence;
-  const seenUrls = new Map<string, number>();
+  const documents = new Map<string, Record<string, unknown>>();
+  const seenFindings = new Set<string>();
   const sources: Record<string, unknown>[] = [];
   const claims: Record<string, unknown>[] = [];
-  const pricedUrls = new Set(record.draft.prices.map((p) => p.url));
+  const supportedPrices = new Map<string, string>();
   for (const finding of findings) {
     // The editorial envelope requires a public http(s) URL per source. A
     // finding whose URL is not one (the App Store listener used to store
@@ -527,38 +543,79 @@ export function mapEvidenceToEditorial(
         `Cannot submit ${record.slug}: evidence "${finding.title}" (${finding.source}) has no usable URL (${JSON.stringify(finding.url)}) — the editorial envelope requires a public http(s) URL.`,
       );
     }
-    if (seenUrls.has(finding.url)) continue;
-    const index = sources.length + 1;
-    seenUrls.set(finding.url, index);
-    const sourceId = `src_${index}`;
-    const retrievedAt = isoTimestamp(finding.date, record.createdAt);
-    // The envelope schema trims every text field on parse, and the
-    // receiver hashes the parsed values — so a value the schema would
-    // trim (a quote sliced mid-phrase ending in a space) would make the
-    // submitted artifact hash disagree with the receiver's. Trim here, so
-    // the envelope the bridge builds is already schema-canonical.
-    sources.push({
-      id: sourceId,
-      url: finding.url,
-      publisher: null,
-      title: finding.title.trim(),
-      sourceType: sourceTypeFor(finding),
-      publishedAt: /^\d{4}-\d{2}-\d{2}$/.test(finding.date.trim()) ? finding.date.trim() : null,
-      retrievedAt,
-      excerpt: (finding.quote || finding.text.slice(0, 500)).trim(),
-      context: finding.context.trim(),
-      verification: { status: "unverified", reason: UNVERIFIED_REASON, checkedAt: null },
-    });
+    const identity = findingIdentity(finding);
+    if (seenFindings.has(identity)) {
+      throw new Error("Duplicate finding in the approved evidence. Regenerate and review the draft before submission.");
+    }
+    seenFindings.add(identity);
+    const excerpts = new Set([(finding.quote || finding.text.slice(0, 500)).trim()]);
+    for (const observation of findingPriceObservations(finding)) {
+      supportedPrices.set(canonicalJson(observation.price), observation.excerpt);
+      excerpts.add(observation.excerpt);
+    }
+    const excerpt = [...excerpts].join("\n");
+    const context = finding.context.trim();
+    let document = documents.get(finding.url);
+    if (document) {
+      // A product or list URL can host several people's accounts. Keep the
+      // excerpts and their contexts in matching order under one document ID.
+      document.excerpt = `${document.excerpt}\n\n${excerpt}`;
+      document.context = `${document.context}\n\n${context}`;
+      document.title = null;
+      document.publishedAt = null;
+      if (String(document.excerpt).length > EDITORIAL_LIMITS.excerptChars ||
+          String(document.context).length > EDITORIAL_LIMITS.contextChars) {
+        throw new Error("The shared source exceeds editorial evidence limits. Use item-specific source links and review the draft again.");
+      }
+    } else {
+      document = {
+        id: `src_${sources.length + 1}`,
+        url: finding.url,
+        publisher: null,
+        title: finding.title.trim(),
+        sourceType: sourceTypeFor(finding),
+        publishedAt: /^\d{4}-\d{2}-\d{2}$/.test(finding.date.trim()) ? finding.date.trim() : null,
+        retrievedAt: record.createdAt,
+        excerpt,
+        context,
+        verification: { status: "unverified", reason: UNVERIFIED_REASON, checkedAt: null },
+      };
+      documents.set(finding.url, document);
+      sources.push(document);
+    }
     const anchor = (finding.quote || finding.text.slice(0, 120)).trim();
     claims.push({
-      id: `claim_${index}`,
+      id: `claim_${claims.length + 1}`,
       text: (finding.quote || finding.title).trim(),
       anchorText: anchor,
       section: sectionForAnchor(mdx, anchor),
       kind: "observed",
-      topic: pricedUrls.has(finding.url) ? "pricing" : "pain",
+      topic: "pain",
       material: true,
-      sourceIds: [sourceId],
+      sourceIds: [document.id],
+      contradictingSourceIds: [],
+      verification: { status: "unverified", reason: UNVERIFIED_REASON },
+    });
+  }
+  for (const price of record.draft.prices) {
+    const priceSentence = supportedPrices.get(canonicalJson(price));
+    if (!priceSentence) {
+      throw new Error("The approved draft contains an unsupported price or cadence. Regenerate and review the draft before submission.");
+    }
+    const anchor = `${price.amount} ${price.cadence}`;
+    const document = documents.get(price.url);
+    if (!document || !mdx.includes(anchor)) {
+      throw new Error("The approved price must appear in the article and refer to a collected source.");
+    }
+    claims.push({
+      id: `claim_${claims.length + 1}`,
+      text: priceSentence,
+      anchorText: anchor,
+      section: "business-model",
+      kind: "observed",
+      topic: "pricing",
+      material: true,
+      sourceIds: [document.id],
       contradictingSourceIds: [],
       verification: { status: "unverified", reason: UNVERIFIED_REASON },
     });
@@ -671,12 +728,14 @@ export function verifyPainEngineSourceReview(
   }
   const draft = record.draft as Record<string, unknown> | undefined;
   const evidence = Array.isArray(draft?.evidence)
-    ? (draft.evidence as { url?: unknown }[])
+    ? (draft.evidence as { url?: unknown; source?: unknown; quote?: unknown }[])
     : [];
-  const covered = new Set(doc.items.map((item) => item.sourceUrl));
-  for (const finding of evidence) {
-    if (typeof finding.url === "string" && !covered.has(finding.url)) {
-      issues.push(`coverage: evidence ${finding.url} is not covered by the review`);
+  if (doc.items.length !== evidence.length) issues.push("coverage: expected one review item per finding");
+  for (const [i, finding] of evidence.entries()) {
+    const item = doc.items[i];
+    if (item?.evidenceId !== `finding_${i + 1}` || item.sourceUrl !== finding.url ||
+        item.source !== finding.source || item.quote !== (finding.quote || null)) {
+      issues.push(`coverage: finding_${i + 1} does not match its source review item`);
     }
   }
   return issues;
@@ -727,6 +786,9 @@ export function buildSubmission(
     throw new Error(
       `Refusing to submit ${record.slug}: already submitted (submission ${record.submission.submissionId}).`,
     );
+  }
+  if (record.mode !== "live") {
+    throw new Error("Editorial submission requires a live Pain Engine run. Fixture and legacy records cannot be submitted. Run live discovery for fresh evidence.");
   }
   // Resolve the effective overrides: freshly passed flags win; otherwise a
   // previously recorded override from an earlier bridge run still applies
@@ -830,7 +892,7 @@ export function buildSubmission(
     contractVersion: PAIN_ENGINE_SUBMISSION_CONTRACT_VERSION,
     submissionId: `pe_${recordHash.slice(0, 32)}`,
     producer: PAIN_ENGINE_PRODUCER,
-    mode: "live",
+    mode: record.mode,
     engineRunId: null,
     engineContractVersion: PAIN_ENGINE_SUBMISSION_CONTRACT_VERSION,
     artifactHash,

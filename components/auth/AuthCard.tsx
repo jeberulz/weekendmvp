@@ -11,6 +11,7 @@ import {
 import { Em } from "@/components/home/ui";
 import { Logo } from "@/components/primitives/Logo";
 import { authCallbackTarget, safePlatformReturn } from "@/lib/auth-return";
+import { SIGNUP_METHOD_KEY, type SignupMethod } from "@/lib/track";
 
 export type AuthCardMode = "login" | "signup";
 
@@ -98,6 +99,14 @@ export function AuthCard({
         : baseCopy;
   const activeReturnTo = currentMode === "login" && signInReturnTo ? signInReturnTo : returnTo;
   const { signIn } = useAuthActions();
+  const [newsletter, setNewsletter] = useState(false);
+  function signupDestination() {
+    const destination = safePlatformReturn(activeReturnTo);
+    if (currentMode !== "signup" || !newsletter) return destination;
+    const intent = crypto.randomUUID();
+    localStorage.setItem("weekend-mvp-newsletter-intent", intent);
+    return "/dashboard/newsletter-opt-in?" + new URLSearchParams({ intent, returnTo: destination });
+  }
   const emailFieldId = useId();
   const statusId = useId();
   const [googlePending, setGooglePending] = useState(false);
@@ -117,12 +126,28 @@ export function AuthCard({
     return () => window.clearTimeout(timer);
   }, [resendCooldown]);
 
+  /**
+   * WP109. In signup mode only, remember how the account was started so the
+   * dashboard tracker can report the method with the sign_up event. A
+   * returning sign-in never writes this, and the tracker only fires for
+   * freshly verified accounts — so a login cannot masquerade as a signup.
+   */
+  function stashSignupMethod(method: SignupMethod) {
+    if (currentMode !== "signup") return;
+    try {
+      localStorage.setItem(SIGNUP_METHOD_KEY, method);
+    } catch {
+      // Private mode or blocked storage: the event fires without a method.
+    }
+  }
+
   async function signInWithGoogle() {
     setGooglePending(true);
     setGoogleFailed(false);
+    stashSignupMethod("google");
     try {
       await signIn("google", {
-        redirectTo: authCallbackTarget(safePlatformReturn(activeReturnTo)),
+        redirectTo: authCallbackTarget(signupDestination()),
       });
     } catch {
       setGoogleFailed(true);
@@ -132,10 +157,11 @@ export function AuthCard({
 
   async function sendSignInLink(targetEmail: string) {
     setEmailState("pending");
+    stashSignupMethod("email");
     try {
       await signIn("email", {
         email: targetEmail,
-        redirectTo: safePlatformReturn(activeReturnTo),
+        redirectTo: signupDestination(),
       });
       setEmail(targetEmail);
       setSentEmail(targetEmail);
@@ -257,6 +283,14 @@ export function AuthCard({
           </p>
         ) : null}
 
+        {currentMode === "signup" && (
+          <label className="mt-5 flex items-start gap-3 text-sm text-home-ink-2">
+            <input type="checkbox" checked={newsletter} disabled={busy}
+              onChange={(event) => setNewsletter(event.target.checked)} className="mt-1" />
+            Email me the Weekend MVP newsletter and product updates. I can unsubscribe anytime.
+          </label>
+        )}
+
         <button
           type="button"
           onClick={signInWithGoogle}
@@ -345,9 +379,7 @@ export function AuthCard({
         </p>
         {currentMode === "signup" ? (
           <p className="mt-5 text-center text-xs leading-5 text-home-ink-3">
-            New accounts are added to the Weekend MVP newsletter. Beehiiv will
-            ask you to confirm your email separately; account access starts when
-            your site account is verified.{" "}
+            Newsletter signup is optional.{" "}
             <Link
               href="/privacy-policy#email-collection"
               className="underline underline-offset-2"

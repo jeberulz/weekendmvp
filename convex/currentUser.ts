@@ -10,6 +10,8 @@ const currentUserValidator = v.object({
   email: v.optional(v.string()),
   name: v.optional(v.string()),
   image: v.optional(v.string()),
+  /** When the caller's email was verified (undefined for legacy unverified rows). WP109-S1: freshness anchor for the sign_up event — creation time is wrong for the email flow, which creates an issuance placeholder row at link-request time. */
+  verifiedAt: v.optional(v.number()),
 });
 
 /**
@@ -46,6 +48,7 @@ export const requireCurrent = query({
       email: user.email,
       name: user.name,
       image: user.image,
+      verifiedAt: user.emailVerificationTime,
     };
   },
 });

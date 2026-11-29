@@ -17,6 +17,7 @@ export const run = action({
   handler: async (ctx, args): Promise<CommandResult<{ checksRunAt: string }>> => {
     const loaded = await ctx.runQuery(internal.editorial.checkInputs.load, { revisionId: args.revisionId });
     if (!loaded.ok) return loaded;
+    if (loaded.value.kind === "supplied") return ctx.runMutation(internal.editorial.checkInputs.auditSupplied, args);
     const revision = {
       ...loaded.value.revision,
       metadata: editorialMetadataSchema.parse(loaded.value.revision.metadata),

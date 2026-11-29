@@ -7,7 +7,7 @@ description: "Research, draft and audit a sourced, gated guide page at /guides/{
 
 Turn a topic into a finished, sourced, on-brand guide at `/guides/{slug}`. Claude runs the research, the draft and the checks. The owner signs off on facts, evidence and voice. Checks fail closed on facts.
 
-Truth docs: `docs/plans/publish-guide/PLAN.md` (design), `docs/wp/wp103-stories.md` (what is built). Reference guide: `/guides/5-to-9-builder`.
+Truth docs: `docs/plans/publish-guide/PLAN.md` (design), `docs/wp/wp103-stories.md` (what is built). Reference guide: `/guides/5-to-9-builder`, but see the note on its structure below.
 
 ## How a guide actually renders (read this first)
 
@@ -17,18 +17,22 @@ A guide is data plus a copy deck plus a thin composition of shared blocks. The s
 |---|---|---|
 | **Data** (title, sections, hero, gate, steps, skills, roles, weeks, FAQ, upsells) | `app/(marketing)/guides/{slug}/guide.spec.ts`, typed `GuideSpec`, data only, no value imports | Yes |
 | **Prose** (every paragraph, keyed by slot name) | `app/(marketing)/guides/{slug}/guideCopy.ts` | Yes |
-| **Section order** (which shared block goes where, this guide's own headings and pull quotes) | `app/(marketing)/guides/{slug}/_sections.tsx`, composed only from `../_shared/blocks` | Yes, by copying the 5-to-9 pattern. No new components, no new CSS |
-| **Page** | `app/(marketing)/guides/{slug}/page.tsx`, thin: `GuideLayout` plus `buildGuideMetadata` | Yes, copy the 5-to-9 page |
+| **Section order** (which shared block goes where, this guide's own headings and pull quotes) | `app/(marketing)/guides/{slug}/_sections.tsx`, composed only from `../_shared/blocks` | Yes, by copying the deck-based 5-to-9 pattern (see the note below). No new components, no new CSS |
+| **Page** | `app/(marketing)/guides/{slug}/page.tsx`, thin: `GuideLayout` plus `buildGuideMetadata` | Yes, copy the deck-based 5-to-9 page (see the note below) |
 | **Layout, gate, checklist, prompt box, FAQ, SEO metadata, JSON-LD** | `app/(marketing)/guides/_shared/*` | No. If a guide needs a block that does not exist, stop and ask |
 | **Upsell cards** | `lib/guides/offers.ts` registry, `UpsellCard` | No. The skill suggests, the owner approves |
 | **Research record and sealed review** | `guides/records/{slug}.json`, `guides/records/{slug}.source-review.json` | Yes, with the rules in Step 2 and Step 3 |
 | **Sitemap** | `rootPages` in `app/sitemap.ts` lists each guide by hand, like `/guides/5-to-9-builder`. Guides are not auto-discovered | Not in the draft. An entry exposes the URL, so it is part of publication and needs the owner's explicit go |
 
+**The 5-to-9 guide is no longer the structure to copy.** WP104 moved its copy into the Keystatic editor. Its content now lives in `content/landing-pages/guide-5-to-9-builder/index.json` and loads through `lib/landing/read-builder-guide.ts`. Its `guideCopy.ts` is gone, its `page.tsx` is async, and its `_sections.tsx` takes a `guide` prop. Copying today's folder gives a guide that depends on that editor content, which a new guide does not have.
+
+New guides are deck-based: a `guide.spec.ts`, a `guideCopy.ts` deck, a `_sections.tsx` and a thin `page.tsx`. `audit:guide` reads exactly those files for every slug except `5-to-9-builder`, so a deck-based guide is fully audited. The last deck-based version of the 5-to-9 folder is commit `692b7b3f`, which is on `main`. Read it with `git show 692b7b3f:"app/(marketing)/guides/5-to-9-builder/guideCopy.ts"`, and the same for `guide.spec.ts`, `_sections.tsx` and `page.tsx`. Use it for the shape of the deck, the sections and the page, and do not copy its words. The spec's fields come from `lib/guides/spec-schema.ts`, not from that old file: the schema has since gained a required `headlineEmphasis`, and a spec copied from `692b7b3f` fails the audit's `schema` rule until it is added. A deck-based guide with that one field added typechecks and audits normally on today's `main`. Whether new guides should also move into the editor is the owner's decision. Until the owner says so, build them deck-based.
+
 Facts about the template:
 - Slugs match `^[a-z0-9]+(?:-[a-z0-9]+)*$`. Section ids run `s01`, `s02`, in order, at least two.
 - `gate.mode` is `after-section-1` or `none`. The layout does not render `none` yet, and the audit says so. Use `after-section-1` unless the owner decides otherwise.
 - Slot names come from `lib/guides/slots.ts` (`requiredSlots(spec)` lists every slot the shared blocks read). A missing slot throws at render, so a bad guide fails the build.
-- `headline` needs a first sentence and an emphasis tail, split at `". "`.
+- `headline` is the whole headline and `headlineEmphasis` is its italic tail. The tail must be a non-empty suffix of `headline` that leaves a plain prefix, for example `headline: "Claude Code builds what you can specify. Checking it is still your job."` with `headlineEmphasis: "Checking it is still your job."`. The audit's `schema` rule reports a missing or mismatched tail.
 - The hero image must be a real asset with `assetStatus: "approved"`. The owner's portrait `/image/john-portrait.webp` (1000 by 1250) is approved. Never mark a stand-in approved.
 - One currency per guide. This site uses dollars. A price is never typed into copy: paid offers read theirs from `lib/live/config.ts`.
 - Reader-facing text must not contain `TODO`, `TBD`, `FIXME`, `placeholder`, `COPY TO WRITE`, `lorem ipsum`, or our internal labels (for example `guide draft`).
@@ -163,10 +167,10 @@ npm run guide:source-review -- check --record=guides/records/{slug}.json
 
 Draft only from the sealed record and the evidence. In placeholder mode, draft from the record and mark the stand-ins.
 
-1. Copy the 5-to-9 folder structure for `app/(marketing)/guides/{slug}/`: `guide.spec.ts`, `guideCopy.ts`, `_sections.tsx`, `page.tsx` (and `ideaCount.ts` only if the guide shows a live idea count).
-2. Fill `guide.spec.ts` as data. Set `lang`, `authorName`, `utmCampaign`, `checklistKey`, `promptFileName`, `ogImagePath`. Choose `hero.image` as above. Add `upsells` only for offers the owner approved.
+1. Make the deck-based folder for `app/(marketing)/guides/{slug}/` from the 5-to-9 version at commit `692b7b3f` (see the note under "How a guide actually renders"): `guide.spec.ts`, `guideCopy.ts`, `_sections.tsx`, `page.tsx` (and `ideaCount.ts` only if the guide shows a live idea count). Do not copy the folder as it is on `main`.
+2. Fill `guide.spec.ts` as data, with the fields `lib/guides/spec-schema.ts` requires today (`npm run audit:guide` lists any that are missing). Set `headline` and `headlineEmphasis`, `lang`, `authorName`, `utmCampaign`, `checklistKey`, `promptFileName`, `ogImagePath`. Choose `hero.image` as above. Add `upsells` only for offers the owner approved.
 3. Write `guideCopy.ts`. Every slot in `requiredSlots(spec)` must exist, plus this guide's own slots (leds, pull quotes, FAQ answers, prompt text, self-check items, founder note). Every figure in the copy must be a claim's sentence or an `allowedNumbers` entry. Put each claim's `text` into the copy word for word, so the audit can trace it.
-4. Write `_sections.tsx` by copying the 5-to-9 composition and changing only the slots, headings and pull quotes. Use only `../_shared/blocks` and `../_shared/GuideInteractions`.
+4. Write `_sections.tsx` by copying the deck-based 5-to-9 composition from `692b7b3f` and changing only the slots, headings and pull quotes. Use only `../_shared/blocks` and `../_shared/GuideInteractions`.
 5. Voice: plain sentences, concrete examples, an honest-catch aside only where the truth is uncomfortable. Use them sparingly so ten guides do not read alike. The audit has no cap yet (the plan waits for a second guide to set one), so this is judgment.
 6. Do not edit anything under `_shared/`, `lib/guides/`, `app/sitemap.ts`, or `lib/live/config.ts` in this step.
 
@@ -218,6 +222,32 @@ npm run audit:guide -- --slug={slug} --live --url=https://www.weekendmvp.app/gui
 ```
 
 Checks for every guide: no page errors, no sideways scroll at 390 pixels, no placeholder text, one currency. For a gated guide it also checks the locked state, the unlocked state and a reload as a returning reader. Pass `--email` only with a test address the owner controls, because the gated run subscribes it.
+
+## Step 11 — Re-check (after a guide is live, on its cadence)
+
+A guide's facts go stale. A vendor rewrites a page, a figure changes, a page disappears. Re-check on a cadence: **every 30 days for a tool guide** such as the Claude Code guide. The skill does not schedule this. The owner chooses how it runs (see below).
+
+```bash
+NODE_USE_ENV_PROXY=1 npm run guide:source-review -- recheck --record=guides/records/{slug}.json --write
+NODE_USE_ENV_PROXY=1 npm run guide:source-review -- recheck --all --write
+```
+
+It fetches every cited page again and reports each outside claim as:
+- `unchanged`: the excerpt is still on the page word for word.
+- `drifted`: the excerpt is not there as written, but a close passage is. The report shows the old excerpt and the page's own sentence now, with how much of the old wording it shares.
+- `gone`: the page has no passage close to it.
+- `unreachable`: the page could not be read. That is never a pass.
+
+It also reproduces first-hand counts from this repo (a count that no longer holds is drift), says when the last re-check ran and whether the next is overdue, and exits 1 when anything needs a person. A commit or pull-request count can only be checked on a full clone, so on a shallow clone, which is what GitHub Actions checks out by default (use `fetch-depth: 0`), it is reported as `evidence-unchecked` and fails the run. `--write` saves `guides/records/{slug}.recheck.json`, which holds the result and the date, so commit it. It does not save when a page could not be read or a count could not be checked, so an incomplete check never resets the clock. `--pages-dir=<dir>` reads saved `<source id>.html` files instead of the web. `--every=<days>` changes the cadence.
+
+When a claim has drifted or is gone, read the page yourself before touching anything:
+- The meaning changed: update the claim text, the excerpt, `asOf`, the source's `dateChecked` and the guide copy together.
+- Only the wording changed: update the excerpt and `dateChecked`.
+- The sentence is gone: replace the claim and the copy, or drop both.
+
+Never edit an excerpt to match without reading the page. Any edit to the record makes the sealed review stale, so run `draft --force`, have an independent reviewer judge every claim again, `seal`, `check`, then `audit:guide`. **A re-check does not reset a source's age.** That moves only when `dateChecked` is updated and the review is redone, and the review fails any source last checked more than 120 days ago.
+
+Scheduling is the owner's call: a scheduled GitHub Action that runs `recheck --all` monthly, or a scheduled Claude task. Neither exists until the owner asks.
 
 ---
 
@@ -278,4 +308,5 @@ Not run: {anything that did not run, and why}
 - [ ] `audit:guide` clean, or its failures listed.
 - [ ] Typecheck, lint, tests and build run. `a11y-check` run. Screenshots at 390 and 1280 checked, banner open and closed.
 - [ ] Not deployed, not seeded, not merged to `main`.
+- [ ] Once live: re-check on its cadence (Step 11), 30 days for a tool guide.
 - [ ] Owner sign-off asked for (Step 9).

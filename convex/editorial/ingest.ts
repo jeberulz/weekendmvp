@@ -6,6 +6,7 @@ import type { ImportAck } from "../../lib/editorial/contracts/commands";
 import type { CommandResult } from "../../lib/editorial/contracts/errors";
 import { validateEngineSubmission } from "../../lib/editorial/engine/validated-artifact";
 import { validatePainEngineSubmission } from "../../lib/editorial/engine/validated-pain-engine-artifact";
+import { prepareSuppliedIntake } from "../../lib/editorial/engine/supplied-submission";
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
 
@@ -58,5 +59,17 @@ export const validateAndImportPainEngine = internalAction({
       recordHash: validated.recordHash,
       manifestJson: args.manifestJson,
     });
+  },
+});
+
+/** Deployment-operator entry for an unverified draft. Human verification happens in the signed-in workspace. */
+export const importSuppliedDraft = internalAction({
+  args: { reviewJson: v.string() },
+  handler: async (ctx, args): Promise<CommandResult<{
+    ideaId: string; revisionId: string; artifactHash: string;
+    outcome: "created" | "duplicate" | "existing_brief" | "slug_conflict";
+  }>> => {
+    const prepared = await prepareSuppliedIntake(args.reviewJson);
+    return ctx.runMutation(internal.editorial.service.importSuppliedResearch, prepared);
   },
 });

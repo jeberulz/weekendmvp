@@ -106,6 +106,9 @@ function parseReviewRecord(raw: unknown): ReviewRecord {
   if (typeof record.slug !== "string" || !SLUG_PATTERN.test(record.slug)) {
     fail("Pain Engine review record must have a valid slug.");
   }
+  if (record.mode !== "live") {
+    fail("Editorial submission requires a live Pain Engine run. Fixture and legacy records cannot be submitted.");
+  }
   if (record.status !== "approved" && record.status !== "pending" && record.status !== "rejected") {
     fail("Pain Engine review record status must be pending, approved, or rejected.");
   }

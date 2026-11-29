@@ -21,6 +21,7 @@ import { EDITORIAL_BASE } from "../shell/nav-items";
 import { smallButtonClass } from "./ui";
 
 export type PublishingContext = {
+  simulated: boolean;
   strongAuthFresh: boolean;
   strongAuthMechanism: string;
   killSwitchEngaged: boolean;
@@ -104,7 +105,11 @@ export function ReleasePanel({
       </h2>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
         <dt className="text-(--ed-text-2)">Public page</dt>
-        <dd className="font-mono break-all">/ideas/{idea.slug}</dd>
+        <dd className="font-mono break-all">
+          {liveRelease?.state === "succeeded" && !publishing.simulated && !idea.pendingOperation ? (
+            <Link href={liveRelease.publicPath} className={linkClass}>{liveRelease.publicPath}</Link>
+          ) : `/ideas/${idea.slug}`}
+        </dd>
         <dt className="text-(--ed-text-2)">Live</dt>
         <dd>
           {idea.liveRevision ? (
@@ -124,7 +129,9 @@ export function ReleasePanel({
             : "No active approval"}
         </dd>
       </dl>
-      <p className="text-xs text-(--ed-text-2)">Local demo: releases are simulated. Nothing is deployed and the public site never changes.</p>
+      {publishing.simulated ? (
+        <p className="text-xs text-(--ed-text-2)">Local demo: releases are simulated. Nothing is deployed and the public site never changes.</p>
+      ) : null}
 
       {shown.map((release) => (
         <ReleaseCard
@@ -167,6 +174,7 @@ export function ReleasePanel({
         ) : null}
         {liveRelease && rollbackTargets.length > 0 && inFlight.length === 0 ? (
           <RollbackDialog
+            simulated={publishing.simulated}
             strongAuth={{ fresh: publishing.strongAuthFresh, mechanism: publishing.strongAuthMechanism }}
             targets={rollbackTargets}
             liveMarkdown={liveMarkdown}
@@ -353,7 +361,7 @@ function PublishDialog({
           <dd>{RELEASE_OPERATION_LABELS[release.operation]}</dd>
           <dt className="text-(--ed-text-2)">Public URL</dt>
           <dd className="font-mono break-all">
-            {release.publicPath} <span className="font-sans text-xs text-(--ed-text-2)">(not changed in the local demo)</span>
+            {release.publicPath} {publishing.simulated && <span className="font-sans text-xs text-(--ed-text-2)">(not changed in the local demo)</span>}
           </dd>
           <dt className="text-(--ed-text-2)">Replaces</dt>
           <dd>{previous ? `Live v${previous.number}` : "Nothing: first publication"}</dd>
@@ -374,7 +382,12 @@ function PublishDialog({
           </dd>
           <dt className="text-(--ed-text-2)">Checks</dt>
           <dd>
-            {view.policy.checksCurrent ? "Current" : "Out of date"} · {passed} passed · {blockers} blocking · policy{" "}
+            {!view.policy.checksApplicable
+              ? "Not applicable"
+              : view.policy.checksCurrent
+                ? "Current"
+                : "Out of date"}{" "}
+            · {passed} passed · {blockers} blocking · policy{" "}
             <span className="font-mono">{view.policy.version}</span>
           </dd>
           <dt className="text-(--ed-text-2)">Approval</dt>
@@ -409,7 +422,7 @@ function PublishDialog({
             </button>
           </DialogClose>
           <button ref={submitRef} type="submit" className={buttonClass.primary} disabled={busy || !fresh}>
-            {busy ? "Requesting…" : `Publish v${release.revisionNumber} (simulated)`}
+            {busy ? "Requesting…" : `Publish v${release.revisionNumber}${publishing.simulated ? " (simulated)" : ""}`}
           </button>
         </div>
       </form>
@@ -418,6 +431,7 @@ function PublishDialog({
 }
 
 function RollbackDialog({
+  simulated,
   strongAuth,
   targets,
   liveMarkdown,
@@ -426,6 +440,7 @@ function RollbackDialog({
   onRollback,
 }: {
   strongAuth: { fresh: boolean; mechanism: string };
+  simulated: boolean;
   targets: ReleaseView[];
   liveMarkdown: string | null;
   liveNumber: number | null;
@@ -457,7 +472,7 @@ function RollbackDialog({
       description={`Choose an earlier successful release. It goes through the same staged release as a new publication${liveNumber ? `, replacing live v${liveNumber}` : ""}.`}
       label="Reason"
       maxLength={EDITORIAL_LIMITS.reasonChars}
-      confirmLabel="Request rollback (simulated)"
+      confirmLabel={simulated ? "Request rollback (simulated)" : "Request rollback"}
       tone="danger"
       canSubmit={target !== null}
       strongAuth={strongAuth}

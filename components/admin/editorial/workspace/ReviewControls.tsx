@@ -238,7 +238,13 @@ function ApproveDialog({ view, disabled, onApprove }: { view: RevisionView; disa
           <dt className="text-(--ed-text-2)">Policy</dt>
           <dd className="font-mono">{view.policy.version}</dd>
           <dt className="text-(--ed-text-2)">Checks</dt>
-          <dd>{view.policy.checksCurrent ? "Current for this content" : "Out of date"}</dd>
+          <dd>
+            {!view.policy.checksApplicable
+              ? "Not applicable"
+              : view.policy.checksCurrent
+                ? "Current for this content"
+                : "Out of date"}
+          </dd>
           <dt className="text-(--ed-text-2)">Review</dt>
           <dd>
             {reviewed} of {view.reviewItems.length} items reviewed

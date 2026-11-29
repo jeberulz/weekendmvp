@@ -61,6 +61,13 @@ describe("section outline", () => {
     expect(outline[7]).toMatchObject({ key: "sources", line: 14, status: "stale", issueCount: 2 });
   });
 
+  test("a supplied revision can omit Market Research and add it in the editor", () => {
+    const keys = ["problem", "solution", "competition", "business-model", "tech-stack", "prompts", "sources"] as const;
+    const saved = keys.map((key) => section(key, "unreviewed"));
+    expect(buildOutline(ARTICLE, saved).map((item) => item.key)).toEqual(keys);
+    expect(buildOutline(ARTICLE + "\n## Market Research\n", saved).some((item) => item.key === "market")).toBe(true);
+  });
+
   test("line and offset arithmetic round-trips", () => {
     const offset = offsetOfLine(ARTICLE, 6);
     expect(ARTICLE.slice(offset).startsWith("## The Problem")).toBe(true);

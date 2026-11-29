@@ -79,3 +79,5 @@ tsconfig.tsbuildinfo
 
 # Pain Engine cache (fetched pages; regenerated on demand)
 engine/pain/cache/
+# Private drafts and editorial decisions generated during live discovery
+engine/pain/review/*.json

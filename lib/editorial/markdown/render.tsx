@@ -1,6 +1,8 @@
 import type { Nodes, Root, RootContent } from "mdast";
 import type { ReactNode } from "react";
 
+import { CopyablePre } from "@/components/ideas/PromptCopyButton";
+import { ideaHeadingId } from "@/components/ideas/idea-meta";
 import { checkPublicHttpUrl } from "../contracts/primitives";
 import { parseArticleMarkdown } from "./parse";
 
@@ -17,6 +19,14 @@ import { parseArticleMarkdown } from "./parse";
  * - images are never fetched, so a draft cannot make the admin's browser
  *   call an arbitrary host;
  * - rendering depth is capped so hostile nesting cannot exhaust the stack.
+ *
+ * The SAFETY is in the parsing above. The VISUAL treatment of the elements
+ * below deliberately mirrors `components/ideas/mdx-light.tsx`
+ * (`ideaMdxComponents`, the legacy idea-page map) — same classNames, same
+ * heading ids, same `CopyablePre` for fenced blocks — so a published
+ * editorial page looks and behaves like the legacy idea pages. Nothing
+ * here executes MDX: the elements are plain React elements built from
+ * parsed markdown nodes.
  */
 
 export type ClaimMarker = { id: string; anchorText: string; label: string };
@@ -129,32 +139,61 @@ function render(node: Nodes, ctx: Context, depth: number): ReactNode {
     case "root":
       return <>{children(node, ctx, depth)}</>;
     case "paragraph":
-      return <p key={key(ctx)}>{children(node, ctx, depth)}</p>;
+      return (
+        <p key={key(ctx)} className="text-neutral-600 leading-relaxed mb-6">
+          {children(node, ctx, depth)}
+        </p>
+      );
     case "heading": {
       const level = Math.min(6, Math.max(2, node.depth)) as 2 | 3 | 4 | 5 | 6;
       const Tag = `h${level}` as const;
-      const id = `${ctx.options.idPrefix ?? "preview"}-${slugify(nodeText(node))}`;
+      const text = nodeText(node);
+      // h2 ids use the legacy section ids (ideaHeadingId) so the public
+      // sidebar TOC (components/ideas/IdeaSidebar.tsx, via tocFromMarkdown)
+      // scrolls to them, exactly like the legacy MDX pages. h3-h6 keep the
+      // prefixed ids (only h2s are sidebar targets).
+      const id = level === 2 ? ideaHeadingId(text) : `${ctx.options.idPrefix ?? "preview"}-${slugify(text)}`;
+      // Visual treatment mirrors components/ideas/mdx-light.tsx. h5/h6
+      // have no legacy styling either.
+      const className =
+        level === 2
+          ? "text-2xl font-medium text-black tracking-tight mt-12 mb-6 scroll-mt-[7.5rem]"
+          : level === 3
+            ? "text-lg text-black font-medium mt-8 mb-3 scroll-mt-[7.5rem]"
+            : level === 4
+              ? "text-base text-black font-medium mt-6 mb-2"
+              : undefined;
       return (
-        <Tag key={key(ctx)} id={id}>
+        <Tag key={key(ctx)} id={id} className={className}>
           {children(node, ctx, depth)}
         </Tag>
       );
     }
     case "thematicBreak":
-      return <hr key={key(ctx)} />;
+      return <hr key={key(ctx)} className="border-neutral-200 my-12" />;
     case "blockquote":
-      return <blockquote key={key(ctx)}>{children(node, ctx, depth)}</blockquote>;
+      return (
+        <blockquote key={key(ctx)} className="border-l-2 border-black/15 pl-4 italic text-neutral-500 mb-6">
+          {children(node, ctx, depth)}
+        </blockquote>
+      );
     case "list":
       return node.ordered ? (
-        <ol key={key(ctx)} start={node.start ?? undefined}>
+        <ol
+          key={key(ctx)}
+          start={node.start ?? undefined}
+          className="space-y-3 text-neutral-600 leading-relaxed mb-6 list-decimal pl-5 marker:text-neutral-400"
+        >
           {children(node, ctx, depth)}
         </ol>
       ) : (
-        <ul key={key(ctx)}>{children(node, ctx, depth)}</ul>
+        <ul key={key(ctx)} className="space-y-3 text-neutral-600 leading-relaxed mb-6 list-disc pl-5 marker:text-neutral-400">
+          {children(node, ctx, depth)}
+        </ul>
       );
     case "listItem":
       return (
-        <li key={key(ctx)}>
+        <li key={key(ctx)} className="pl-1">
           {typeof node.checked === "boolean" ? (
             <span className="mr-1 font-mono">
               <span aria-hidden="true">{node.checked ? "[x]" : "[ ]"}</span>
@@ -169,6 +208,16 @@ function render(node: Nodes, ctx: Context, depth: number): ReactNode {
       const align = node.align ?? [];
       const cellClass = (index: number) =>
         align[index] === "center" ? "text-center" : align[index] === "right" ? "text-right" : undefined;
+      // Legacy table styling (components/ideas/mdx-light.tsx). The th
+      // alignment wins over the legacy text-left when a column is
+      // centre/right aligned; td has no legacy alignment to conflict with.
+      const thClass = (index: number) => {
+        const alignClass = cellClass(index);
+        const base = "px-5 py-4 text-xs font-mono text-neutral-500 uppercase tracking-wider";
+        return alignClass ? `${base} ${alignClass}` : `text-left ${base}`;
+      };
+      const tdClass = (index: number) =>
+        ["px-5 py-4 text-neutral-600", cellClass(index)].filter(Boolean).join(" ");
       const columns = head ? head.children.map((cell) => nodeText(cell).trim()).filter(Boolean).join(", ") : "";
       // Wide tables scroll sideways; the region is focusable so the keyboard can scroll it too.
       return (
@@ -177,25 +226,25 @@ function render(node: Nodes, ctx: Context, depth: number): ReactNode {
           role="region"
           aria-label={columns ? `Table: ${columns.slice(0, 120)}` : "Table"}
           tabIndex={0}
-          className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-(--ed-focus)"
+          className="overflow-x-auto rounded-xl border border-neutral-200 mb-8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-(--ed-focus)"
         >
-          <table>
+          <table className="w-full text-sm">
             {head ? (
-              <thead>
+              <thead className="border-b border-neutral-200 bg-neutral-100">
                 <tr>
                   {head.children.map((cell, index) => (
-                    <th key={key(ctx)} scope="col" className={cellClass(index)}>
+                    <th key={key(ctx)} scope="col" className={thClass(index)}>
                       {children(cell, ctx, depth + 1)}
                     </th>
                   ))}
                 </tr>
               </thead>
             ) : null}
-            <tbody>
+            <tbody className="divide-y divide-neutral-200">
               {body.map((row) => (
                 <tr key={key(ctx)}>
                   {row.children.map((cell, index) => (
-                    <td key={key(ctx)} className={cellClass(index)}>
+                    <td key={key(ctx)} className={tdClass(index)}>
                       {children(cell, ctx, depth + 1)}
                     </td>
                   ))}
@@ -214,15 +263,14 @@ function render(node: Nodes, ctx: Context, depth: number): ReactNode {
         </code>
       );
     case "code":
+      // Fenced blocks render through the legacy CopyablePre (white rounded
+      // card, copy button, wrapped text) instead of the grey scrolling
+      // figure. The code text itself is unchanged and still escaped by
+      // React; the language label is dropped to match the legacy pages.
       return (
-        <figure key={key(ctx)}>
-          {node.lang ? (
-            <figcaption className="font-mono text-xs text-(--ed-text-2)">{node.lang}</figcaption>
-          ) : null}
-          <pre>
-            <code>{node.value}</code>
-          </pre>
-        </figure>
+        <CopyablePre key={key(ctx)}>
+          <code>{node.value}</code>
+        </CopyablePre>
       );
     case "definition":
       return null;
@@ -231,13 +279,28 @@ function render(node: Nodes, ctx: Context, depth: number): ReactNode {
     case "text":
       return withClaims(node.value, ctx);
     case "emphasis":
-      return <em key={key(ctx)}>{children(node, ctx, depth)}</em>;
+      return (
+        <em key={key(ctx)} className="text-neutral-700">
+          {children(node, ctx, depth)}
+        </em>
+      );
     case "strong":
-      return <strong key={key(ctx)}>{children(node, ctx, depth)}</strong>;
+      return (
+        <strong key={key(ctx)} className="text-black font-medium">
+          {children(node, ctx, depth)}
+        </strong>
+      );
     case "delete":
       return <del key={key(ctx)}>{children(node, ctx, depth)}</del>;
     case "inlineCode":
-      return <code key={key(ctx)}>{node.value}</code>;
+      return (
+        <code
+          key={key(ctx)}
+          className="font-mono text-[0.85em] break-words text-neutral-800 bg-black/5 border border-black/10 rounded px-1.5 py-0.5"
+        >
+          {node.value}
+        </code>
+      );
     case "break":
       return <br key={key(ctx)} />;
     case "link":
@@ -254,7 +317,13 @@ function render(node: Nodes, ctx: Context, depth: number): ReactNode {
         );
       }
       return (
-        <a key={key(ctx)} href={href} target="_blank" rel="noopener noreferrer nofollow">
+        <a
+          key={key(ctx)}
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer nofollow"
+          className="text-black underline underline-offset-2 break-words hover:text-neutral-600 transition-colors"
+        >
           {children(node, ctx, depth)}
           <span className="sr-only"> (opens in new tab)</span>
         </a>
@@ -276,7 +345,10 @@ function render(node: Nodes, ctx: Context, depth: number): ReactNode {
       const number = ctx.footnoteOrder.indexOf(id) + 1;
       return (
         <sup key={key(ctx)}>
-          <a href={`#${ctx.options.idPrefix ?? "preview"}-fn-${slugify(id)}`}>
+          <a
+            href={`#${ctx.options.idPrefix ?? "preview"}-fn-${slugify(id)}`}
+            className="text-black underline underline-offset-2 break-words hover:text-neutral-600 transition-colors"
+          >
             <span className="sr-only">Footnote </span>
             {number}
           </a>
@@ -321,11 +393,11 @@ export function renderMarkdown(
   const footnoteList =
     ctx.footnoteOrder.length > 0 ? (
       <section aria-label="Footnotes">
-        <ol>
+        <ol className="space-y-3 text-neutral-600 leading-relaxed mb-6 list-decimal pl-5 marker:text-neutral-400">
           {ctx.footnoteOrder.map((id) => {
             const definition = footnotes.get(id);
             return (
-              <li key={id} id={`${options.idPrefix ?? "preview"}-fn-${slugify(id)}`}>
+              <li key={id} id={`${options.idPrefix ?? "preview"}-fn-${slugify(id)}`} className="pl-1">
                 {definition ? children(definition as Nodes, ctx, 1) : "Missing footnote"}
               </li>
             );

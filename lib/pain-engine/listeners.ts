@@ -6,13 +6,9 @@
  * Every listener is free to call in Phase 1 — no paid API anywhere:
  *
  *   hacker-news    Algolia search API, no key.
- *   reddit         App-only OAuth when REDDIT_CLIENT_ID/SECRET are set,
- *                  otherwise public .json (often 403 from cloud IPs — the
- *                  listener reports that instead of failing the batch).
  *   product-hunt   GraphQL API, free developer token in PRODUCT_HUNT_TOKEN.
  *                  Skipped (not failed) when the token is unset.
- *   github-issues  GitHub search API, no auth for low volume; a token in
- *                  GITHUB_TOKEN raises the rate limit when set.
+ *   github-issues  Anonymous search of public GitHub issues.
  *   app-store      Apple App Store RSS review feeds, no key. The app list
  *                  comes from PAIN_ENGINE_APP_STORE_IDS (comma-separated
  *                  App Store ids); skipped when unset.
@@ -31,6 +27,9 @@ import type {
   PainFinding,
   PainListener,
 } from "./types.ts";
+
+/** An optional source has no configured input for this run. */
+export class ListenerSkipped extends Error {}
 
 /** Pain queries used against the search-style sources. */
 export const PAIN_QUERIES = [
@@ -96,81 +95,6 @@ export const hackerNewsListener: PainListener = {
 };
 
 /* ------------------------------------------------------------------ */
-/* Reddit (OAuth when creds exist, else public .json)                   */
-/* ------------------------------------------------------------------ */
-
-const REDDIT_SUBREDDITS = ["SaaS", "smallbusiness", "Entrepreneur", "productivity", "freelance"];
-
-interface RedditPost {
-  data: {
-    id: string;
-    title: string;
-    selftext?: string;
-    subreddit: string;
-    author: string;
-    ups?: number;
-    num_comments?: number;
-    created_utc?: number;
-    permalink: string;
-  };
-}
-
-async function redditAccessToken(ctx: ListenerContext): Promise<string | null> {
-  const id = ctx.env.REDDIT_CLIENT_ID;
-  const secret = ctx.env.REDDIT_CLIENT_SECRET;
-  if (!id || !secret) return null;
-  const basic = Buffer.from(`${id}:${secret}`).toString("base64");
-  const data = await ctx.fetchJson<{ access_token: string }>(
-    "https://www.reddit.com/api/v1/access_token",
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Basic ${basic}`,
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: "grant_type=client_credentials",
-      cacheKey: "",
-    },
-  );
-  return data.access_token;
-}
-
-export const redditListener: PainListener = {
-  source: "reddit",
-  async listen(ctx: ListenerContext): Promise<PainFinding[]> {
-    const token = await redditAccessToken(ctx).catch(() => null);
-    const findings: PainFinding[] = [];
-    for (const sub of REDDIT_SUBREDDITS) {
-      const query = "pain OR frustrated OR \"I wish\" OR \"alternative to\"";
-      const url = token
-        ? `https://oauth.reddit.com/r/${sub}/search.json?q=${encodeURIComponent(query)}&restrict_sr=1&limit=10&sort=top&t=month`
-        : `https://www.reddit.com/r/${sub}/search.json?q=${encodeURIComponent(query)}&restrict_sr=1&limit=10&sort=top&t=month`;
-      const headers: Record<string, string> = token
-        ? { Authorization: `Bearer ${token}` }
-        : {};
-      const data = await ctx.fetchJson<{ data: { children: RedditPost[] } }>(url, { headers });
-      for (const child of data.data?.children ?? []) {
-        const post = child.data;
-        const text = `${post.title} ${post.selftext ?? ""}`.trim();
-        if (!isPainSignal(text)) continue;
-        findings.push(
-          normaliseFinding({
-            source: "reddit",
-            url: `https://www.reddit.com${post.permalink}`,
-            title: post.title,
-            text,
-            context: `r/${post.subreddit} · u/${post.author}`,
-            date: isoDate(post.created_utc),
-            agreementCount: (post.ups ?? 0) + (post.num_comments ?? 0),
-          }),
-        );
-      }
-    }
-    return findings;
-  },
-};
-
-/* ------------------------------------------------------------------ */
 /* Product Hunt (GraphQL, free developer token)                        */
 /* ------------------------------------------------------------------ */
 
@@ -190,8 +114,7 @@ export const productHuntListener: PainListener = {
   async listen(ctx: ListenerContext): Promise<PainFinding[]> {
     const token = ctx.env.PRODUCT_HUNT_TOKEN;
     if (!token) {
-      ctx.log("product-hunt: PRODUCT_HUNT_TOKEN unset — skipping (not a failure)");
-      return [];
+      throw new ListenerSkipped("PRODUCT_HUNT_TOKEN is unset");
     }
     const query = `
       query { posts(first: 10, order: VOTES_COUNT) {
@@ -251,9 +174,10 @@ export const githubIssuesListener: PainListener = {
   source: "github-issues",
   async listen(ctx: ListenerContext): Promise<PainFinding[]> {
     const headers: Record<string, string> = { Accept: "application/vnd.github+json" };
-    if (ctx.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${ctx.env.GITHUB_TOKEN}`;
+    // Discovery feeds public articles. Anonymous search also protects against
+    // ambient tokens that can read private repositories.
     const query =
-      "type:issue state:open label:enhancement reactions:>5 " +
+      "is:public type:issue state:open label:enhancement reactions:>5 " +
       "(\"pain\" OR \"frustrating\" OR \"wish\" OR \"workaround\" OR \"manual\")";
     const data = await ctx.fetchJson<{ items: GithubIssue[] }>(
       `https://api.github.com/search/issues?q=${encodeURIComponent(query)}&per_page=10&sort=reactions&order=desc`,
@@ -291,8 +215,7 @@ export const appStoreListener: PainListener = {
       .map((s) => s.trim())
       .filter(Boolean);
     if (ids.length === 0) {
-      ctx.log("app-store: PAIN_ENGINE_APP_STORE_IDS unset — skipping (not a failure)");
-      return [];
+      throw new ListenerSkipped("No App Store IDs are configured");
     }
     const findings: PainFinding[] = [];
     for (const id of ids) {
@@ -377,7 +300,6 @@ export function createIdeaRequestsListener(rows: IdeaRequestRow[]): PainListener
 /** All Phase 1 listeners, in run order. */
 export const PHASE1_LISTENERS: PainListener[] = [
   hackerNewsListener,
-  redditListener,
   productHuntListener,
   githubIssuesListener,
   appStoreListener,

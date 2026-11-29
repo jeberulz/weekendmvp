@@ -39,6 +39,13 @@ test('parseArgs handles --surface idea', () => {
   assert.equal(opts.surface, 'idea');
 });
 
+test('parseArgs handles --editorial-file', () => {
+  const opts = parseArgs(['--editorial-file', 'tmp/editorial-og.json', '--slug', 'x']);
+  assert.equal(opts.editorialFile, 'tmp/editorial-og.json');
+  assert.equal(opts.slug, 'x');
+  assert.equal(parseArgs([]).editorialFile, null);
+});
+
 test('updateManifestStatus writes to ideas/manifest.json for surface=idea', async () => {
   const dir = mkdtempSync(join(tmpdir(), `og-test-${Date.now()}-`));
   mkdirSync(join(dir, 'ideas'), { recursive: true });

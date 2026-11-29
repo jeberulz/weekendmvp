@@ -44,22 +44,14 @@ Required defaults:
 
 <!-- BEGIN:idea-engine -->
 
-## Idea research (owned engine — not Ideabrowser)
+## Idea research
 
-Content research for `/publish-idea` uses the local Idea Engine under
-`docs/plans/idea-engine/PIPELINE.md`. There is no Ideabrowser MCP Mode A.
-Historical `source: "ideabrowser:{id}"` rows in `ideas/manifest.json` are
-provenance only.
-
-Live research → sealed Source Critic PASS (`*.source-review.json`) →
-`engine:compile` / `editorial:submit-engine`. Fixture mode skips the source
-gate for hermetic replay only.
-
-Runtime: Node **>= 22.6** (`.nvmrc` → 22; CI `22.x`). Node 20 is unsupported
-(`--experimental-strip-types` missing → exit 9). Use
-`bash scripts/engine-replay.sh` / `npm run engine:*` (resolve or exit 3).
-Scout + Corpus Guardian semantic-dedupe (customer/JTBD/workflow/mechanism)
-before any live spend. Public release remains WP46-E7 **NO-GO**.
+Use the repository's `.claude/skills/publish-idea/SKILL.md` for free public
+discovery, local review and private editorial preparation with the Pain Engine
+(`lib/pain-engine/`). The older provider-backed Idea Engine and its sealed
+Source Critic contract remain documented in `docs/plans/idea-engine/PIPELINE.md`
+for explicit legacy work. Run engine commands with Node 22. Release requires
+separate authorization and the editorial worker's current readiness checks.
 
 <!-- END:idea-engine -->
 

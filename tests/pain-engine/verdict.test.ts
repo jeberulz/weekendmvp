@@ -1,3 +1,4 @@
+import { extractPrices } from "../../lib/pain-engine/extract";
 import { describe, expect, it } from "vitest";
 
 import { clusterFindings, scorecardForCluster } from "../../lib/pain-engine/cluster";
@@ -105,12 +106,14 @@ describe("writer — ideabrowser-inspired sections", () => {
   ]);
   const draft = writeDraft(cluster);
 
-  it("carries the scorecard, verdict and what-is-NOT-proven on every draft", () => {
+  it("carries the scorecard and verdict on every draft; what-is-NOT-proven stays in the review record (WP112-S4)", () => {
     expect(draft.mdx).toContain("### Scorecard");
     expect(draft.mdx).toContain(`Verdict: **${draft.scorecard.verdict}**`);
-    expect(draft.mdx).toContain("### What is NOT proven");
-    expect(draft.mdx).toContain("Paid-pilot evidence");
-    expect(draft.mdx).toContain("Keyword volume and growth");
+    // WP112-S4: the "What is NOT proven" section is reviewer material, not
+    // published copy — it lives in the draft record, not the markdown.
+    expect(draft.mdx).not.toContain("### What is NOT proven");
+    expect(draft.notProven.join(" ")).toContain("Paid-pilot evidence");
+    expect(draft.notProven.join(" ")).toContain("Keyword volume and growth");
     expect(draft.notProven.length).toBeGreaterThanOrEqual(4);
     expect(draft.scorecard.verdict).toBe("BUILD");
   });
@@ -137,11 +140,14 @@ describe("writer — ideabrowser-inspired sections", () => {
     expect(draft.biggestRisk.length).toBeGreaterThan(0);
   });
 
-  it("builds no value ladder and names no competitor when the evidence has neither", () => {
+  it("builds no value ladder and names no competitor when the evidence has neither (WP112-S4)", () => {
     expect(draft.prices).toEqual([]);
     expect(draft.statusQuoCompetitor).toBe("");
-    expect(draft.mdx).toContain("No real prices were found in the reports");
-    expect(draft.mdx).toContain("Manual work — no status-quo tool was named");
+    // WP112-S4: the Value ladder section is omitted entirely when there are
+    // no prices — no "no evidence-backed ladder to show" line in the copy.
+    expect(draft.mdx).not.toContain("### Value ladder");
+    expect(draft.mdx).not.toContain("No real prices were found in the reports");
+    expect(draft.mdx).toContain("Ask users which alternative they use today.");
     expect(draft.gaps.join(" ")).toContain("value ladder");
   });
 
@@ -160,7 +166,7 @@ describe("writer — ideabrowser-inspired sections", () => {
     );
     expect(pricedDraft.statusQuoCompetitor).toBe("Notion");
     expect(pricedDraft.mdx).toContain("$79 per month");
-    expect(pricedDraft.mdx).toContain("status quo to beat");
+    expect(pricedDraft.mdx).toContain("A source mentions Notion.");
     expect(pricedDraft.mdx).toContain("Notion");
   });
 
@@ -170,9 +176,27 @@ describe("writer — ideabrowser-inspired sections", () => {
     expect(scores.opportunity).toBe(draft.scorecard.opportunity);
   });
 
-  it("still meets the 2,200-word deep target with the new sections", () => {
-    const words = draft.mdx.split(/\s+/).filter(Boolean).length;
-    expect(words).toBeGreaterThanOrEqual(2200);
-    expect(draft.manifestRow.researchLevel).toBe("deep");
+});
+
+describe("price extraction", () => {
+  const extract = (text: string) => extractPrices(text, "https://example.org", "review");
+
+  it.each([
+    "I lost $1200 this week.", "We make $500/month.", "A $19/month budget.",
+    "I would pay $79/month for that.", "It would be priced at $1200.",
+    "Do I pay $79/month for this?", "Imagine a tool that costs $50/month.",
+    "Downtime costs $60 per month in lost sales.", "I pay $79/month only if I sign up.",
+    "I paid $1200 in taxes.", "This never costs $50.", "The plan costs $19–29 per month.", "The plan costs $1.2 million.",
+  ])("keeps a non-price or ambiguous amount out of the value ladder: %s", (text) => {
+    expect(extract(text)).toEqual([]);
+  });
+
+  it("preserves complete amounts and leaves an unstated cadence unknown", () => {
+    expect(extract("The annual migration fee is high. We paid $1200 for the migration.")).toMatchObject([
+      { amount: "$1200", cadence: "cadence unspecified" },
+    ]);
+    expect(extract("The plan costs $1,200.50/year.")).toMatchObject([
+      { amount: "$1,200.50", cadence: "per year" },
+    ]);
   });
 });

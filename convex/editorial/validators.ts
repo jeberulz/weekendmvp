@@ -109,6 +109,14 @@ export const metadataValidator = v.object({
     v.null(),
   ),
   og: v.union(v.object({ subject: v.string(), accent: v.string() }), v.null()),
+  scores: v.optional(
+    v.object({
+      opportunity: v.number(),
+      pain: v.number(),
+      timing: v.number(),
+      builder_confidence: v.number(),
+    }),
+  ),
 });
 export type MetadataStorable = Assert<Storable<EditorialMetadata, Infer<typeof metadataValidator>>>;
 

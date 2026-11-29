@@ -159,3 +159,39 @@ Owner authorized implementation and UX recommendations on PR #81. Lane: Program/
 | R-gate | Independent review and orchestration | Typecheck, lint, full tests, production build, production/full audits, trace inventory, actual local schema/codegen and browser journeys where environment permits. Record unavailable credential-backed gates honestly; do not deploy to production. |
 
 No production mutation, paid activation, publishing activation, merge or deployment. Existing data preserved. Legacy adapters remain through frontend rollback and retire only in a later gated cleanup. Subscription implementation remains a separate WP. Workers may not broaden shared file boundaries.
+
+## WP104 · Landing-page editor migration
+
+Base 43721c0f includes the nine routes inventoried at a3ae45f6. The additional proof-of-work page is outside this migration. Copy is currently coupled to layouts, offers, clocks, subscription gates and structured data. Moving these behaviours into editable fields would break their existing contracts.
+
+| Wave | Scope | Gate |
+| --- | --- | --- |
+| 0 | Isolated Keystatic spike, bound operator access, JSON singletons, GitHub branch workflow and full-page visual baselines from main | Prove routing, local saving, GitHub sign-in surface, production refusal without configuration, reproducible screenshots and repository checks. Record any incompatible mount or unverified mode before migrating. |
+| 1–9 | Guide, 5-to-9 starter, starter kit, Shipable, Dare on owner opt-in, live hub, 48 hours, Build-Along, home. One review per page. | Reader/section parity, exact visual and JSON-LD comparison, existing behaviour and full quality checks on each step. |
+| A–C | After the first migrated guide, review the separate AI proposal UI, generation and approved branch writes in three steps. | Validate schema and locked values, owner-only access, cost and rate controls, no persistence before approval, branch-only writes. |
+
+The operator controls merges, repository branch protection and deployment credentials. Production filesystem writes would contradict the storage rule, so the production-without-GitHub case must demonstrate refusal. A standalone integration test can separately exercise upstream local storage under an optimized build.
+
+## Owned Pain Engine replacement audit (29 November 2026)
+
+Base 0a2f9e92. The editor needs a recurring queue of defensible startup ideas, one human review session and a public WeekendMVP page. Public releases and the held idea backlog are outside this change.
+
+| Wave | Risk and boundary | Exit gate |
+| --- | --- | --- |
+| 1, input integrity | Isolate fixture reviews, persist live/fixture provenance and enforce it at the private import boundary. Retain readable historical decisions, refuse unknown provenance for new imports. | Real fixture CLI cannot create a live candidate. Approved live round-trip and negative server validation tests pass. |
+| 1, discovery and skill entry | Close Reddit per owner decision, limit discovery to public GitHub information, make the repository skill default to free discovery, document supported requests and unmet parity. | No paid-provider fallback or private repository source in default discovery. Focused tests and repository checks. |
+| 2, evidence quality | Replace generic factual prose with claim-level receipts, independent-report counting, distinct source and finding identities, corpus dedupe and a title/draft intake. | Blind review of representative drafts, repeated-source and single-report negative cases, comparison to prior skill contract. |
+| 3, editorial operations | Private recurring run queue, scheduler, signed-in review, revision-bound approvals, health-aware releases, retry reconciliation and operating metrics. | Nontechnical editor completes a staged run from intake to verified reader URL, with retry, reject, pause and stale-release drills. |
+| 4, cutover | Shadow batches, owner review and explicit production activation. Paid critics and commissioned images are optional future decisions. | Owner accepts throughput, evidence and recovery results before enabling a schedule or releasing any backlog. |
+
+Wave 1 is the implementation boundary of this audit. Hosting, schedule, release enablement and migration of historical reviews require separate verification. See docs/reviews/pain-engine-ownership.md for findings and operator acceptance criteria.
+
+Audit amendment before implementing the evidence repair: a tracked one-review, zero-engagement example reproduces false claims of independent demand. Pull forward the bounded writer correction from wave 2: generate factual summaries from actual counts, remove unsupported cross-source/workaround assertions and stop awarding deep research solely for word count. Gate with singleton, multi-report and normal publishing tests. The broader claim graph, intake and scheduling work retains its sequence.
+
+The local extraction check on "I lost $1200 this week" emitted a $120 price. The bridge audit also demonstrated a source-URL collision discarding distinct observations. Pull these two bounded wave 2 corrections into the current repair: qualify monetary observations before labeling prices and preserve one claim per distinct finding while deduplicating source documents. Gate the full bridge round-trip and the specific negative examples. A general claim-level article compiler remains future work.
+
+Release packaging gate: after a successful build, the sitemap server trace included the editorial OG image corpus and failed the repository's existing trace check. Correct the sitemap packaging boundary, retaining its canonical URL set and the listing/detail art behavior. Rebuild, run sitemap tests, and verify the existing trace guard without relaxing it.
+
+## Supplied idea publishing program (29 November 2026)
+
+Freeze the owner-approved scope and exit criteria in docs/plans/idea-engine/publish-idea-build-design.md. Audit found a discovery-only skill, a cache-backed broad collector, and an approved-record private import. Retain those entry points. Deliver A contracts and evaluations, B targeted intake, C composition and fresh critique, D private ingest and review, E managed staging and rollback in order. Gate F1 on a benchmarked authorized runtime, F2 on F1, and recurring preparation on two accepted shadow weeks. Candidate content stays outside Git. The owner merges, deploys and makes activation decisions.

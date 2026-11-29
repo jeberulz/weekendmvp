@@ -253,7 +253,7 @@ export type RevisionView = RevisionSummary & {
   readOnly: boolean;
   readOnlyReason: string | null;
   quarantine: { reasons: string[] } | null;
-  policy: { version: string; checksCurrent: boolean; checksRunAt: string | null };
+  policy: { version: string; checksCurrent: boolean; checksRunAt: string | null; checksApplicable: boolean };
   notes: EditorialNoteView[];
   changesRequestedNote: string | null;
 };
@@ -294,7 +294,24 @@ export type ReleaseView = {
   availableActions: ReleaseAction[];
 };
 
+export type SuppliedResearch = {
+  originalText: string;
+  gaps: string[];
+  assumptions: string[];
+  contraryEvidence: string[];
+  critique: string[];
+};
+
 export type IdeaDetail = {
+  suppliedResearch?: SuppliedResearch & {
+    revisionId: string;
+    artifactHash: string;
+    findings: {
+      id: string; sourceId: string; excerpt: string; context: string; kind: string;
+      buyer: string; job: string; url: string; retrievedAt: string; usedIn: string[];
+    }[];
+    sourceOutcomes: { url: string; status: string; reason: string | null }[];
+  };
   idea: IdeaListItem;
   revisions: RevisionSummary[];
   releases: ReleaseView[];
@@ -328,6 +345,7 @@ export const ACTIVITY_ACTIONS = [
   "review.retracted",
   "review.flagged",
   "review.resolved",
+  "claim.verified",
   "review.changes_requested",
   "review.resumed",
   "note.added",

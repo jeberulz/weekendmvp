@@ -135,7 +135,7 @@ export interface CommunitySignal {
 export interface PricePoint {
   /** As written in the source, e.g. "$79". */
   amount: string;
-  /** "per month" | "per year" | "one-time" | "one-off". */
+  /** "per month" | "per year" | "one-time" | "cadence unspecified" (historical records can use "one-off"). */
   cadence: string;
   /** Who charged it, from the finding's context. */
   context: string;
@@ -210,6 +210,8 @@ export interface EditorialSubmissionMarker {
 
 /** One record in the single-approval review queue. */
 export interface ReviewRecord {
+  /** Absent on legacy records. Only explicitly live records may enter editorial. */
+  mode?: "live" | "fixture";
   slug: string;
   status: "pending" | "approved" | "rejected";
   createdAt: string;

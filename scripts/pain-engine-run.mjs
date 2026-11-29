@@ -14,6 +14,7 @@
  * anything — publishing stays a separate, human-operated step.
  */
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -21,6 +22,7 @@ import { clusterFindings } from "../lib/pain-engine/cluster.ts";
 import {
   decideReview,
   listReviewRecords,
+  reviewDir,
   saveReviewRecord,
 } from "../lib/pain-engine/review.ts";
 import { runPainEngine } from "../lib/pain-engine/run.ts";
@@ -70,7 +72,8 @@ async function main() {
     const records = listReviewRecords(root);
     if (records.length === 0) console.log("review queue is empty");
     for (const r of records) {
-      console.log(`  ${r.slug} — ${r.status} — ${r.draft.title} (score ${r.cluster.score.total}/100, ${r.cluster.findings.length} findings)`);
+      const provenance = r.mode === "live" || r.mode === "fixture" ? r.mode : "unknown (cannot submit)";
+      console.log(`  ${r.slug} — ${r.status} — source mode: ${provenance} — ${r.draft.title} (score ${r.cluster.score.total}/100, ${r.cluster.findings.length} findings)`);
     }
     return;
   }
@@ -98,9 +101,11 @@ async function main() {
     const findings = fixture.findings;
     const clusters = clusterFindings(findings);
     const winners = clusters.slice(0, args.top);
+    const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "pain-engine-fixture-"));
     for (const cluster of winners) {
       const draft = writeDraft(cluster);
-      saveReviewRecord(root, {
+      saveReviewRecord(fixtureRoot, {
+        mode: "fixture",
         slug: draft.slug,
         status: "pending",
         createdAt: new Date().toISOString(),
@@ -109,7 +114,7 @@ async function main() {
         runCostUsd: 0,
       });
     }
-    console.log(`pain-engine fixture: ${findings.length} findings -> ${clusters.length} clusters -> ${winners.length} draft(s) in the review queue`);
+    console.log(`pain-engine fixture: ${findings.length} findings -> ${clusters.length} clusters -> ${winners.length} draft(s) in isolated fixture queue ${reviewDir(fixtureRoot)}`);
     for (const cluster of winners) {
       console.log(`  ${cluster.id} score ${cluster.score.total}/100 — ${cluster.label} (${cluster.findings.length} findings, ${cluster.sources.join(", ")})`);
     }

@@ -87,7 +87,7 @@ export function withMeasuredCounts(view: RevisionView): RevisionView {
   const sections = sectionsByKey(splitSections(view.markdown));
   return {
     ...view,
-    counts: measureContent(view.markdown),
+    counts: { ...measureContent(view.markdown), sectionsExpected: view.sections.length },
     sections: view.sections.map((section) => {
       const block = sections.get(section.key);
       return { ...section, words: block ? sectionWordCount(block.body) : 0 };
@@ -209,6 +209,14 @@ export class ConvexEditorialRepository implements EditorialRepository {
     return guarded(() =>
       fetchMutation(api.editorial.commands.markReviewed, { revisionId, reviewItemId, dependencyHash, note }, this.auth),
     );
+  }
+
+  verifyClaim(
+    revisionId: string,
+    claimId: string,
+    note: string | null,
+  ): Promise<CommandResult<{ claimId: string; revisionId: string }>> {
+    return guarded(() => fetchMutation(api.editorial.commands.verifyClaim, { revisionId, claimId, note }, this.auth));
   }
 
   retractReview(revisionId: string, reviewItemId: string): Promise<CommandResult<ReviewAck>> {

@@ -2,6 +2,9 @@
 
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test";
 import { convexTest, type TestConvex } from "convex-test";
+import { compositionFixture } from "../../tests/pain-engine/fixtures/supplied-composition";
+import { renderComposition, writerPacket } from "../../lib/pain-engine/composition";
+import { digest } from "../../lib/pain-engine/supplied";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { defaultIdeaFilter } from "../../lib/editorial/contracts/commands";
@@ -379,6 +382,47 @@ describe("the live environment", () => {
     expect(settings.capability.verified).toBe(true);
   });
 
+  test("the owner can verify an unverified claim, and the editor authority round-trips", async () => {
+    const { t, owner, ideaId, revisionId } = await world();
+    const nowMs = Date.now();
+    const editor = as(t, owner);
+    value(
+      await editor.mutation(api.editorial.commands.setCandidateDecision, {
+        ideaId,
+        expectedVersion: 1,
+        input: { decision: "accepted", rationale: "Worth editing" },
+      }),
+    );
+    const draft = value(await editor.query(api.editorial.reads.getRevision, { ideaId, revisionId, nowMs }));
+    // The import trusted no receipt, so every material claim landed unverified.
+    const claim = draft.claims.find((candidate) => candidate.verification.status === "unverified");
+    expect(claim).toBeDefined();
+    if (!claim) return;
+    const verified = value(
+      await editor.mutation(api.editorial.commands.verifyClaim, {
+        revisionId,
+        claimId: claim.id,
+        note: "Checked against the source.",
+      }),
+    );
+    expect(verified.claimId).toBe(claim.id);
+    const after = value(await editor.query(api.editorial.reads.getRevision, { ideaId, revisionId, nowMs }));
+    const stored = after.claims.find((candidate) => candidate.id === claim.id);
+    expect(stored?.verification.status).toBe("verified");
+    expect(stored?.verificationAuthority).toBe("editor");
+    expect(stored?.verification.reason).toBe("Checked against the source.");
+    // A second verification is refused; the claim is already verified.
+    expect(
+      code(
+        await editor.mutation(api.editorial.commands.verifyClaim, {
+          revisionId,
+          claimId: claim.id,
+          note: null,
+        }),
+      ),
+    ).toBe("INVALID_TRANSITION");
+  });
+
   test("the receiver refuses fixture envelopes and malformed JSON", async () => {
     const { t } = await world();
     const fixture = await buildFixtureEnvelope(receiptSplitter, {
@@ -413,5 +457,116 @@ describe("the live environment", () => {
       releaseId: "rel_unknown",
       report: { kind: "completed" },
     })).toEqual({ moved: false });
+  });
+});
+
+describe("supplied research in the private review workspace", () => {
+  test("persists once and lets the editor review and approve the exact artifact", async () => {
+    const { t, owner, customer } = await world();
+    const input = compositionFixture();
+    // Real pages routinely have whitespace around the quote in its source context.
+    input.packet.sources[0].text = "  " + input.packet.sources[0].text + "\n";
+    input.packet.findings[0].context = input.packet.sources[0].text;
+    input.draft.packetHash = writerPacket(input.packet).packetHash;
+    input.critique.artifactHash = renderComposition(input.packet, input.draft).artifactHash;
+    const ingest = (data: typeof input) => t.action(internal.editorial.ingest.importSuppliedDraft, {
+      reviewJson: JSON.stringify(data),
+    });
+    const receipt = value(await ingest(input));
+    const { ideaId, revisionId, artifactHash } = receipt;
+    expect(receipt.outcome).toBe("created");
+    expect(value(await ingest(input))).toEqual({ ...receipt, outcome: "duplicate" });
+    const oldCritique = { ...input.critique, verdict: "hold" };
+    await expect(ingest({ ...input, critique: oldCritique })).rejects.toThrow(/repair or an editorial hold/);
+    // Same original input after a revised critique returns the original receipt.
+    expect(value(await ingest({ ...input, critique: { ...input.critique, scores: {
+      ...input.critique.scores, commercial: 2,
+    } } }))).toEqual({ ...receipt, outcome: "existing_brief" });
+    const nowMs = Date.now();
+    const editor = as(t, owner);
+    for (const caller of [t, as(t, customer)]) {
+      expect((await caller.query(api.editorial.reads.getIdea, { ideaId, nowMs })).ok).toBe(false);
+    }
+    const detail = value(await editor.query(api.editorial.reads.getIdea, { ideaId, nowMs }));
+    expect(detail.suppliedResearch).toMatchObject({ revisionId, artifactHash, originalText: input.packet.originalText });
+    expect(detail.revisions).toHaveLength(1);
+    expect(detail.idea.publication).toBe("never_published");
+    value(await editor.mutation(api.editorial.commands.setCandidateDecision, {
+      ideaId, expectedVersion: detail.idea.version, input: { decision: "accepted", rationale: "Reviewed the workflow." },
+    }));
+    const read = async () => value(await editor.query(api.editorial.reads.getRevision, { ideaId, revisionId, nowMs }));
+    let revision = await read();
+    expect(revision.hashes.artifact).toBe(artifactHash);
+    expect(revision.sources.every(s => s.verificationAuthority === "none")).toBe(true);
+    for (const claim of revision.claims.filter(c => c.kind !== "assumed")) {
+      value(await editor.mutation(api.editorial.commands.verifyClaim, {
+        revisionId, claimId: claim.id, note: "Checked the synthetic source.",
+      }));
+    }
+    revision = await read();
+    for (const item of revision.reviewItems) {
+      value(await editor.mutation(api.editorial.commands.markReviewed, {
+        revisionId, reviewItemId: item.id, dependencyHash: item.dependencyHash, note: null,
+      }));
+    }
+    for (const issue of (await read()).issues.filter(i => i.resolvable && i.severity === "warning")) {
+      value(await editor.mutation(api.editorial.commands.resolveIssue, {
+        revisionId, issueId: issue.id, dependencyHash: issue.dependencyHash, note: "Reviewed the assumption.",
+      }));
+    }
+    const approval = await editor.mutation(api.editorial.commands.approveRevision, {
+      revisionId, artifactHash, input: { attest: true, note: null },
+    });
+    expect(approval).toMatchObject({ ok: true });
+    expect(await t.run(ctx => ctx.db.query("editorial_public_pointers").take(1))).toHaveLength(0);
+  }, 30_000);
+
+  test("rollback audit binds the saved supplied evidence, caller and revision hash", async () => {
+    const { t, owner, customer } = await world();
+    const { revisionId, artifactHash } = value(await t.action(internal.editorial.ingest.importSuppliedDraft, {
+      reviewJson: JSON.stringify(compositionFixture()),
+    }));
+    const editor = as(t, owner);
+    const args = { revisionId, expectedArtifactHash: artifactHash };
+    expect(code(await as(t, customer).action(api.editorial.checks.run, args))).toBe("FORBIDDEN");
+    expect(code(await editor.action(api.editorial.checks.run, { ...args, expectedArtifactHash: "0".repeat(64) }))).toBe("STALE_REVIEW_TARGET");
+    value(await editor.action(api.editorial.checks.run, args));
+    const saved = await t.run(ctx => ctx.db.query("editorial_revisions")
+      .withIndex("by_key", q => q.eq("key", revisionId)).unique());
+    expect(saved?.checks).toMatchObject([{ id: "supplied-receipt-audit", outcome: "pass", evaluatedHash: artifactHash }]);
+    await t.run(async ctx => {
+      const row = saved!;
+      await ctx.db.patch(row._id, { sources: row.sources.map((source, index) =>
+        index === 0 ? { ...source, excerpt: "New wording outside the archived evidence." } : source) });
+    });
+    const { hashes } = value(await editor.query(api.editorial.reads.getRevision, {
+      ideaId: saved!.ideaId, revisionId, nowMs: Date.now(),
+    }));
+    value(await editor.action(api.editorial.checks.run, { revisionId, expectedArtifactHash: hashes.artifact }));
+    const changed = value(await editor.query(api.editorial.reads.getRevision, {
+      ideaId: saved!.ideaId, revisionId, nowMs: Date.now(),
+    }));
+    expect(changed.checks).toMatchObject([{ id: "supplied-receipt-audit", outcome: "fail" }]);
+    expect(changed.issues.some(issue => issue.id === "check:supplied-receipt-audit" && issue.severity === "blocker")).toBe(true);
+    await t.run(async ctx => {
+      const record = await ctx.db.query("editorial_supplied_research").unique();
+      await ctx.db.patch(record!._id, { recordJson: "{}" });
+    });
+    expect(code(await editor.action(api.editorial.checks.run, args))).toBe("PRECONDITION_FAILED");
+  });
+
+  test("a different brief proposing the same slug recovers its own conflict receipt on retry", async () => {
+    const { t } = await world();
+    const input = compositionFixture();
+    const call = () => t.action(internal.editorial.ingest.importSuppliedDraft, { reviewJson: JSON.stringify(input) });
+    const first = value(await call());
+    input.packet.originalText += " Research a second shop.";
+    input.packet.id = digest(input.packet.originalText);
+    input.draft.packetHash = writerPacket(input.packet).packetHash;
+    input.critique.artifactHash = renderComposition(input.packet, input.draft).artifactHash;
+    const next = value(await call());
+    expect(next.outcome).toBe("slug_conflict");
+    expect(next.ideaId).not.toBe(first.ideaId);
+    expect(value(await call())).toEqual(next);
   });
 });

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { EDITORIAL_LIMITS as L } from "./limits";
+import { EDITORIAL_LIMITS as L } from "./limits.ts";
 
 /** Opaque identifiers: bounded, URL-safe, never parsed for meaning. */
 export const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;

@@ -1,56 +1,39 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { expect, it } from "vitest";
 
-import { clusterFindings } from "../../lib/pain-engine/cluster";
-import { listReviewRecords, saveReviewRecord } from "../../lib/pain-engine/review";
-import { writeDraft } from "../../lib/pain-engine/writer";
-import type { PainFinding } from "../../lib/pain-engine/types";
+import { listReviewRecords } from "../../lib/pain-engine/review";
 
-/**
- * End-to-end in fixture mode, with no network and no spend:
- * fixture findings -> cluster -> score -> draft -> review queue.
- * Mirrors what `npm run pain-engine:fixture` does in the CLI.
- */
-describe("fixture end-to-end", () => {
-  it("produces pending review drafts from the fixture findings", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "pain-engine-e2e-"));
-    const fixture = JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), "engine", "pain", "fixtures", "findings.json"),
-        "utf8",
-      ),
-    ) as { findings: PainFinding[] };
-
-    const clusters = clusterFindings(fixture.findings);
-    expect(clusters.length).toBeGreaterThanOrEqual(2);
-    // The invoicing cluster outscores the meeting-notes one. It holds 4 of
-    // the 5 invoicing findings: the short App Store review shares too little
-    // vocabulary (invoice / email / wish) to join at the 0.3 threshold, so
-    // lexical clustering correctly leaves it as its own cluster.
-    expect(clusters[0].findings.length).toBe(4);
-    expect(clusters[0].sources).toContain("reddit");
-    expect(clusters[0].sources).toContain("idea-requests");
-
-    const winners = clusters.slice(0, 2);
-    for (const cluster of winners) {
-      const draft = writeDraft(cluster);
-      expect(draft.costUsd).toBe(0);
-      saveReviewRecord(root, {
-        slug: draft.slug,
-        status: "pending",
-        createdAt: new Date().toISOString(),
-        cluster,
-        draft,
-        runCostUsd: 0,
-      });
+it("the fixture CLI produces isolated, explicitly synthetic reviews", () => {
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "pain-engine-e2e-"));
+  try {
+    // Isolate the simulated checkout too: a regression must never write to a
+    // developer's real review queue while the regression test is running.
+    const repo = path.join(sandbox, "repo");
+    for (const file of ["scripts/pain-engine-run.mjs", "engine/pain/fixtures", "lib/pain-engine"]) {
+      const dest = path.join(repo, file);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.cpSync(file, dest, { recursive: true });
     }
+    execFileSync(process.execPath, [
+      "--experimental-strip-types", "scripts/pain-engine-run.mjs", "--fixture", "--top", "2",
+    ], { cwd: repo, env: { ...process.env, TMPDIR: sandbox, TEMP: sandbox, TMP: sandbox } });
 
-    const records = listReviewRecords(root);
+    expect(listReviewRecords(repo)).toHaveLength(0);
+    const outputs = fs.readdirSync(sandbox).filter((name) => name.startsWith("pain-engine-fixture-"));
+    expect(outputs).toHaveLength(1);
+    const records = listReviewRecords(path.join(sandbox, outputs[0]));
     expect(records).toHaveLength(2);
-    expect(records.every((r) => r.status === "pending")).toBe(true);
-    expect(records[0].draft.mdx).toContain("## Sources");
-    expect(records[0].draft.evidence.length).toBeGreaterThan(0);
-  });
+    for (const record of records) {
+      expect(record.mode).toBe("fixture");
+      expect(record.status).toBe("pending");
+      expect(record.runCostUsd).toBe(0);
+      expect(record.draft.mdx).toContain("## Sources");
+      expect(record.draft.evidence.length).toBeGreaterThan(0);
+    }
+  } finally {
+    fs.rmSync(sandbox, { recursive: true, force: true });
+  }
 });

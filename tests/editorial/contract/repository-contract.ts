@@ -4,8 +4,10 @@ import { defaultIdeaFilter } from "../../../lib/editorial/contracts/commands";
 import type { CommandResult } from "../../../lib/editorial/contracts/errors";
 import type { EditorialRepository } from "../../../lib/editorial/contracts/repository";
 import type { ReleaseState } from "../../../lib/editorial/contracts/states";
+import type { RevisionView } from "../../../lib/editorial/contracts/views";
 import { receiptSplitter, shiftSwapBoard, warrantyTracker } from "../../../lib/editorial/fixtures/articles/catalog";
 import { menuCostCalculator } from "../../../lib/editorial/fixtures/articles/legacy";
+import type { ArticleSpec } from "../../../lib/editorial/fixtures/spec";
 import type { HarnessFactory, RepositoryHarness } from "./harness";
 
 /**
@@ -326,6 +328,31 @@ export function defineRepositoryContract(name: string, factory: HarnessFactory) 
       expect(code(await repo.createRevision(ideaId, null, key("fork"), carry))).toBe("PRECONDITION_FAILED");
     });
 
+    test("a metadata patch with scores stores them on the working draft, in place (WP113)", async () => {
+      const h = await factory();
+      const { ideaId, revisionId } = await importCandidate(h);
+      const repo = h.editor();
+      // The imported revision is a submitted snapshot, so fork an editable draft first.
+      const { revisionId: draftId } = value(await repo.createRevision(ideaId, revisionId, key("fork")));
+      const draft = value(await repo.getRevision(ideaId, draftId));
+      const metadata = {
+        ...draft.metadata,
+        scores: { opportunity: 8, pain: 3, timing: 3, builder_confidence: 4 },
+      };
+      value(await repo.saveDraft(ideaId, draftId, draft.version, { metadata }, key("save")));
+      const after = value(await repo.getRevision(ideaId, draftId));
+      // Same revision, version bumped: the autosave updates the working draft in place, it never mints a new one.
+      expect(after.id).toBe(draftId);
+      expect(after.version).toBe(draft.version + 1);
+      expect(after.metadata.scores).toEqual({ opportunity: 8, pain: 3, timing: 3, builder_confidence: 4 });
+      // Clearing the scores (all four blank) omits them again.
+      const unscored = { ...after.metadata };
+      delete unscored.scores;
+      value(await repo.saveDraft(ideaId, draftId, after.version, { metadata: unscored }, key("save-clear")));
+      const cleared = value(await repo.getRevision(ideaId, draftId));
+      expect(cleared.metadata).not.toHaveProperty("scores");
+    });
+
     test("a stale base version conflicts instead of overwriting (two tabs)", async () => {
       const h = await factory();
       const { ideaId, revisionId } = await importCandidate(h);
@@ -413,6 +440,189 @@ export function defineRepositoryContract(name: string, factory: HarnessFactory) 
       expect(code(await h.editor().resolveIssue(view.id, blocker.id, blocker.dependencyHash, "Please ignore"))).toBe(
         "INVALID_TRANSITION",
       );
+    });
+  });
+
+  describe(`${name}: claim verification`, () => {
+    /** A spec whose first material observed claim is unverified, as a Pain Engine submission lands. */
+    function withUnverifiedClaim(spec: ArticleSpec): ArticleSpec {
+      const target = spec.claims.find((claim) => claim.material && claim.kind === "observed");
+      if (!target) throw new Error("spec has no verifiable claim");
+      return {
+        ...spec,
+        claims: spec.claims.map((claim) =>
+          claim.id === target.id ? { ...claim, verification: "unverified" as const } : claim,
+        ),
+      };
+    }
+
+    async function unverifiedWorkingClaim(h: RepositoryHarness) {
+      const spec = withUnverifiedClaim(receiptSplitter);
+      const { ideaId, revisionId } = await importCandidate(h, "contract-verify-claim", spec);
+      await accept(h, ideaId);
+      const view = await working(h.editor(), ideaId);
+      const claim = view.claims.find((candidate) => candidate.verification.status === "unverified");
+      if (!claim) throw new Error("no unverified claim on the working revision");
+      return { ideaId, revisionId, view, claim };
+    }
+
+    function unsupportedClaimBlocker(view: RevisionView, claimId: string) {
+      return view.eligibility.blockers.find(
+        (blocker) => blocker.code === "UNSUPPORTED_CLAIM" && blocker.target?.id === claimId,
+      );
+    }
+
+    test("verifying an unverified material claim sets the editor authority and clears its blocker", async () => {
+      const h = await factory();
+      const { ideaId, revisionId, claim } = await unverifiedWorkingClaim(h);
+      const repo = h.editor();
+      const before = await working(repo, ideaId);
+      expect(unsupportedClaimBlocker(before, claim.id)).toBeDefined();
+      const result = await repo.verifyClaim(revisionId, claim.id, "Checked against the source survey.");
+      expect(result.ok).toBe(true);
+      const after = await working(repo, ideaId);
+      const verified = after.claims.find((candidate) => candidate.id === claim.id);
+      expect(verified?.verification.status).toBe("verified");
+      expect(verified?.verificationAuthority).toBe("editor");
+      expect(verified?.verification.reason).toBe("Checked against the source survey.");
+      expect(unsupportedClaimBlocker(after, claim.id)).toBeUndefined();
+    });
+
+    test("verifying without a note records the editor authority and no reason", async () => {
+      const h = await factory();
+      const { ideaId, revisionId, claim } = await unverifiedWorkingClaim(h);
+      const repo = h.editor();
+      value(await repo.verifyClaim(revisionId, claim.id, null), "verify");
+      const after = await working(repo, ideaId);
+      const verified = after.claims.find((candidate) => candidate.id === claim.id);
+      expect(verified?.verification.status).toBe("verified");
+      expect(verified?.verificationAuthority).toBe("editor");
+      expect(verified?.verification.reason).toBeNull();
+    });
+
+    test("a customer cannot verify a claim", async () => {
+      const h = await factory();
+      const { revisionId, claim } = await unverifiedWorkingClaim(h);
+      expect(code(await h.customer().verifyClaim(revisionId, claim.id, null))).toBe("FORBIDDEN");
+    });
+
+    test("an assumed claim and an already-verified claim are refused", async () => {
+      const h = await factory();
+      const { ideaId, revisionId } = await importCandidate(h, "contract-verify-assumed", shiftSwapBoard);
+      await accept(h, ideaId);
+      const repo = h.editor();
+      const view = await working(repo, ideaId);
+      const assumed = view.claims.find((candidate) => candidate.kind === "assumed");
+      expect(assumed).toBeDefined();
+      if (!assumed) return;
+      expect(code(await repo.verifyClaim(revisionId, assumed.id, null))).toBe("INVALID_TRANSITION");
+      const verified = view.claims.find((candidate) => candidate.verification.status === "verified");
+      expect(verified).toBeDefined();
+      if (!verified) return;
+      expect(code(await repo.verifyClaim(revisionId, verified.id, null))).toBe("INVALID_TRANSITION");
+      const unchanged = await working(repo, ideaId);
+      expect(unchanged.claims.find((candidate) => candidate.id === assumed.id)?.verification.status).toBe(
+        "not_applicable",
+      );
+    });
+
+    test("verifying a claim on an approved revision is refused", async () => {
+      const h = await factory();
+      const { ideaId, revisionId, claim } = await unverifiedWorkingClaim(h);
+      const repo = h.editor();
+      value(await repo.verifyClaim(revisionId, claim.id, "Checked."), "verify");
+      await approveWorking(h, ideaId);
+      const result = await repo.verifyClaim(revisionId, claim.id, null);
+      expect(code(result)).toBe("INVALID_TRANSITION");
+      if (!result.ok) expect(result.error.message).toContain("already approved");
+    });
+  });
+
+  describe(`${name}: checks applicability (WP110)`, () => {
+    test("a non-engine idea has no checks blocker and can be approved without running checks", async () => {
+      const h = await factory();
+      const { ideaId } = await importLegacy(h);
+      await accept(h, ideaId);
+      const view = await working(h.editor(), ideaId);
+      expect(view.policy.checksApplicable).toBe(false);
+      expect(view.policy.checksCurrent).toBe(true);
+      expect(view.issues.some((issue) => issue.id === "checks:stale")).toBe(false);
+      expect(
+        view.eligibility.blockers.some((blocker) => blocker.code === "CHECKS_STALE" || blocker.code === "CHECKS_NOT_RUN"),
+      ).toBe(false);
+      // Full path: review everything and approve without ever running checks.
+      const reviewed = await reviewAll(h, ideaId);
+      expect(reviewed.policy.checksCurrent).toBe(true);
+      expect(reviewed.policy.checksApplicable).toBe(false);
+      value(
+        await h.editor().approveRevision(reviewed.id, reviewed.hashes.artifact, { attest: true, note: null }),
+        "approve",
+      );
+      const approved = await working(h.editor(), ideaId);
+      expect(approved.reviewState).toBe("approved");
+    });
+
+    test("an engine idea still runs its checks and stays applicable", async () => {
+      // The engine path is unchanged: checks apply, and once they have run
+      // they are current, so there is no checks blocker. The import-time
+      // state differs by adapter — the fixture import carries the
+      // submission's trusted checks, while the live import goes through
+      // importSubmission with authority "none" (which drops untrusted
+      // checks) — so normalize by running checks first, exactly as
+      // reviewAll does. The "engine with no checks → blocker" logic itself
+      // is proven by the deriveIssues unit tests.
+      const h = await factory();
+      const { ideaId } = await importCandidate(h);
+      await accept(h, ideaId);
+      const repo = h.editor();
+      let view = await working(repo, ideaId);
+      expect(view.policy.checksApplicable).toBe(true);
+      if (!view.policy.checksCurrent) {
+        value(await repo.runChecks(view.id, view.hashes.artifact), "runChecks");
+        view = await working(repo, ideaId);
+      }
+      expect(view.policy.checksCurrent).toBe(true);
+      expect(view.issues.some((issue) => issue.id === "checks:stale")).toBe(false);
+    });
+
+    test("an engine idea with stale checks is blocked until checks run again", async () => {
+      const h = await factory();
+      const { ideaId, revisionId } = await importCandidate(h);
+      await accept(h, ideaId);
+      const repo = h.editor();
+      let view = await working(repo, ideaId);
+      value(await repo.runChecks(view.id, view.hashes.artifact), "runChecks");
+      view = await working(repo, ideaId);
+      expect(view.policy.checksCurrent).toBe(true);
+      // Edit a fork so the artifact changes and the checks go stale.
+      const { revisionId: draftId } = value(await repo.createRevision(ideaId, revisionId, key("fork")));
+      const draft = value(await repo.getRevision(ideaId, draftId));
+      value(
+        await repo.saveDraft(ideaId, draftId, draft.version, { markdown: `${draft.markdown}\nOne more line.` }, key("save")),
+      );
+      const staleView = value(await repo.getRevision(ideaId, draftId));
+      expect(staleView.policy.checksApplicable).toBe(true);
+      expect(staleView.policy.checksCurrent).toBe(false);
+      const stale = staleView.issues.find((issue) => issue.id === "checks:stale");
+      expect(stale).toBeDefined();
+      expect(stale?.message).toBe("Checks are out of date for this revision. Run checks again.");
+      // And the stale checks block approval until they run again.
+      const result = await repo.approveRevision(draftId, staleView.hashes.artifact, { attest: true, note: null });
+      expect(code(result)).toBe("APPROVAL_BLOCKED");
+      if (!result.ok) {
+        expect(result.error.blockers?.some((blocker) => blocker.code === "CHECKS_STALE")).toBe(true);
+      }
+    });
+
+    test("a non-engine idea can be published without running checks", async () => {
+      // Proves the release path (approval validity in rules.ts, the release
+      // worker, the repository) also unblocks when checks do not apply.
+      const h = await factory();
+      const { ideaId } = await importLegacy(h);
+      await accept(h, ideaId);
+      const { releaseId } = await publishToLive(h, ideaId);
+      const releases = value(await h.editor().listReleases({ group: "all", ideaId }, null, 100), "listReleases");
+      expect(releases.items.find((release) => release.id === releaseId)?.state).toBe("succeeded");
     });
   });
 

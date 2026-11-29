@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { suppliedReceipts } from "../../lib/editorial/domain/supplied-receipts";
 
 import { hasFreshStrongAuth } from "../../lib/editorial/contracts/principal";
 import { query } from "../_generated/server";
@@ -84,7 +85,19 @@ export const listIdeas = query({
 
 export const getIdea = query({
   args: { ideaId: v.string(), ...at },
-  handler: async (ctx, args) => (await readRepository(ctx, args.nowMs)).getIdea(args.ideaId),
+  handler: async (ctx, args) => {
+    const result = await (await readRepository(ctx, args.nowMs)).getIdea(args.ideaId);
+    if (!result.ok) return result;
+    const record = await ctx.db.query("editorial_supplied_research")
+      .withIndex("by_ideaId", (q) => q.eq("ideaId", args.ideaId)).unique();
+    if (record) {
+      result.value.suppliedResearch = {
+        ...record.summary, ...suppliedReceipts(record.recordJson),
+        revisionId: record.revisionId, artifactHash: record.artifactHash,
+      };
+    }
+    return result;
+  },
 });
 
 export const getRevision = query({

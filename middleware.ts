@@ -18,7 +18,7 @@ import {
   isSensitiveAuthPath,
 } from "./lib/auth-return";
 import { SESSION_HINT_COOKIE } from "./lib/auth-session-cookie";
-import { isOperatorRequestPath } from "./lib/private-paths";
+import { isLandingEditorRequestPath, isOperatorRequestPath } from "./lib/private-paths";
 import { isKnownIdeaSlug } from "./lib/idea-slugs.generated";
 import { isIdeaCollectionSlug } from "./lib/idea-collection-slugs";
 import { isEngineDraftSlug } from "./lib/engine-drafts";
@@ -102,13 +102,19 @@ export function publicIdeaSlug(pathname: string): string | null {
   return art?.[1] ?? null;
 }
 
-/** Next's image optimizer has a separate URL that can cache old idea art. */
-function optimizedIdeaSlug(request: NextRequest): string | null {
-  if (request.nextUrl.pathname !== "/_next/image") return null;
-  const source = request.nextUrl.searchParams.get("url");
-  if (!source?.startsWith("/image/og/idea/")) return null;
-  const pathname = source.split("?", 1)[0];
-  return /^\/image\/og\/idea\/([a-z0-9-]+)\.png$/.exec(pathname)?.[1] ?? "";
+/** The optimizer can serve a cached image without invoking its source handler. */
+function ideaArtRequest(request: NextRequest) {
+  const optimized = request.nextUrl.pathname === "/_next/image";
+  const source = optimized ? request.nextUrl.searchParams.get("url") : request.nextUrl.pathname;
+  if (!source?.startsWith("/") || source.startsWith("//")) return null;
+  const pathname = source.split(/[?#]/, 1)[0];
+  if (/^\/ideas\/[^/]+\/opengraph-image\/?$/.test(pathname)) {
+    return { dynamic: true, slug: /^\/ideas\/([a-z0-9-]+)\/opengraph-image\/?$/.exec(pathname)?.[1] ?? "" };
+  }
+  if (pathname.startsWith("/image/og/idea/")) {
+    return { dynamic: false, slug: /^\/image\/og\/idea\/([a-z0-9-]+)\.png$/.exec(pathname)?.[1] ?? "" };
+  }
+  return null;
 }
 
 async function publicIdeaDecision(slug: string): Promise<"legacy" | "released" | "removed" | null> {
@@ -291,7 +297,15 @@ export function applyOperatorResponseHeaders(pathname: string, response: Respons
     response.headers.set("X-Robots-Tag", "noindex, nofollow");
     response.headers.set("Referrer-Policy", "no-referrer");
     response.headers.set("X-Frame-Options", "DENY");
-    response.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+    // Editor documents handle the GitHub session. Only first-party scripts
+    // may run there, including on direct visits from a marketing page.
+    const editorScripts = process.env.NODE_ENV === "development"
+      ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
+      : "script-src 'self' 'unsafe-inline'";
+    response.headers.set("Content-Security-Policy", isLandingEditorRequestPath(pathname)
+      ? "frame-ancestors 'none'; " + editorScripts
+      : "frame-ancestors 'none'");
+
   }
   return response;
 }
@@ -309,8 +323,8 @@ function editorialLocalDemo() {
 export const EDITORIAL_GATE_TIMEOUT_MS = 3_000;
 
 /** Only the bound super-admin passes; anything the backend cannot confirm, or not in time, is refused. */
-export async function editorialAccessAllowed(token: string | undefined): Promise<boolean> {
-  if (editorialLocalDemo()) return true;
+export async function editorialAccessAllowed(token: string | undefined, allowFixture = true): Promise<boolean> {
+  if (allowFixture && editorialLocalDemo()) return true;
   if (!token) return false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -404,7 +418,7 @@ const platformAuthMiddleware = convexAuthNextjsMiddleware(
     // WP46-E4e. Pages, RSC and segment requests and server actions anywhere
     // under /admin pass this gate; the pages and actions check again.
     if (isOperatorRequestPath(pathname)) {
-      return (await editorialAccessAllowed(await convexAuth.getToken()))
+      return (await editorialAccessAllowed(await convexAuth.getToken(), !isLandingEditorRequestPath(pathname)))
         ? NextResponse.next({ request: { headers: request.headers } })
         : editorialNotFound(request);
     }
@@ -550,14 +564,14 @@ export async function middleware(
   if (ideaPath && ideaPath[1] !== "today" && !/^[a-z0-9-]+$/.test(ideaPath[1])) {
     return hostRejectedResponse();
   }
-  const optimizedSlug = optimizedIdeaSlug(request);
-  if (optimizedSlug === "") return hostRejectedResponse();
-  const ideaSlug = publicIdeaSlug(request.nextUrl.pathname) ?? optimizedSlug;
+  const art = ideaArtRequest(request);
+  if (art?.slug === "") return hostRejectedResponse();
+  const ideaSlug = art?.slug ?? publicIdeaSlug(request.nextUrl.pathname);
   if (ideaSlug !== null) {
     if (isEngineDraftSlug(ideaSlug)) return hostRejectedResponse();
     const decision = await publicIdeaDecision(ideaSlug);
     if (decision === null) return publicIdeaUnavailable();
-    if (decision === "removed") return hostRejectedResponse();
+    if (decision === "removed" || (art?.dynamic && decision !== "released")) return hostRejectedResponse();
     // Convex has a small number of legitimate legacy ideas without MDX.
     // Resolve those explicitly; a missing slug must never reach the PPR page,
     // where notFound() can yield a streamed 200 shell.
@@ -570,7 +584,7 @@ export async function middleware(
         return publicIdeaUnavailable();
       }
     }
-    if ((request.nextUrl.pathname.startsWith("/image/og/idea/") || optimizedSlug !== null) && decision === "released") {
+    if (art && !art.dynamic && decision === "released") {
       return hostRejectedResponse();
     }
   }
@@ -619,6 +633,7 @@ export const config = {
     // skip the editorial gate and its headers.
     "/admin",
     "/admin/:path*",
+    "/api/keystatic/:path*",
     // Dynamic idea/build routes may have extension-like slugs. They must still
     // hit the request-time 404 gate before a PPR shell can stream.
     "/ideas/:path*",

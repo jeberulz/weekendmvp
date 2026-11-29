@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Communications } from "@/components/platform/settings/Communications";
 import { SettingsAccount } from "@/components/platform/settings/SettingsAccount";
 import { SettingsAnswers } from "@/components/platform/settings/SettingsAnswers";
 import { BILLING_NAV } from "@/components/platform/shell/workspace-current";
@@ -35,6 +36,11 @@ export default function SettingsPage() {
           </p>
         </div>
         <SettingsAccount />
+      </section>
+
+      <section aria-labelledby="settings-communications" className="mb-6 flex max-w-3xl flex-col gap-4 rounded-[14px] border border-home-rule bg-home-card p-5 sm:p-6">
+        <h2 id="settings-communications" className="font-editorial text-[24px] font-normal leading-[1.15] text-home-ink">Communications</h2>
+        <Communications />
       </section>
 
       {/* Members look for cancel in Settings too, so the way there is named here. */}

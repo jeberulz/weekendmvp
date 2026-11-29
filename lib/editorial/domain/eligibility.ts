@@ -32,6 +32,8 @@ export function deriveIssues(input: {
   checks: readonly CheckView[];
   requiredCheckIds: readonly string[];
   checksCurrent: boolean;
+  /** False when the engine-artifact policy cannot run on this idea (WP110: origin is not "engine"). */
+  checksApplicable: boolean;
   missingSections: readonly SectionKey[];
   claims: readonly ClaimView[];
   reviewItems: readonly ReviewItemView[];
@@ -60,62 +62,70 @@ export function deriveIssues(input: {
     });
   }
 
-  if (!input.checksCurrent) {
-    issues.push({
-      id: "checks:stale",
-      severity: "blocker",
-      category: "content",
-      message:
-        input.checks.length === 0
-          ? "Checks have not run on this revision yet."
-          : "Checks are out of date for this revision. Run checks again.",
-      target: { kind: "artifact", id: "checks" },
-      resolvable: false,
-      resolution: null,
-      dependencyHash: "stale",
-      blockerCode: "CHECKS_STALE",
-    });
-  } else {
-    const present = new Set(input.checks.map((check) => check.id));
-    for (const id of input.requiredCheckIds) {
-      if (present.has(id)) continue;
+  // WP110: when the engine-artifact policy cannot run on this idea
+  // (non-engine origin) there are no checks issues at all — neither the
+  // "not run" blocker nor the missing-required-checks blockers. Skipping
+  // the whole block matters: a non-engine idea has no checks, so the
+  // missing-required loop below would otherwise block it under a different
+  // code (CHECKS_NOT_RUN) even though checksCurrent is satisfied.
+  if (input.checksApplicable) {
+    if (!input.checksCurrent) {
       issues.push({
-        id: `checks:missing:${id}`,
+        id: "checks:stale",
         severity: "blocker",
         category: "content",
-        message: `Required check “${id}” has not run`,
-        target: { kind: "check", id },
+        message:
+          input.checks.length === 0
+            ? "Checks have not run on this revision yet."
+            : "Checks are out of date for this revision. Run checks again.",
+        target: { kind: "artifact", id: "checks" },
         resolvable: false,
         resolution: null,
-        dependencyHash: id,
-        blockerCode: "CHECKS_NOT_RUN",
+        dependencyHash: "stale",
+        blockerCode: "CHECKS_STALE",
       });
-    }
-    for (const check of input.checks) {
-      const failing = check.outcome === "fail" || check.outcome === "error";
-      const blocking = check.severity === "blocker" && (failing || check.outcome === "not_run");
-      const warning =
-        check.severity === "warning" && (check.outcome === "warning" || failing);
-      if (!blocking && !warning) continue;
-      const id = `check:${check.id}`;
-      const firstLocation = check.locations[0];
-      issues.push({
-        id,
-        severity: blocking ? "blocker" : "warning",
-        category: check.category,
-        message: check.message ?? `${check.label}: ${check.outcome}`,
-        target: firstLocation?.claimId
-          ? { kind: "claim", id: firstLocation.claimId }
-          : firstLocation?.sourceId
-            ? { kind: "source", id: firstLocation.sourceId }
-            : firstLocation?.section
-              ? { kind: "section", id: firstLocation.section }
-              : { kind: "check", id: check.id },
-        resolvable: !blocking,
-        resolution: blocking ? null : resolutionFor(id, check.evaluatedHash),
-        dependencyHash: check.evaluatedHash,
-        blockerCode: blocking ? "CHECK_BLOCKER" : "UNRESOLVED_WARNING",
-      });
+    } else {
+      const present = new Set(input.checks.map((check) => check.id));
+      for (const id of input.requiredCheckIds) {
+        if (present.has(id)) continue;
+        issues.push({
+          id: `checks:missing:${id}`,
+          severity: "blocker",
+          category: "content",
+          message: `Required check “${id}” has not run`,
+          target: { kind: "check", id },
+          resolvable: false,
+          resolution: null,
+          dependencyHash: id,
+          blockerCode: "CHECKS_NOT_RUN",
+        });
+      }
+      for (const check of input.checks) {
+        const failing = check.outcome === "fail" || check.outcome === "error";
+        const blocking = check.severity === "blocker" && (failing || check.outcome === "not_run");
+        const warning =
+          check.severity === "warning" && (check.outcome === "warning" || failing);
+        if (!blocking && !warning) continue;
+        const id = `check:${check.id}`;
+        const firstLocation = check.locations[0];
+        issues.push({
+          id,
+          severity: blocking ? "blocker" : "warning",
+          category: check.category,
+          message: check.message ?? `${check.label}: ${check.outcome}`,
+          target: firstLocation?.claimId
+            ? { kind: "claim", id: firstLocation.claimId }
+            : firstLocation?.sourceId
+              ? { kind: "source", id: firstLocation.sourceId }
+              : firstLocation?.section
+                ? { kind: "section", id: firstLocation.section }
+                : { kind: "check", id: check.id },
+          resolvable: !blocking,
+          resolution: blocking ? null : resolutionFor(id, check.evaluatedHash),
+          dependencyHash: check.evaluatedHash,
+          blockerCode: blocking ? "CHECK_BLOCKER" : "UNRESOLVED_WARNING",
+        });
+      }
     }
   }
 

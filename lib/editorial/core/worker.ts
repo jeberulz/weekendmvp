@@ -1,6 +1,6 @@
 import { deriveRevision } from "./derive";
 import { approvalValidity, completeActivation, revokeApproval, transitionRelease } from "./rules";
-import { appendAudit, nowIso, simulatedSuffix, touch, type EditorialState, type ReleaseRecord } from "./state";
+import { appendAudit, missingRollbackAudit, nowIso, simulatedSuffix, touch, type EditorialState, type ReleaseRecord } from "./state";
 
 /**
  * One release-worker step. The worker reports what happened outside (the
@@ -177,7 +177,8 @@ export async function workerStep(state: EditorialState, release: ReleaseRecord, 
         const checkedAt = Date.parse(revision?.checksRunAt ?? "");
         const derived = revision ? await deriveRevision(state, revision.id) : null;
         if (!revision || !derived || !Number.isFinite(checkedAt) || state.clock.now() - checkedAt > 10 * 60_000 ||
-            !derived.checksCurrent || derived.issues.some((issue) => issue.severity === "blocker")) {
+            !derived.checksCurrent || missingRollbackAudit(state, revision, derived.hashes.artifact) ||
+            derived.issues.some((issue) => issue.severity === "blocker")) {
           failRelease(state, release, "ROLLBACK_CHECKS_STALE", "Rollback safety checks are no longer current");
           return true;
         }

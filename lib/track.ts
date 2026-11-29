@@ -20,10 +20,22 @@ declare global {
 const META_PIXEL_EVENT_MAP: Record<string, string> = {
   signup_form_submitted: "Lead",
   signup_form_success: "CompleteRegistration",
+  /** WP109: a created platform account completes registration; an opt-in is a lead. */
+  sign_up: "CompleteRegistration",
+  newsletter_opt_in: "Lead",
   cta_button_clicked: "ViewContent",
   modal_opened: "ViewContent",
   section_viewed: "ViewContent",
 };
+
+/**
+ * WP109. How the account was created, stashed by AuthCard in signup mode so
+ * the dashboard tracker can report it with the sign_up event. Best-effort:
+ * a magic link completed on another device leaves no value, and the event
+ * then fires without a method. Consumed (removed) once the event is sent.
+ */
+export const SIGNUP_METHOD_KEY = "weekend-mvp-signup-method";
+export type SignupMethod = "google" | "email";
 
 export function trackEvent(
   name: string,
@@ -160,7 +172,15 @@ export type WorkspaceEvent =
   | { name: "review_approved"; props: { piece: string } }
   | { name: "review_changes_asked"; props: { piece: string } }
   | { name: "first_wren_message"; props: Record<string, never> }
-  | { name: "workspace_return"; props: { days_away: "1" | "2_6" | "7_plus" } };
+  | { name: "workspace_return"; props: { days_away: "1" | "2_6" | "7_plus" } }
+  /**
+   * WP109. A new platform account was created. `method` is present when
+   * AuthCard recorded it in signup mode; a magic link completed on another
+   * device fires without it. Sent once per account per browser via
+   * `trackWorkspaceEventOnce`, only while the account is fresh (see
+   * SignupTracker) so returning sign-ins never fire it.
+   */
+  | { name: "sign_up"; props: { method?: SignupMethod } };
 
 export const WORKSPACE_EVENT_PROPS = {
   wizard_step_finished: ["step"],
@@ -170,6 +190,7 @@ export const WORKSPACE_EVENT_PROPS = {
   review_changes_asked: ["piece"],
   first_wren_message: [],
   workspace_return: ["days_away"],
+  sign_up: ["method"],
 } as const satisfies { [N in WorkspaceEvent["name"]]: readonly string[] };
 
 const TOKEN = /^[a-z0-9_]{1,32}$/;

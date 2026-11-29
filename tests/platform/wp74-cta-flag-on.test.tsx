@@ -22,6 +22,7 @@ vi.mock("../../lib/track", () => ({ trackEvent: track }));
 import { AuthCard } from "../../components/auth/AuthCard";
 import { EmailGate } from "../../components/ideas/EmailGate";
 import { Hero } from "../../components/home/sections/Hero";
+import homeCopy from "@/content/landing-pages/home/index.json";
 import { IdeaOfTheWeek } from "../../components/home/sections/IdeaOfTheWeek";
 import { BuildIdeaCta } from "../../components/workspace/BuildIdeaCta";
 import type { HeroIdea, SpotlightIdea } from "../../lib/home/types";
@@ -106,11 +107,12 @@ describe("flag on: hero", () => {
 
 describe("flag on: idea of the week", () => {
   test("links to the wizard and still offers the research", () => {
-    const html = renderToStaticMarkup(<IdeaOfTheWeek idea={spotlight} weekLabel="Nov 2" total={225} buildCta />);
+    const copy = { ...homeCopy.ideaOfTheWeek, research: "See the original research" };
+    const html = renderToStaticMarkup(<IdeaOfTheWeek idea={spotlight} weekLabel="Nov 2" total={225} buildCta copy={copy} />);
     const all = links(html);
     expect(all.filter((l) => l.href === buildHref("example-idea"))).toHaveLength(1);
     expect(all.find((l) => l.href === buildHref("example-idea"))?.text).toContain(BUILD_CTA_LABEL);
-    expect(all.some((l) => l.href === "/ideas/example-idea" && l.text.includes("Read the research"))).toBe(true);
+    expect(all.some((l) => l.href === "/ideas/example-idea" && l.text.includes(copy.research))).toBe(true);
   });
 
   test("an engine draft gets none, and off gets none", () => {
