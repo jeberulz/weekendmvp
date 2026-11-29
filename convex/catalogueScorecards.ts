@@ -1,3 +1,4 @@
+import { catalogueReleasePointer } from "./editorial/public";
 import { v, type Infer } from "convex/values";
 import { RATING_DIMENSIONS, type RatingContext } from "../lib/ideas/rating-context";
 import { MDX_BODY_HASHES } from "../lib/ideas/body-hashes.generated";
@@ -85,10 +86,7 @@ export async function carryCatalogueScores(ctx: Db, row: Idea, next: Idea, relea
 
 async function describe(ctx: Db, row: Idea) {
   if (!inMemberCatalogue(row.slug, row.editorialVisibility)) return null;
-  const pointer = await ctx.db
-    .query("editorial_public_pointers")
-    .withIndex("by_slug", (q) => q.eq("slug", row.slug))
-    .unique();
+  const pointer = await catalogueReleasePointer(ctx, row.slug);
   if (pointer || row.editorialVisibility === "live") {
     if (pointer?.state !== "released" || !pointer.releaseId || row.editorialVisibility !== "live")
       return null;
