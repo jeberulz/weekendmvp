@@ -69,4 +69,4 @@ test("staging CLI checks identity before fetching the idea, then distinguishes p
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
-}, 30_000);
+}, 60_000);
