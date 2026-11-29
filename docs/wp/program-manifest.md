@@ -171,3 +171,17 @@ Base 43721c0f includes the nine routes inventoried at a3ae45f6. The additional p
 | A–C | After the first migrated guide, review the separate AI proposal UI, generation and approved branch writes in three steps. | Validate schema and locked values, owner-only access, cost and rate controls, no persistence before approval, branch-only writes. |
 
 The operator controls merges, repository branch protection and deployment credentials. Production filesystem writes would contradict the storage rule, so the production-without-GitHub case must demonstrate refusal. A standalone integration test can separately exercise upstream local storage under an optimized build.
+
+## Owned Pain Engine replacement audit (29 November 2026)
+
+Base 0a2f9e92. The editor needs a recurring queue of defensible startup ideas, one human review session and a public WeekendMVP page. Public releases and the held idea backlog are outside this change.
+
+| Wave | Risk and boundary | Exit gate |
+| --- | --- | --- |
+| 1, input integrity | Isolate fixture reviews, persist live/fixture provenance and enforce it at the private import boundary. Retain readable historical decisions, refuse unknown provenance for new imports. | Real fixture CLI cannot create a live candidate. Approved live round-trip and negative server validation tests pass. |
+| 1, discovery and skill entry | Close Reddit per owner decision, limit discovery to public GitHub information, make the repository skill default to free discovery, document supported requests and unmet parity. | No paid-provider fallback or private repository source in default discovery. Focused tests and repository checks. |
+| 2, evidence quality | Replace generic factual prose with claim-level receipts, independent-report counting, distinct source and finding identities, corpus dedupe and a title/draft intake. | Blind review of representative drafts, repeated-source and single-report negative cases, comparison to prior skill contract. |
+| 3, editorial operations | Private recurring run queue, scheduler, signed-in review, revision-bound approvals, health-aware releases, retry reconciliation and operating metrics. | Nontechnical editor completes a staged run from intake to verified reader URL, with retry, reject, pause and stale-release drills. |
+| 4, cutover | Shadow batches, owner review and explicit production activation. Paid critics and commissioned images are optional future decisions. | Owner accepts throughput, evidence and recovery results before enabling a schedule or releasing any backlog. |
+
+Wave 1 is the implementation boundary of this audit. Hosting, schedule, release enablement and migration of historical reviews require separate verification. See docs/reviews/pain-engine-ownership.md for findings and operator acceptance criteria.
