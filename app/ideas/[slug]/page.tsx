@@ -439,6 +439,7 @@ export default async function IdeaPage({
       <>
         <JsonLd schema={buildPublicSchema(slug, resolved)} />
         <EmailGate
+          artifactHash={resolved.artifactHash}
           slug={slug}
           buildFirst={buildCta}
           intro={

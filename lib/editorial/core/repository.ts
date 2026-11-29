@@ -95,6 +95,8 @@ import {
   actorRef,
   appendAudit,
   nextId,
+  requiredAuditIds,
+  missingRollbackAudit,
   nowIso,
   simulatedSuffix,
   touch,
@@ -1466,7 +1468,7 @@ export abstract class EditorialCore implements EditorialRepository {
       }
       ids.add(check.id);
     }
-    if (this.state.env.checks.requiredCheckIds.some((id) => !ids.has(id))) {
+    if (requiredAuditIds(revision, this.state.env.checks).some((id) => !ids.has(id))) {
       return fail("INVALID_INPUT", "A required engine check is missing.");
     }
     revision.checks = checks.map((check) => ({ ...check }));
@@ -1477,7 +1479,7 @@ export abstract class EditorialCore implements EditorialRepository {
     this.record("checks.run", "succeeded", {
       ideaId: idea.id,
       revisionId,
-      detail: `Engine audit: ${failing} failing, ${warnings} warning${warnings === 1 ? "" : "s"}`,
+      detail: `Artifact audit: ${failing} failing, ${warnings} warning${warnings === 1 ? "" : "s"}`,
     });
     return ok({ checksRunAt: revision.checksRunAt });
   }
@@ -1830,16 +1832,14 @@ export abstract class EditorialCore implements EditorialRepository {
         if (!Number.isFinite(checkedAt) || this.state.clock.now() - checkedAt > 10 * 60_000 ||
             !derived.checksCurrent || derived.hashes.artifact !== hashes.artifact ||
             derived.issues.some((issue) => issue.severity === "blocker")) {
-          return fail<Result>("PRECONDITION_FAILED", "Run the current engine audit on the target revision before rollback.");
+          return fail<Result>("PRECONDITION_FAILED", "Run the current artifact audit on the target revision before rollback.");
         }
         renewed = targetRevision.checks;
       } else {
         return fail<Result>("PRECONDITION_FAILED", this.state.env.checks.unavailableReason);
       }
       const failedRequired = this.state.env.checks.externalRun
-        ? this.state.env.checks.requiredCheckIds.find((id) =>
-          !renewed.some((check) => check.id === id && check.outcome === "pass"),
-        )
+        ? missingRollbackAudit(this.state, targetRevision, hashes.artifact)
         : undefined;
       if (failedRequired) {
         return fail<Result>("PRECONDITION_FAILED", `The target revision did not pass ${failedRequired}.`);

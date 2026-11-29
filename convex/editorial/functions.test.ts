@@ -521,6 +521,40 @@ describe("supplied research in the private review workspace", () => {
     expect(await t.run(ctx => ctx.db.query("editorial_public_pointers").take(1))).toHaveLength(0);
   }, 30_000);
 
+  test("rollback audit binds the saved supplied evidence, caller and revision hash", async () => {
+    const { t, owner, customer } = await world();
+    const { revisionId, artifactHash } = value(await t.action(internal.editorial.ingest.importSuppliedDraft, {
+      reviewJson: JSON.stringify(compositionFixture()),
+    }));
+    const editor = as(t, owner);
+    const args = { revisionId, expectedArtifactHash: artifactHash };
+    expect(code(await as(t, customer).action(api.editorial.checks.run, args))).toBe("FORBIDDEN");
+    expect(code(await editor.action(api.editorial.checks.run, { ...args, expectedArtifactHash: "0".repeat(64) }))).toBe("STALE_REVIEW_TARGET");
+    value(await editor.action(api.editorial.checks.run, args));
+    const saved = await t.run(ctx => ctx.db.query("editorial_revisions")
+      .withIndex("by_key", q => q.eq("key", revisionId)).unique());
+    expect(saved?.checks).toMatchObject([{ id: "supplied-receipt-audit", outcome: "pass", evaluatedHash: artifactHash }]);
+    await t.run(async ctx => {
+      const row = saved!;
+      await ctx.db.patch(row._id, { sources: row.sources.map((source, index) =>
+        index === 0 ? { ...source, excerpt: "New wording outside the archived evidence." } : source) });
+    });
+    const { hashes } = value(await editor.query(api.editorial.reads.getRevision, {
+      ideaId: saved!.ideaId, revisionId, nowMs: Date.now(),
+    }));
+    value(await editor.action(api.editorial.checks.run, { revisionId, expectedArtifactHash: hashes.artifact }));
+    const changed = value(await editor.query(api.editorial.reads.getRevision, {
+      ideaId: saved!.ideaId, revisionId, nowMs: Date.now(),
+    }));
+    expect(changed.checks).toMatchObject([{ id: "supplied-receipt-audit", outcome: "fail" }]);
+    expect(changed.issues.some(issue => issue.id === "check:supplied-receipt-audit" && issue.severity === "blocker")).toBe(true);
+    await t.run(async ctx => {
+      const record = await ctx.db.query("editorial_supplied_research").unique();
+      await ctx.db.patch(record!._id, { recordJson: "{}" });
+    });
+    expect(code(await editor.action(api.editorial.checks.run, args))).toBe("PRECONDITION_FAILED");
+  });
+
   test("a different brief proposing the same slug recovers its own conflict receipt on retry", async () => {
     const { t } = await world();
     const input = compositionFixture();

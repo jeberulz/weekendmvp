@@ -102,13 +102,19 @@ export function publicIdeaSlug(pathname: string): string | null {
   return art?.[1] ?? null;
 }
 
-/** Next's image optimizer has a separate URL that can cache old idea art. */
-function optimizedIdeaSlug(request: NextRequest): string | null {
-  if (request.nextUrl.pathname !== "/_next/image") return null;
-  const source = request.nextUrl.searchParams.get("url");
-  if (!source?.startsWith("/image/og/idea/")) return null;
-  const pathname = source.split("?", 1)[0];
-  return /^\/image\/og\/idea\/([a-z0-9-]+)\.png$/.exec(pathname)?.[1] ?? "";
+/** The optimizer can serve a cached image without invoking its source handler. */
+function ideaArtRequest(request: NextRequest) {
+  const optimized = request.nextUrl.pathname === "/_next/image";
+  const source = optimized ? request.nextUrl.searchParams.get("url") : request.nextUrl.pathname;
+  if (!source?.startsWith("/") || source.startsWith("//")) return null;
+  const pathname = source.split(/[?#]/, 1)[0];
+  if (/^\/ideas\/[^/]+\/opengraph-image\/?$/.test(pathname)) {
+    return { dynamic: true, slug: /^\/ideas\/([a-z0-9-]+)\/opengraph-image\/?$/.exec(pathname)?.[1] ?? "" };
+  }
+  if (pathname.startsWith("/image/og/idea/")) {
+    return { dynamic: false, slug: /^\/image\/og\/idea\/([a-z0-9-]+)\.png$/.exec(pathname)?.[1] ?? "" };
+  }
+  return null;
 }
 
 async function publicIdeaDecision(slug: string): Promise<"legacy" | "released" | "removed" | null> {
@@ -558,14 +564,14 @@ export async function middleware(
   if (ideaPath && ideaPath[1] !== "today" && !/^[a-z0-9-]+$/.test(ideaPath[1])) {
     return hostRejectedResponse();
   }
-  const optimizedSlug = optimizedIdeaSlug(request);
-  if (optimizedSlug === "") return hostRejectedResponse();
-  const ideaSlug = publicIdeaSlug(request.nextUrl.pathname) ?? optimizedSlug;
+  const art = ideaArtRequest(request);
+  if (art?.slug === "") return hostRejectedResponse();
+  const ideaSlug = art?.slug ?? publicIdeaSlug(request.nextUrl.pathname);
   if (ideaSlug !== null) {
     if (isEngineDraftSlug(ideaSlug)) return hostRejectedResponse();
     const decision = await publicIdeaDecision(ideaSlug);
     if (decision === null) return publicIdeaUnavailable();
-    if (decision === "removed") return hostRejectedResponse();
+    if (decision === "removed" || (art?.dynamic && decision !== "released")) return hostRejectedResponse();
     // Convex has a small number of legitimate legacy ideas without MDX.
     // Resolve those explicitly; a missing slug must never reach the PPR page,
     // where notFound() can yield a streamed 200 shell.
@@ -578,7 +584,7 @@ export async function middleware(
         return publicIdeaUnavailable();
       }
     }
-    if ((request.nextUrl.pathname.startsWith("/image/og/idea/") || optimizedSlug !== null) && decision === "released") {
+    if (art && !art.dynamic && decision === "released") {
       return hostRejectedResponse();
     }
   }

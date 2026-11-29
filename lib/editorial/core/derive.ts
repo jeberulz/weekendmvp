@@ -34,6 +34,7 @@ import {
 import { sourceFreshness, worstFreshness } from "../domain/freshness";
 import { deriveReviewItems } from "../domain/review-items";
 import { containsNormalized, sectionsByKey, splitSections } from "../domain/structure";
+import { requiredAuditIds, SUPPLIED_RECEIPT_AUDIT } from "./state";
 import type {
   ActorRef,
   ApprovalRecord,
@@ -255,20 +256,11 @@ export async function deriveRevision(state: EditorialState, revisionId: string):
           : null,
     };
   });
-  // WP110: the engine-artifact policy can only run on engine-origin ideas
-  // (convex/editorial/checkInputs.ts refuses any other origin, and the
-  // policy needs a pinned editorial_engine_records row, which only engine
-  // submissions have). For a non-engine idea — a Pain Engine submission
-  // (origin "manual") or a legacy import — the checks are not applicable,
-  // so they are satisfied rather than blocking approval forever. Those
-  // ideas are already validated by the fail-closed server-side submission
-  // (validateAndImportPainEngine) plus the human review (verify claims,
-  // attest, approve). This is a scope fix, not a weakening of the engine
-  // path: an engine-origin idea still needs its checks to have run and be
-  // current. The single checksCurrent value flows to every gate that reads
-  // derived.checksCurrent (approval eligibility, approval validity, the
-  // release worker, the repository rollback precondition).
-  const checksApplicable = idea.origin === "engine";
+  // Supplied intake already validates new drafts. Once a rollback audit has run,
+  // its findings also participate in subsequent eligibility and activation checks.
+  const hasSuppliedAudit = revision.submissionKey?.startsWith("manual:supplied_") &&
+    revision.checks.some(check => check.id === SUPPLIED_RECEIPT_AUDIT);
+  const checksApplicable = idea.origin === "engine" || Boolean(hasSuppliedAudit);
   const checksCurrent =
     !checksApplicable || (checkViews.length > 0 && checkViews.every((check) => check.current));
 
@@ -303,7 +295,7 @@ export async function deriveRevision(state: EditorialState, revisionId: string):
   );
   const issues = deriveIssues({
     checks: checkViews,
-    requiredCheckIds: state.env.checks.requiredCheckIds,
+    requiredCheckIds: requiredAuditIds(revision, state.env.checks),
     checksCurrent,
     checksApplicable,
     missingSections,

@@ -1,0 +1,68 @@
+// Usage is in docs/wp/wp115-progress.md. Never send editor cookies to the reader.
+import assert from "node:assert/strict";
+import { parseArgs } from "node:util";
+import { load } from "cheerio";
+import { ConvexHttpClient } from "convex/browser";
+import { matchesReaderHealth, readerTarget } from "../convex/editorial/readerTarget.ts";
+import { slugSchema } from "../lib/editorial/contracts/primitives.ts";
+
+async function run() {
+  const { values } = parseArgs({ options: {
+    origin: { type: "string" }, backend: { type: "string" }, commit: { type: "string" },
+    slug: { type: "string" }, phase: { type: "string" }, hash: { type: "string" },
+  } });
+  const slug = slugSchema.parse(values.slug);
+  const released = values.phase === "released";
+  assert(released || values.phase === "private", "Use --phase private or released.");
+  assert(released ? /^[0-9a-f]{64}$/.test(values.hash ?? "") : !values.hash, "Only a released probe requires --hash.");
+  assert(/^[0-9a-f]{40}$/.test(values.commit ?? ""), "Supply the full reader commit.");
+  const site = new URL(values.origin);
+  const local = site.protocol === "http:" && ["localhost", "127.0.0.1"].includes(site.hostname);
+  assert(local || site.hostname.endsWith(".vercel.app"), "Supply a local or protected staging reader.");
+  const backend = values.backend ?? "";
+  assert(local ? /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(backend)
+    : /^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.convex\.cloud$/.test(backend), "Invalid staging backend.");
+  const target = readerTarget({
+    EDITORIAL_PUBLIC_SITE_URL: values.origin,
+    CONVEX_CLOUD_URL: backend,
+    EDITORIAL_STAGING_BACKEND_URL: local ? undefined : backend,
+    EDITORIAL_STAGING_BYPASS_SECRET: local ? undefined : process.env.EDITORIAL_STAGING_BYPASS_SECRET,
+  });
+  const get = (path) => fetch(new URL(path, target.site), {
+    headers: target.headers, redirect: "error", cache: "no-store", signal: AbortSignal.timeout(30000),
+  });
+  const health = await get("/api/editorial/reader-health");
+  assert.equal(health.status, 200, "Reader health unavailable.");
+  const identity = await health.json();
+  assert(matchesReaderHealth(identity, values.commit, target) && identity.backend === backend, "Reader commit, backend or protocol mismatch.");
+  console.log("PASS reader identity");
+  const path = "/ideas/" + slug;
+  const detail = await get(path);
+  assert.equal(detail.status, released ? 200 : 404, "Unexpected idea status.");
+  if (released) {
+    const html = load(await detail.text());
+    assert.equal(html("main[data-editorial-artifact-hash]").attr("data-editorial-artifact-hash"), values.hash, "Reader artifact mismatch.");
+  } else await detail.body?.cancel();
+  console.log("PASS anonymous detail");
+  const listing = await new ConvexHttpClient(backend, {
+    fetch: (url, init) => fetch(url, { ...init, redirect: "error", signal: AbortSignal.timeout(30000) }),
+  }).query("editorial/public:listing", {});
+  assert.equal(listing.some(row => row.slug === slug && row.state === "released"), released, "Public listing mismatch.");
+  const sitemap = await get("/sitemap.xml");
+  assert.equal(sitemap.status, 200, "Sitemap unavailable.");
+  const xml = load(await sitemap.text(), { xmlMode: true });
+  assert(xml("urlset > url > loc").length > 0, "Expected a URL sitemap.");
+  const indexed = xml("urlset > url > loc").toArray().some(el => new URL(xml(el).text()).pathname === path);
+  assert.equal(indexed, released, "Sitemap visibility mismatch.");
+  console.log("PASS public listing and sitemap");
+  const art = await get(path + "/opengraph-image");
+  assert.equal(art.status, released ? 200 : 404, "Unexpected generated image status.");
+  if (released) {
+    assert.equal(art.headers.get("content-type")?.split(";")[0], "image/png", "Expected PNG.");
+    const bytes = Buffer.from(await art.arrayBuffer());
+    assert(bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex")), "Invalid PNG.");
+  } else await art.body?.cancel();
+  console.log("PASS generated social image");
+}
+
+run().catch(error => { console.error(error.message); process.exitCode = 1; });

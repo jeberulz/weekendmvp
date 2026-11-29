@@ -110,6 +110,13 @@ describe("flag off: the rendered output is the pre-S5 output", () => {
     ).toMatchFileSnapshot("./__snapshots__/wp74-cta-flag-off/account-card.html");
   });
 
+  test("the anonymous reader exposes the exact editorial revision marker on its main element", () => {
+    const hash = "a".repeat(64);
+    const gate = EmailGate({ slug: "reader-fixture", artifactHash: hash, intro: <p>intro</p>, children: <p>preview</p> });
+    expect(gate.type).toBe("main");
+    expect(gate.props["data-editorial-artifact-hash"]).toBe(hash);
+  });
+
   test("idea page gate layout", async () => {
     const tree = EmailGate({ slug: "example-idea", intro: <p>intro</p>, children: <p>body</p> });
     await expect(JSON.stringify(describeTree(tree), null, 2)).toMatchFileSnapshot(
