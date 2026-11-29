@@ -13,6 +13,8 @@ import { JsonLd } from "@/components/primitives/JsonLd";
 import { NavExternalLink } from "@/components/primitives/NavExternalLink";
 import { Mdx, listMdxSlugs, readMdxFile } from "@/lib/mdx";
 import { isEngineDraftSlug } from "@/lib/engine-drafts";
+import { ogArtPath } from "@/lib/home/library";
+import { hasEditorialOgArt } from "@/lib/og/editorial-art";
 import { chooseIdeaBody } from "@/lib/canonical-idea-body";
 import {
   SITE,
@@ -163,10 +165,12 @@ async function resolveIdea(slug: string, token?: string | null): Promise<Resolve
       // The anonymous branch never renders this as the body.
       publicMarkdown: typeof publication.markdown === "string" ? publication.markdown : "",
       idea,
-      // A live editorial release gets the dynamic branded OG card (WP112-S2)
-      // rendered from its title, category and og accent. The static legacy
-      // OG file may describe an earlier revision, so it is not used here.
-      ogImage: `/ideas/${slug}/opengraph-image`,
+      // A live editorial release uses its Recraft-composed OG PNG when one
+      // is checked into `public/image/og/idea/<slug>.png` (WP114); otherwise
+      // it gets the dynamic branded OG card (WP112-S2) rendered from its
+      // title, category and og accent. A legacy OG file for another idea is
+      // never used here.
+      ogImage: hasEditorialOgArt(slug) ? ogArtPath(slug) : `/ideas/${slug}/opengraph-image`,
       artifactHash: publication.artifactHash,
     };
   }
