@@ -8,7 +8,17 @@ Run `ID critic-prompt` and give that file to a separate pass with no release too
 
 Run `ID review` to obtain the envelope path for private import. A hash checks revision identity. An editor still inspects every material claim and excerpt and decides whether the inference is defensible.
 
-## Editorial decisions under supplied-buyer-first-v1
+## Current drafts and card ratings
+
+New writer prompts issue version 2 drafts under `supplied-buyer-first-v2`. A saved version 1 draft keeps its schema, rendering and artifact identity when resumed or imported.
+
+Use a brief card pitch. Use the full article to trace one appointment, proof, report or other deliverable from the buyer’s current workaround through a failed case and recovery. Show whom an existing alternative already serves. Give the weekend build boundary, the economics of one sale including ongoing costs, and a pilot decision with a measurable threshold. The critic should request repair if a consequential build or buying decision is left unanswered. Word count alone is a poor test.
+
+The draft’s `scorecard` carries either a reason to withhold the ratings (`{ "status": "unscored", "reason": "…" }`) or four ratings under `"status": "rated"`. Use `opportunity`, `pain`, `timing` and `builder_confidence`. Each entry requires an integer `score` from 0 to 10, a `rationale` explaining the assessment and uncertainty, and one to four distinct `findingIds` from the research packet. Evaluate the room to win buyers, severity of the job, reason to act now and feasibility of the weekend scope respectively. A weak rating still needs evidence. Use the unscored option when a dimension lacks support and state what evidence would resolve it.
+
+The renderer links the findings in the article, records the assessments as editorial assumptions and derives card metadata from those same ratings. Leave raw `metadata.scores` absent. The critic’s six quality grades apply only to the draft review.
+
+## Editorial decisions for supplied ideas
 
 - The brief is a hypothesis. Two independent, relevant accounts of the same buyer and job can support writing about the problem. Measure lost revenue, market size, search volume or willingness to pay separately before claiming them.
 - The worked example may illustrate one buyer in a broader brief. Keep other candidates and remaining evidence gaps in the private review. A materially different buyer or product requires an editor decision.

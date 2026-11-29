@@ -284,6 +284,24 @@ describe("WP44-S5 library query", () => {
     expect(huge.items).toHaveLength(5);
   });
 
+  test("member cards show deployed editorial covers without a legacy art flag", async () => {
+    const t = convexTest(schema, modules);
+    const member = await seedUser(t, "editorial-cards@example.test");
+    const live = await seedIdea(t, { slug: "booked-once-paid-once" });
+    const missing = await seedIdea(t, { slug: "editorial-without-cover", art: true });
+    const removed = await seedIdea(t, { slug: "product-show-alternatives-place" });
+    await t.run(async ctx => {
+      await ctx.db.patch(live, { bodyMode: "convex", editorialVisibility: "live" });
+      await ctx.db.patch(missing, { bodyMode: "convex", editorialVisibility: "live" });
+      await ctx.db.patch(removed, { bodyMode: "convex", editorialVisibility: "removed" });
+    });
+
+    const cards = (await asUser(t, member).query(api.platform.ideas.library, all)).items;
+    expect(cards.find(card => card.ideaId === live)?.hasArt).toBe(true);
+    expect(cards.find(card => card.ideaId === missing)?.hasArt).toBe(false);
+    expect(cards.find(card => card.ideaId === removed)).toBeUndefined();
+  });
+
   test("cards carry art, scores and a numeric build time", async () => {
     const t = convexTest(schema, modules);
     const member = await seedUser(t, "cards@example.test");

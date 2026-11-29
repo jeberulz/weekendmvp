@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, test } from "vitest";
 import { splitSections } from "../../lib/editorial/domain/structure";
 import { measureContent } from "../../lib/editorial/domain/counts";
+import { prepareSuppliedIntake } from "../../lib/editorial/engine/supplied-submission";
 import {
   renderComposition,
   validateComposition,
@@ -45,6 +46,104 @@ describe("supplied article acceptance policy", () => {
       buyer: packet.findings[0].buyer,
       job: packet.findings[0].job,
     });
+  });
+  test("version 2 derives card values and attributed rationales from the same reviewed assessments", async () => {
+    const { packet, draft, critique } = compositionFixture();
+    const findingIds = [packet.findings[0].id];
+    const rating = {
+      score: 4,
+      rationale: "A lead already checks proofs by hand.",
+      findingIds,
+    };
+    const scorecard = {
+      status: "rated",
+      opportunity: { ...rating, score: 5 },
+      pain: { ...rating, score: 7 },
+      timing: rating,
+      builder_confidence: { ...rating, score: 8 },
+    };
+    const revision = { ...draft, version: 2, scorecard };
+    const article = renderComposition(packet, revision);
+    expect(article.metadata.scores).toEqual({
+      opportunity: 5,
+      pain: 7,
+      timing: 4,
+      builder_confidence: 8,
+    });
+    expect(article.markdown).toContain("Editorial estimates");
+    expect(article.markdown).toContain(
+      "Pain 7/10. A lead already checks proofs by hand.",
+    );
+    expect(article.markdown).toContain(packet.findings[0].url);
+    expect(article.claims.find((c) => c.id === "rating-pain")).toMatchObject({
+      kind: "assumed",
+      sourceIds: [packet.findings[0].sourceId],
+      verification: { status: "not_applicable" },
+    });
+    const intake = await prepareSuppliedIntake(
+      JSON.stringify({
+        packet,
+        draft: revision,
+        critique: { ...critique, artifactHash: article.artifactHash },
+      }),
+    );
+    const envelope = JSON.parse(intake.envelope);
+    expect(envelope.metadata.scores).toEqual(article.metadata.scores);
+    expect(envelope.claims).toContainEqual(
+      expect.objectContaining({
+        id: "rating-pain",
+        kind: "assumed",
+        sourceIds: [packet.findings[0].sourceId],
+      }),
+    );
+    expect(intake.summary.assumptions).toContain(
+      "Pain 7/10. A lead already checks proofs by hand.",
+    );
+    expect(envelope.markdown).toContain(
+      article.claims.find((c) => c.id === "rating-pain")!.anchorText,
+    );
+    expect(() => validateComposition(packet, revision, critique)).toThrow(
+      /different draft/,
+    );
+    expect(() =>
+      renderComposition(packet, {
+        ...revision,
+        scorecard: {
+          ...scorecard,
+          timing: { ...rating, findingIds: ["unknown"] },
+        },
+      }),
+    ).toThrow(/Unknown finding/);
+    expect(() =>
+      renderComposition(packet, {
+        ...revision,
+        metadata: { ...draft.metadata, scores: article.metadata.scores },
+      }),
+    ).toThrow(/raw metadata scores/);
+    expect(() =>
+      renderComposition(packet, {
+        ...revision,
+        scorecard: { ...scorecard, timing: undefined },
+      }),
+    ).toThrow();
+    const unscored = renderComposition(packet, {
+      ...revision,
+      scorecard: {
+        status: "unscored",
+        reason: "No dated trigger for changing proof software.",
+      },
+    });
+    expect(unscored.metadata.scores).toBeUndefined();
+    expect(unscored.markdown).toContain("No dated trigger");
+    expect(() =>
+      renderComposition(packet, {
+        ...draft,
+        metadata: { ...draft.metadata, scores: article.metadata.scores },
+      }),
+    ).toThrow(/raw metadata scores/);
+    const legacy = renderComposition(packet, draft);
+    expect(legacy.markdown).not.toContain("Research ratings");
+    expect(legacy.metadata.scores).toBeUndefined();
   });
   test("receipt and competitor mapping reject altered context, amount and source identity", () => {
     const { packet, draft } = compositionFixture();
@@ -99,7 +198,15 @@ describe("supplied article acceptance policy", () => {
     expect(() => writerPacket(packet)).toThrow();
   });
   test("CLI binds a persisted writer pass, targeted repair and independent critique", () => {
-    const { packet, draft, critique } = compositionFixture();
+    const { packet, draft: oldDraft, critique } = compositionFixture();
+    const draft = {
+      ...oldDraft,
+      version: 2,
+      scorecard: {
+        status: "unscored",
+        reason: "Source dates for timing are missing.",
+      },
+    };
     packet.originalText += " " + randomUUID();
     packet.id = digest(packet.originalText);
     draft.packetHash = writerPacket(packet).packetHash;
@@ -126,7 +233,27 @@ describe("supplied article acceptance policy", () => {
       );
     try {
       save("packet-00000002", packet);
-      expect(fs.existsSync(run("writer-prompt"))).toBe(true);
+      const writerPath = run("writer-prompt");
+      expect(
+        JSON.parse(fs.readFileSync(writerPath, "utf8")).schema.properties
+          .scorecard,
+      ).toBeDefined();
+      expect(() =>
+        run(
+          "draft",
+          save("obsolete", { ...oldDraft, packetHash: draft.packetHash }),
+        ),
+      ).toThrow();
+      expect(run("writer-prompt")).toBe(writerPath);
+      // Simulate a packet whose immutable writer prompt predates version 2.
+      const oldWriter = JSON.parse(fs.readFileSync(writerPath, "utf8"));
+      oldWriter.version = "supplied-buyer-first-v1";
+      oldWriter.instructions = "Previously issued instructions";
+      fs.writeFileSync(writerPath, JSON.stringify(oldWriter));
+      expect(run("writer-prompt")).toBe(writerPath);
+      expect(JSON.parse(fs.readFileSync(writerPath, "utf8")).instructions).toBe(
+        oldWriter.instructions,
+      );
       const first = run("draft", save("writer", draft));
       expect(fs.existsSync(run("critic-prompt"))).toBe(true);
       const repair = {
