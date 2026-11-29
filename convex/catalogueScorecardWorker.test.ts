@@ -51,7 +51,8 @@ test("the hosted route gates the deployment, authenticates before dispatch and b
   const fixtureKey = { ...await exportJWK(keys.publicKey), kid: "fixture" };
   let paidRequests = 0;
   vi.stubGlobal("fetch", vi.fn(async (resource: string, init?: RequestInit) => {
-    if (resource === "https://api.openai.com/v1/responses") {
+    if (init?.method === "POST") {
+      expect(new URL(resource).pathname).toBe("/v1/responses");
       expect(JSON.parse(init?.body as string).model).toBe(SYNTHESIS_MODEL);
       paidRequests++;
       return Response.json({ output_text: "fixture" });
