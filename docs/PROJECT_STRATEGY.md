@@ -124,3 +124,7 @@ Reserved 2026-11-05 by owner ruling D14 (`docs/wp/RULINGS.md`). Manifest: `docs/
 - WP38-min gates WP31 production activation. Full WP38 editorial/compiler surfaces remain required for Wave 5 (WP32–WP36).
 - WP33-WP36 may proceed in parallel after WP32 freezes the engine record/eval API and WP38's admin seam is available. WP37 alone owns MCP configs and the final default/credential switch.
 - The detailed risk, file boundaries, owner rulings, and gates in `docs/wp/program-manifest.md` are binding unless the owner adopts `docs/wp/v1-scope-cut.md` via a ruling.
+
+### Supplied idea publishing
+
+WP115 implements the dependency-ordered slices in docs/plans/idea-engine/publish-idea-build-design.md. See docs/wp/wp115-stories.md and docs/wp/wp115-progress.md.
