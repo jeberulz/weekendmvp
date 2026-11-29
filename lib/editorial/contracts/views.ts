@@ -294,7 +294,24 @@ export type ReleaseView = {
   availableActions: ReleaseAction[];
 };
 
+export type SuppliedResearch = {
+  originalText: string;
+  gaps: string[];
+  assumptions: string[];
+  contraryEvidence: string[];
+  critique: string[];
+};
+
 export type IdeaDetail = {
+  suppliedResearch?: SuppliedResearch & {
+    revisionId: string;
+    artifactHash: string;
+    findings: {
+      id: string; sourceId: string; excerpt: string; context: string; kind: string;
+      buyer: string; job: string; url: string; retrievedAt: string; usedIn: string[];
+    }[];
+    sourceOutcomes: { url: string; status: string; reason: string | null }[];
+  };
   idea: IdeaListItem;
   revisions: RevisionSummary[];
   releases: ReleaseView[];

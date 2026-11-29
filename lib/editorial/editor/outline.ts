@@ -21,7 +21,13 @@ export type OutlineEntry = {
 /** Headings come from the live editor text; review status from the saved revision. */
 export function buildOutline(markdown: string, saved: readonly SectionView[]): OutlineEntry[] {
   const blocks = splitSections(markdown).blocks;
-  return SECTION_DEFINITIONS.map((definition) => {
+  const marketOptional =
+    saved.length === SECTION_DEFINITIONS.length - 1 &&
+    !saved.some((section) => section.key === "market");
+  const expected = SECTION_DEFINITIONS.filter((section) =>
+    section.key !== "market" || !marketOptional || blocks.some((block) => block.key === "market"),
+  );
+  return expected.map((definition) => {
     const block = blocks.find((candidate) => candidate.key === definition.key) ?? null;
     const view = saved.find((section) => section.key === definition.key) ?? null;
     return {

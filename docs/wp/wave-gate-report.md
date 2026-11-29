@@ -220,3 +220,7 @@ Audit base `0a2f9e92`. Code through `63d09c92`. Independent manifest review pass
 - Across all 16 standard test groups, 7,487 tests passed across runs. The single uninterrupted command exceeded a five-second timeout in a crew launch test. The full Convex group passed with two workers and a 20-second timeout; that launch file also passed all 40 tests in isolation at the original timeout. The remaining script groups passed. The focused engine, private validator and ingest run passed 102 tests.
 - The initial server-trace gate found editorial thumbnails in the sitemap bundle. The route-specific packaging repair passed a fresh build, 19 sitemap tests and all three server trace checks. The sitemap now includes the 231 canonical idea documents and manifest with zero thumbnail PNGs. Listing and detail traces retain their 187 thumbnails.
 - Feature scope remains private discovery and preparation. Production editorial activation, unattended scheduling and the held backlog were not exercised. The subsequent staging gate requires a signed-in editor to prove the full journey.
+
+### WP115 supplied-idea pilot
+
+Interactive private intake, evidence decision, writer, repair, critique and authenticated private preview exercised on an isolated local stack. Findings and outstanding owner and protected staging gates are in wp115-progress.md. Managed release gate remains open.

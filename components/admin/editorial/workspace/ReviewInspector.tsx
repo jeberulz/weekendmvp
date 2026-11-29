@@ -183,7 +183,7 @@ export function ReviewInspector({
             onPrepare={(revisionId) =>
               attempt(
                 prepareReleaseAction({ revisionId, expectedLiveReleaseId: liveRelease?.id ?? null, idempotencyKey: newKey() }),
-                refreshed("Preparing the preview (simulated)."),
+                refreshed(publishing.simulated ? "Preparing the preview (simulated)." : "Preparing the preview."),
               )
             }
             onPublish={(release: ReleaseView) =>
@@ -195,7 +195,7 @@ export function ReviewInspector({
                       approvalId: release.approvalId,
                       idempotencyKey: newKey(),
                     }),
-                    refreshed(`Release of v${release.revisionNumber} requested (simulated).`),
+                    refreshed(`Release of v${release.revisionNumber} requested${publishing.simulated ? " (simulated)" : ""}.`),
                   )
                 : Promise.resolve("This release has no approval to publish.")
             }
@@ -205,7 +205,7 @@ export function ReviewInspector({
             onRetry={(release) =>
               attempt(
                 retryReleaseAction({ releaseId: release.id, expectedState: release.state, idempotencyKey: newKey() }),
-                refreshed("Release retried (simulated)."),
+                refreshed(publishing.simulated ? "Release retried (simulated)." : "Release retried."),
               )
             }
             onReconcile={(release) => attempt(reconcileReleaseAction({ releaseId: release.id }), refreshed("Release reconciled."))}
@@ -219,7 +219,7 @@ export function ReviewInspector({
                       reason,
                       idempotencyKey: newKey(),
                     }),
-                    refreshed(`Rollback to v${target.revisionNumber} requested (simulated).`),
+                    refreshed(`Rollback to v${target.revisionNumber} requested${publishing.simulated ? " (simulated)" : ""}.`),
                   )
                 : Promise.resolve("Nothing is live to roll back.")
             }

@@ -1,0 +1,164 @@
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { describe, expect, test } from "vitest";
+import { splitSections } from "../../lib/editorial/domain/structure";
+import { measureContent } from "../../lib/editorial/domain/counts";
+import {
+  renderComposition,
+  validateComposition,
+  writerPacket,
+} from "../../lib/pain-engine/composition";
+import { compositionFixture } from "./fixtures/supplied-composition";
+import { digest } from "../../lib/pain-engine/supplied";
+
+describe("supplied article acceptance policy", () => {
+  test("reader sections and prompts round-trip with no invented market measurements or price", () => {
+    const { packet, draft, critique } = compositionFixture();
+    const article = validateComposition(packet, draft, critique);
+    expect(splitSections(article.markdown).blocks.map((s) => s.key)).toEqual([
+      "problem",
+      "solution",
+      "competition",
+      "business-model",
+      "tech-stack",
+      "prompts",
+      "sources",
+    ]);
+    expect(measureContent(article.markdown).prompts).toBe(4);
+    expect(article.markdown).toContain("Price unverified.");
+    expect(article.markdown).toContain("$42 per shop per month.");
+    expect(article.markdown).toContain(
+      "Proposed test price: $20 per shop per month",
+    );
+    expect(
+      article.sources.every((s) => s.verification.status === "unverified"),
+    ).toBe(true);
+    expect(article.contraryEvidence).toHaveLength(1);
+    const paraphrase = {
+      ...draft,
+      buyer: "A different recipient",
+      job: "A different workflow",
+    };
+    expect(renderComposition(packet, paraphrase)).toMatchObject({
+      buyer: packet.findings[0].buyer,
+      job: packet.findings[0].job,
+    });
+  });
+  test("receipt and competitor mapping reject altered context, amount and source identity", () => {
+    const { packet, draft } = compositionFixture();
+    draft.competitors[0].positioning = "It costs $24 per year.";
+    expect(() => renderComposition(packet, draft)).toThrow(/figures/);
+    draft.competitors[0].positioning = "Compare the two.";
+    draft.competitors[0].featureFindingId = "forged";
+    expect(() => renderComposition(packet, draft)).toThrow(/Unknown finding/);
+    packet.findings[0].context = "Unsupported text";
+    expect(() => writerPacket(packet)).toThrow(/context/);
+  });
+  test("workflow nouns, the article rubric and hash pin can independently block promotion", () => {
+    const { packet, draft, critique } = compositionFixture();
+    critique.artifactHash = "0".repeat(64);
+    expect(() => validateComposition(packet, draft, critique)).toThrow(
+      /different draft/,
+    );
+    critique.artifactHash = renderComposition(packet, draft).artifactHash;
+    critique.scores.evidence = 1;
+    expect(() => validateComposition(packet, draft, critique)).toThrow(/hold/);
+    draft.prompts[1].text =
+      "Create a dashboard to run tasks.\nDone when: results appear.";
+    expect(() => renderComposition(packet, draft)).toThrow(/domain terms/);
+  });
+  test("the opening cannot substitute two copies of a single report for the independent packet evidence", () => {
+    const { packet, draft } = compositionFixture();
+    const original = packet.findings[0];
+    const url = "https://syndication.example.org/press";
+    const source = { ...packet.sources[0], url, id: digest(url) };
+    packet.sources.push(source);
+    const copy = {
+      ...original,
+      url,
+      sourceId: source.id,
+      id: digest(source.id + "\n" + original.excerpt),
+      independenceGroup: "mirror",
+    };
+    packet.findings.push(copy);
+    draft.problem[1] = { kind: "observation", findingId: copy.id };
+    draft.packetHash = writerPacket(packet).packetHash;
+    expect(() => renderComposition(packet, draft)).toThrow(
+      /Opening needs two independent/,
+    );
+  });
+  test("independent reports, duplicate decisions and decisive outages stop drafts", () => {
+    const { packet } = compositionFixture();
+    packet.findings[1].independenceGroup = packet.findings[0].independenceGroup;
+    expect(() => writerPacket(packet)).toThrow(/independent/);
+    packet.sources[1].status = "unavailable";
+    expect(() => writerPacket(packet)).toThrow(/retrieved source/);
+    packet.decision.status = "possible-duplicate";
+    expect(() => writerPacket(packet)).toThrow();
+  });
+  test("CLI binds a persisted writer pass, targeted repair and independent critique", () => {
+    const { packet, draft, critique } = compositionFixture();
+    packet.originalText += " " + randomUUID();
+    packet.id = digest(packet.originalText);
+    draft.packetHash = writerPacket(packet).packetHash;
+    const dir = path.join(process.cwd(), "tmp/pain-engine/supplied", packet.id);
+    fs.mkdirSync(dir, { recursive: true });
+    const save = (name: string, object: unknown) => {
+      const file = path.join(dir, name + ".json");
+      fs.writeFileSync(file, JSON.stringify(object));
+      return file;
+    };
+    const run = (...args: string[]) =>
+      JSON.parse(
+        execFileSync(
+          process.execPath,
+          [
+            "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+            "--experimental-strip-types",
+            "scripts/pain-engine-compose.mjs",
+            packet.id,
+            ...args,
+          ],
+          { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+        ),
+      );
+    try {
+      save("packet-00000002", packet);
+      expect(fs.existsSync(run("writer-prompt"))).toBe(true);
+      const first = run("draft", save("writer", draft));
+      expect(fs.existsSync(run("critic-prompt"))).toBe(true);
+      const repair = {
+        ...critique,
+        artifactHash: first.artifactHash,
+        verdict: "repair",
+        objections: [
+          {
+            severity: "blocking",
+            location: "pricing",
+            findingId: null,
+            reason: "Pilot needs a time limit.",
+            change: "Specify the pilot duration.",
+          },
+        ],
+      };
+      run("critique", save("first-critique", repair));
+      expect(() => run("review")).toThrow();
+      draft.pricing.test += " Revisit the choice after a week.";
+      const second = run("draft", save("repair", draft));
+      expect(second.artifactHash).not.toBe(first.artifactHash);
+      critique.artifactHash = second.artifactHash;
+      run("critique", save("final-critique", critique));
+      const imported = JSON.parse(fs.readFileSync(run("review").file, "utf8"));
+      expect(
+        validateComposition(imported.packet, imported.draft, imported.critique)
+          .artifactHash,
+      ).toBe(second.artifactHash);
+      draft.title += " again";
+      expect(() => run("draft", save("third", draft))).toThrow();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }, 30000);
+});

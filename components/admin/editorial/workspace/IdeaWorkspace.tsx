@@ -376,6 +376,7 @@ export function IdeaWorkspace({
 
   /* Title bar actions -------------------------------------------------- */
   const lifecycle = useLifecycleControls({
+    simulated: publishing.simulated,
     detail,
     view,
     unsaved,
@@ -505,6 +506,7 @@ export function IdeaWorkspace({
         onShowConflict={() => focusSoon("#conflict-panel")}
       />
 
+      {detail.suppliedResearch && <SuppliedResearchPanel research={detail.suppliedResearch} artifactHash={view.hashes.artifact} />}
       <WorkspaceBanners detail={detail} view={view} notice={notice} commandError={state.conflict ? null : commandError} />
       {detail.releases.some((release) => release.simulated && WORKER_STATES.has(release.state)) ? (
         <div className="px-4 pt-4 sm:px-6">
@@ -845,5 +847,52 @@ function WorkspaceBanners({
         </ul>
       ) : null}
     </div>
+  );
+}
+
+function SuppliedResearchPanel({ research, artifactHash }: {
+  research: NonNullable<IdeaDetail["suppliedResearch"]>;
+  artifactHash: string;
+}) {
+  const groups = [
+    ["Contrary evidence", research.contraryEvidence],
+    ["Assumptions", research.assumptions],
+    ["Evidence gaps", research.gaps],
+    ["Critic findings", research.critique],
+  ] as const;
+  return (
+    <details className="mx-4 mt-3 rounded-md border border-(--ed-border) p-3 text-sm sm:mx-6">
+      <summary className="cursor-pointer font-semibold">Research behind the submitted draft</summary>
+      <p className="mt-3 whitespace-pre-wrap">{research.originalText}</p>
+      {artifactHash !== research.artifactHash && <p className="mt-2">The current revision differs from the submitted research artifact.</p>}
+      {research.findings?.length > 0 && (
+        <section className="mt-3">
+          <h3 className="font-medium">Source passages</h3>
+          {research.findings.map(finding => (
+            <details key={finding.id} className="mt-2 rounded border border-(--ed-border) p-2">
+              <summary className="cursor-pointer">{finding.usedIn.join(", ") || finding.kind} · {finding.excerpt}</summary>
+              <blockquote className="my-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{finding.context}</blockquote>
+              <p>{finding.buyer} · {finding.job}</p>
+              <a className="underline" href={finding.url} target="_blank" rel="noreferrer">{new URL(finding.url).hostname}</a>
+              {" · Retrieved "}{finding.retrievedAt.slice(0, 10)}
+            </details>
+          ))}
+        </section>
+      )}
+      {research.sourceOutcomes?.length > 0 && (
+        <section className="mt-3">
+          <h3 className="font-medium">Source collection outcomes</h3>
+          <ul>{research.sourceOutcomes.map(source => (
+            <li key={source.url}><a className="break-all underline" href={source.url} target="_blank" rel="noreferrer">{source.url}</a> · {source.status}{source.reason && " · " + source.reason}</li>
+          ))}</ul>
+        </section>
+      )}
+      {groups.map(([label, items]) => items.length > 0 && (
+        <div key={label} className="mt-3">
+          <h3 className="font-medium">{label}</h3>
+          <ul className="list-disc pl-5">{items.map((item, i) => <li key={i}>{item}</li>)}</ul>
+        </div>
+      ))}
+    </details>
   );
 }

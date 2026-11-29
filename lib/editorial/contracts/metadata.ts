@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import { EDITORIAL_LIMITS as L } from "./limits";
-import { singleLineText } from "./primitives";
+import { EDITORIAL_LIMITS as L } from "./limits.ts";
+import { singleLineText } from "./primitives.ts";
 import {
   AUDIENCE_SLUGS,
   BUILD_TIME_VALUES,
@@ -11,7 +11,7 @@ import {
   MIN_TOOLS,
   REVENUE_GOAL_SLUGS,
   TOOL_SLUGS,
-} from "./taxonomy";
+} from "./taxonomy.ts";
 
 function uniqueArray<T extends z.ZodType<string>>(item: T, min: number, max: number, label: string) {
   return z
