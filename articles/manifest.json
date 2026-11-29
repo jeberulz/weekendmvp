@@ -1211,6 +1211,66 @@
         "accent": "mint",
         "status": "ready"
       }
+    },
+    {
+      "slug": "base44-vs-lovable",
+      "title": "Base44 vs Lovable for a Client Portal",
+      "description": "Compare Base44 and Lovable on one client portal brief. Check sign-in, access to client records, approval history, and what your customer takes over at handoff.",
+      "wordCount": 822,
+      "readMinutes": 4,
+      "og": {
+        "subject": "A project folder with two lavender divider tabs on a dark desk, close-up photograph with shallow focus, no readable lettering",
+        "accent": "lavender",
+        "status": "ready"
+      }
+    },
+    {
+      "slug": "concierge-mvp-first-customer",
+      "title": "How to Run a Concierge MVP With Your First Customer",
+      "description": "Run a concierge MVP with one customer, a real deadline and a delivery log. Learn how to price the first run, handle exceptions and choose what to automate.",
+      "wordCount": 849,
+      "readMinutes": 4,
+      "og": {
+        "subject": "An open order book with one folded corner under a mint desk light, close-up photograph with shallow focus, no readable lettering",
+        "accent": "mint",
+        "status": "ready"
+      }
+    },
+    {
+      "slug": "design-csv-import-b2b",
+      "title": "How to Design a CSV Import for Your First B2B Users",
+      "description": "Design a CSV import for B2B onboarding. Walk a sample file through column mapping, preserve leading zeros, and let customers fix failed rows without duplicates.",
+      "wordCount": 1034,
+      "readMinutes": 5,
+      "og": {
+        "subject": "A printed grid on a dark desk with one misaligned row circled in lavender pencil, close-up photograph with shallow focus, no readable lettering",
+        "accent": "lavender",
+        "status": "ready"
+      }
+    },
+    {
+      "slug": "lovable-seo-guide",
+      "title": "Lovable SEO: How to Check Whether Google Can Read Your App",
+      "description": "Use Google Search Console to see what Google can read on a published Lovable page. Diagnose a blank render, a login redirect, or an unexpected canonical URL.",
+      "wordCount": 808,
+      "readMinutes": 4,
+      "og": {
+        "subject": "A magnifying glass over a line on a dark index card under mint light, close-up photograph with shallow focus, no readable lettering",
+        "accent": "mint",
+        "status": "ready"
+      }
+    },
+    {
+      "slug": "scope-paid-saas-pilot",
+      "title": "How to Scope a Paid SaaS Pilot",
+      "description": "Scope a paid SaaS pilot with one buyer, a fixed fee, a measurable acceptance test and a decision date. Adapt a worked brief for your first business customer.",
+      "wordCount": 884,
+      "readMinutes": 4,
+      "og": {
+        "subject": "A folded pilot brief on a dark desk with a small lime paper clip, close-up photograph with shallow focus, no readable lettering",
+        "accent": "lime",
+        "status": "ready"
+      }
     }
   ]
 }

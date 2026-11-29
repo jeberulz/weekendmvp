@@ -135,6 +135,12 @@ const AUDIENCE_PAGES: Record<string, AudiencePage> = {
           "You know what developers need because you live it daily. Build tools you'd actually use.",
       },
     ],
+    articleLinks: [
+      {
+        href: "/articles/design-csv-import-b2b",
+        label: "Design a CSV import for your first B2B users →",
+      },
+    ],
     resources: [
       {
         title: "Indie Hackers",
@@ -370,6 +376,14 @@ const AUDIENCE_PAGES: Record<string, AudiencePage> = {
       },
     ],
     articleLinks: [
+      {
+        href: "/articles/scope-paid-saas-pilot",
+        label: "Scope a paid SaaS pilot →",
+      },
+      {
+        href: "/articles/concierge-mvp-first-customer",
+        label: "Run a concierge MVP with your first customer →",
+      },
       {
         href: "/articles/programs-solo-founders-idea-to-mvp",
         label: "What programs help solo founders go from idea to MVP? →",

@@ -707,6 +707,14 @@ const TOOL_PAGES: Record<string, ToolPage> = {
     },
     articleLinks: [
       {
+        href: "/articles/base44-vs-lovable",
+        label: "Compare Base44 and Lovable for a client portal →",
+      },
+      {
+        href: "/articles/lovable-seo-guide",
+        label: "Check whether Google can read your Lovable app →",
+      },
+      {
         href: "/articles/how-lovable-credits-work",
         label: "How Lovable credits work (and how to stop burning them) →",
       },
