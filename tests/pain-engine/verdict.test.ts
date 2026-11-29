@@ -146,7 +146,7 @@ describe("writer — ideabrowser-inspired sections", () => {
     // no prices — no "no evidence-backed ladder to show" line in the copy.
     expect(draft.mdx).not.toContain("### Value ladder");
     expect(draft.mdx).not.toContain("No real prices were found in the reports");
-    expect(draft.mdx).toContain("Manual work — no status-quo tool was named");
+    expect(draft.mdx).toContain("Ask users which alternative they use today.");
     expect(draft.gaps.join(" ")).toContain("value ladder");
   });
 
@@ -165,7 +165,7 @@ describe("writer — ideabrowser-inspired sections", () => {
     );
     expect(pricedDraft.statusQuoCompetitor).toBe("Notion");
     expect(pricedDraft.mdx).toContain("$79 per month");
-    expect(pricedDraft.mdx).toContain("status quo to beat");
+    expect(pricedDraft.mdx).toContain("A source mentions Notion.");
     expect(pricedDraft.mdx).toContain("Notion");
   });
 
@@ -175,9 +175,4 @@ describe("writer — ideabrowser-inspired sections", () => {
     expect(scores.opportunity).toBe(draft.scorecard.opportunity);
   });
 
-  it("still meets the 2,200-word deep target with the new sections", () => {
-    const words = draft.mdx.split(/\s+/).filter(Boolean).length;
-    expect(words).toBeGreaterThanOrEqual(2200);
-    expect(draft.manifestRow.researchLevel).toBe("deep");
-  });
 });

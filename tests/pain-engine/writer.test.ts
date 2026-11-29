@@ -2,7 +2,7 @@ import { compile } from "@mdx-js/mdx";
 import { describe, expect, it } from "vitest";
 
 import { clusterFindings } from "../../lib/pain-engine/cluster";
-import { WRITER_WORD_TARGET, writeDraft } from "../../lib/pain-engine/writer";
+import { writeDraft } from "../../lib/pain-engine/writer";
 import type { PainFinding } from "../../lib/pain-engine/types";
 
 const CANONICAL_HEADINGS = [
@@ -97,15 +97,36 @@ describe("writeDraft — house MDX format", () => {
     expect(draft.mdx).not.toContain("hypothesis to test");
   });
 
-  it("meets the 2,200-word deep target and reports it in the manifest row", () => {
+  it("reports word count as an editorial measurement", () => {
     const words = draft.mdx.split(/\s+/).filter(Boolean).length;
-    expect(words).toBeGreaterThanOrEqual(WRITER_WORD_TARGET);
     expect(draft.manifestRow.provenance).toMatchObject({
       wordCount: words,
       researchMode: "pain-engine",
       auditPassed: false,
     });
-    expect(draft.manifestRow.researchLevel).toBe("deep");
+    expect(draft.manifestRow.researchLevel).toBe("standard");
+  });
+
+  it("distinguishes one unendorsed report from corroborated demand, regardless of length", () => {
+    const evidence = {
+      ...findings()[0], title: "A broken button", text: "My button broke. ".repeat(800),
+      quote: "My button broke.", agreementCount: 0,
+    };
+    const [cluster] = clusterFindings([evidence]);
+    const single = writeDraft(cluster);
+    expect(single.mdx).toContain("1 report from 1 platform");
+    expect(single.mdx).toContain("Recorded interactions: 0");
+    expect(single.mdx).not.toMatch(/different people|recurring:|repeated complaints|reports agree|coping with spreadsheets|pain is live/i);
+    expect(single.manifestRow.researchLevel).toBe("standard");
+  });
+
+  it("counts multiple reports on one platform without asserting independence", () => {
+    const second = { ...findings()[0], url: "https://example.org/another-report" };
+    const [cluster] = clusterFindings([findings()[0], second]);
+    const samePlatform = writeDraft(cluster);
+    expect(samePlatform.mdx).toContain("2 reports from 1 platform");
+    expect(samePlatform.mdx).toContain(second.url);
+    expect(samePlatform.mdx).not.toMatch(/different people|different source|unconnected|independently|repeated complaints/i);
   });
 
   it("builds a manifest row in the exact manifest shape", () => {

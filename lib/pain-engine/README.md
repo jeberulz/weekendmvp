@@ -60,19 +60,17 @@ Studied from the published pages before writing the writer
   Research, Competitive Landscape, Business Model, Recommended Tech Stack,
   AI Prompts to Build This, Sources.
 - **`**How it works:**` numbered list** under The Solution (feeds HowTo JSON-LD).
-- **Quotes** inline with links, plus blockquotes with source links.
-- **Word target ≥ 2,200 body words** — the deep bar for published engine
-  pages (`MIN_DEEP_BODY_WORDS = 2200`, `MIN_BODY_WORDS = 800`,
-  `MIN_SOURCE_LINKS = 2` in `scripts/lib/idea-sections.mjs` /
-  `scripts/lib/idea-quality.mjs`). The writer aims for it; the review
-  record reports the actual count.
+- Source accounts link directly to the finding. The writer reports the number
+  of collected reports, platforms and recorded interactions. Designers can
+  use these observations to propose a workflow and test it with a buyer.
+- The writer records actual word count for editing. All generated drafts
+  start with standard research depth. A long article can still have one source.
 - **Manifest row** in the exact `ideas/manifest.json` shape: `slug`, `title`,
   `category` (allowlist), `description`, `buildTime` (allowlist), `revenueGoal`
   (allowlist), `applicationCategory`, `tools` (≥2, allowlist), `audiences`
   (≥2, allowlist), `source: "pain-engine:{slug}"`, `scores` (opportunity /
   pain / timing / builder_confidence, 1–10), `og` (`subject`, `accent`,
-  `status: "draft"`), `researchLevel` (`deep` when ≥ 2,200 words, else
-  `standard`), `provenance` (`researchCalls`, `citations`, `wordCount`,
+  `status: "draft"`), `researchLevel` (`standard`), `provenance` (`researchCalls`, `citations`, `wordCount`,
   `auditPassed: false`, `publishNotes`, `researchMode: "pain-engine"`),
   `highlights.problemQuote` (≤ 190 chars, only when a real quote exists).
 - **Page rendering:** `app/ideas/[slug]/page.tsx` renders the MDX file plus
@@ -91,10 +89,10 @@ H3 subsection, or onto fields in the review record.
 | Ideabrowser element | Adopted as |
 |---|---|
 | IB Index composite + four score dials (Opportunity / Problem / Feasibility / Why Now, /10 with word labels) | `Scorecard` on the cluster and draft (`lib/pain-engine/cluster.ts` `scorecardForCluster`): composite = cluster total / 10; Opportunity = frequency, Problem = intensity, Feasibility = buildability, Why Now = report recency + workaround spend; labels Strong / Good / Weak / Poor. Rendered as `### Scorecard` under Market Research; reasoning visible in the review record. Manifest `timing` now maps to the Why Now dial. |
-| Keyword trend chart (volume + growth %, "data usually lags 1-2 months") + dated market figures | Market Research states the reports' date range and that search-volume data lags 1–2 months; keyword volume/growth and market size are shown only when the evidence contains them — otherwise the draft says so plainly and lists it in `gaps` / "What is NOT proven". No keyword data is invented. |
+| Keyword trend chart (volume + growth %, "data usually lags 1-2 months") + dated market figures | Market Research shows the available report dates. The editor receives gaps for unverified market and search estimates. |
 | Value ladder with real prices (free lead magnet → $500 setup → $79/mo) | `### Value ladder` under Business Model, built ONLY from prices actually written in the evidence (`extractPrices`). When none are found the section says so and the tiers stay labelled proposals to test. |
-| "What it demands" (time to first revenue, capital, difficulty) + named status-quo competitor + Biggest Risk | `### What it demands` under Business Model: time to first revenue, capital, difficulty (inverted from buildability) — all labelled planning assumptions — plus the status-quo competitor named in the evidence (`alternative to X` / `switching from X`, else "manual work") and the single biggest risk, picked deterministically from the evidence (unproven willingness to pay / thin evidence / single source / distribution). |
-| "What is NOT proven" caveat (e.g. no paid pilot / renewal evidence) | `### What is NOT proven` under Market Research on **every** draft: paid-pilot evidence, keyword volume/growth, market size, competitor pricing, plus breadth and value-ladder gaps when they apply. Each item names the test that would close it. |
+| "What it demands" (time to first revenue, capital, difficulty) + named status-quo competitor + Biggest Risk | `### What it demands` under Business Model: time to first revenue, capital, difficulty (inverted from buildability) — all labelled planning assumptions — plus the status-quo competitor named in the evidence (`alternative to X` / `switching from X`, otherwise ask users about their current alternative) and the single biggest risk, picked deterministically from the evidence (unproven willingness to pay / thin evidence / single source / distribution). |
+| "What is NOT proven" caveat (e.g. no paid pilot / renewal evidence) | The review record lists: paid-pilot evidence, keyword volume/growth, market size, competitor pricing, plus breadth and value-ladder gaps when they apply. Each item names the test that would close it. |
 | Community Signals counts by platform | `### Community signals` under Sources, and `communitySignals` on the draft: reports + total agreement per source platform. Counts are reports found, not audience sizes. |
 | Verdict that CAN be no (BUILD / PIVOT / PASS); Roast = four critics | `Scorecard.verdict`: BUILD (composite ≥ 7, ≥ 3 reports, real quote), PASS (composite < 5, or a single report with no quote), PIVOT otherwise. The verdict and its rationale are in the review record and the draft; a PASS draft still lands in the queue for the human to confirm — the verdict advises, the human decides. The four-critic roast was **not** adopted (no LLM in Phase 1; the reviewer plays that role). |
 
