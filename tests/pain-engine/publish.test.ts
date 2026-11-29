@@ -56,6 +56,7 @@ function approvedRecord(patch?: (record: ReviewRecord) => void): ReviewRecord {
   const [cluster] = clusterFindings(findings());
   const draft = writeDraft(cluster);
   const record: ReviewRecord = {
+    mode: "live",
     slug: draft.slug,
     status: "approved",
     createdAt: "2026-11-24T11:00:00.000Z",

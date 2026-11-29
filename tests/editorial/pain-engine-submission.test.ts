@@ -31,7 +31,19 @@ function buildArtifacts(record: ReturnType<typeof buildApprovedFixtureRecord>) {
 }
 
 describe("validatePainEngineSubmission", () => {
-  test("accepts a valid approved fixture record", () => {
+  test.each(["fixture", undefined] as const)("refuses %s provenance at both submission boundaries", (mode) => {
+    const record = buildApprovedFixtureRecord();
+    const artifacts = buildArtifacts(record);
+    if (mode === undefined) delete record.mode;
+    else record.mode = mode;
+    expect(() => buildSubmission(record)).toThrow(/requires a live Pain Engine run/);
+    expect(() => validatePainEngineSubmission({
+      ...artifacts,
+      recordJson: canonicalJson(record),
+    })).toThrow(/requires a live Pain Engine run/);
+  });
+
+  test("accepts a valid approved live record", () => {
     const artifacts = buildArtifacts(buildApprovedFixtureRecord());
     const validated = validatePainEngineSubmission(artifacts);
     expect(validated.envelope.producer).toBe("pain-engine");

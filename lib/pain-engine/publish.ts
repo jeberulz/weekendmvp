@@ -750,6 +750,9 @@ export function buildSubmission(
       `Refusing to submit ${record.slug}: already submitted (submission ${record.submission.submissionId}).`,
     );
   }
+  if (record.mode !== "live") {
+    throw new Error("Editorial submission requires a live Pain Engine run. Fixture and legacy records cannot be submitted. Run live discovery for fresh evidence.");
+  }
   // Resolve the effective overrides: freshly passed flags win; otherwise a
   // previously recorded override from an earlier bridge run still applies
   // (the draft's raw title must not resurface just because --title was not
@@ -852,7 +855,7 @@ export function buildSubmission(
     contractVersion: PAIN_ENGINE_SUBMISSION_CONTRACT_VERSION,
     submissionId: `pe_${recordHash.slice(0, 32)}`,
     producer: PAIN_ENGINE_PRODUCER,
-    mode: "live",
+    mode: record.mode,
     engineRunId: null,
     engineContractVersion: PAIN_ENGINE_SUBMISSION_CONTRACT_VERSION,
     artifactHash,

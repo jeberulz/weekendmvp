@@ -210,6 +210,8 @@ export interface EditorialSubmissionMarker {
 
 /** One record in the single-approval review queue. */
 export interface ReviewRecord {
+  /** Absent on legacy records. Only explicitly live records may enter editorial. */
+  mode?: "live" | "fixture";
   slug: string;
   status: "pending" | "approved" | "rejected";
   createdAt: string;
