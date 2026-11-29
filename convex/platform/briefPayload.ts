@@ -1,5 +1,6 @@
 import { ConvexError, v, type Infer } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
+import { withCurrentRatings } from "../currentRatings";
 import { assertGeneratedDocumentBody } from "./validators";
 
 export const briefInputValidator = v.object({
@@ -107,8 +108,9 @@ export function briefDisplayTitle(input: BriefInput): string {
 }
 
 export function repositorySnapshot(
-  idea: Doc<"ideas">,
+  row: Doc<"ideas">,
 ): RepositorySourceSnapshot {
+  const idea = withCurrentRatings(row);
   return {
     ideaId: idea._id,
     slug: idea.slug,

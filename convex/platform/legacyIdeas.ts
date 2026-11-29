@@ -6,6 +6,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { mutation, query, type QueryCtx } from "../_generated/server";
 import { PLATFORM_AUTH_ERROR, requireCurrentPlatformUser, requireCurrentPlatformUserForMutation } from "./authz";
+import { meanScore } from "./ideaCards";
 import { excludeUnlistedIdeas } from "./catalogPolicy";
 import {
   intentFlagValidator,
@@ -85,17 +86,6 @@ type ExploreSort = "recommended" | "newest" | "score";
 const AFFINITY_INTENT_LIMIT = 48;
 const MAX_AFFINITY_BOOST = 0.5;
 
-function canonicalScore(idea: Doc<"ideas">): number | null {
-  if (idea.scores === undefined) return null;
-  const values = [
-    idea.scores.opportunity,
-    idea.scores.pain,
-    idea.scores.timing,
-    idea.scores.builder_confidence,
-  ];
-  return values.reduce((sum, value) => sum + value, 0) / values.length;
-}
-
 async function ownerIntent(
   ctx: QueryCtx,
   ownerId: Id<"users">,
@@ -139,7 +129,6 @@ async function toExploreCard(
       ? ownerIsBuilding(ctx, ownerId, idea._id)
       : buildingOverride,
   ]);
-  const score = canonicalScore(idea);
   return {
     ideaId: idea._id,
     slug: idea.slug,
@@ -149,7 +138,7 @@ async function toExploreCard(
     buildTime: idea.buildTime,
     revenueGoal: idea.revenueGoal,
     publishedAt: idea.publishedAt,
-    score: score === null ? null : Math.round(score * 10) / 10,
+    score: meanScore(idea),
     saved: intent?.saved ?? false,
     interested: intent?.interested ?? false,
     building,

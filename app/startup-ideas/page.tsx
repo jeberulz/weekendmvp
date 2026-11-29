@@ -359,23 +359,8 @@ function manifestPublicLookup(): Map<string, ManifestPublic> {
   );
 }
 
-function manifestScores(scores: HomeManifestIdea["scores"]): PublicIdea["scores"] {
-  if (!scores) return null;
-  const { opportunity, pain, timing, builder_confidence } = scores;
-  if (
-    opportunity === undefined ||
-    pain === undefined ||
-    timing === undefined ||
-    builder_confidence === undefined
-  ) {
-    return null;
-  }
-  return { opportunity, pain, timing, builder_confidence };
-}
-
-/** Scores, tools, N° and art from the manifest entry (when there is one). */
+/** Fallback metadata is usable while the live scorecard is unavailable. */
 function publicFromManifest(slug: string, entry: ManifestPublic | undefined): PublicIdea {
-  const scores = manifestScores(entry?.idea.scores);
   return {
     slug,
     title: "",
@@ -385,12 +370,8 @@ function publicFromManifest(slug: string, entry: ManifestPublic | undefined): Pu
     buildTime: 0,
     revenueGoal: entry?.idea.revenueGoal ?? "",
     tools: (entry?.idea.tools ?? []).slice(0, 3).map(toolName),
-    scores,
-    score: scores
-      ? Math.round(
-          ((scores.opportunity + scores.pain + scores.timing + scores.builder_confidence) / 4) * 10,
-        ) / 10
-      : null,
+    scores: null,
+    score: null,
     libraryNo: entry?.no ?? null,
     art: entry && hasOgArt(entry.idea) ? ogArtPath(slug) : null,
   };

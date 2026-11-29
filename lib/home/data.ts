@@ -56,9 +56,10 @@ export function mergeHomeIdeas(manifestIdeas: ManifestIdea[], publications: Publ
   return [...merged.values()];
 }
 
-function toSpotlight({ idea, extract }: Loaded): SpotlightIdea {
+async function toSpotlight({ idea, extract }: Loaded): Promise<SpotlightIdea | null> {
   const category = normalizeCategorySlug(idea.category);
-  const s = idea.scores;
+  const published = await fetchQuery(api.ideas.bySlug, { slug: idea.slug });
+  if (!published) return null;
   return {
     slug: idea.slug,
     title: idea.title,
@@ -69,9 +70,8 @@ function toSpotlight({ idea, extract }: Loaded): SpotlightIdea {
     buildTime: Number(idea.buildTime) || 0,
     revenueGoal: idea.revenueGoal ?? "",
     how: extract.how,
-    scores: s && s.opportunity !== undefined && s.pain !== undefined && s.timing !== undefined && s.builder_confidence !== undefined
-      ? { opportunity: s.opportunity, pain: s.pain, timing: s.timing, builder_confidence: s.builder_confidence } : null,
-    ratingContext: cardRatingContext({ scores: s, source: idea.source, publishedAt: Date.parse(idea.publishedAt ?? "") }),
+    scores: published.scores ?? null,
+    ratingContext: cardRatingContext(published),
     sources: idea.provenance?.citations ?? 0,
     art: ogArtPath(idea.slug),
     prompts: extract.prompts.slice(0, 3),
@@ -166,7 +166,7 @@ export async function getHomeData(): Promise<HomeData> {
       promptTitles: featuredHero.extract.prompts.map((p) => p.title).slice(0, 3),
       firstPrompt: featuredHero.extract.prompts[0]?.lines ?? [],
     } : null,
-    spotlight: weekly ? toSpotlight(weekly.spotlight.loaded) : null,
+    spotlight: weekly ? await toSpotlight(weekly.spotlight.loaded) : null,
     inside: weekly ? toInside(weekly.inside.loaded) : null,
     strip,
   };

@@ -1,7 +1,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { ratingAnnotationValidator } from "./editorial/ratingAnnotations";
-import { ratingContextValidator } from "./ratingContext";
+import { ratingContextValidator, ratingScoresValidator } from "./ratingContext";
 import { authTables } from "@convex-dev/auth/server";
 import {
   approvalRecordValidator,
@@ -81,14 +81,7 @@ export default defineSchema({
     audiences: v.array(v.string()),
     source: v.optional(v.string()),
     ratingContext: v.optional(ratingContextValidator),
-    scores: v.optional(
-      v.object({
-        opportunity: v.number(),
-        pain: v.number(),
-        timing: v.number(),
-        builder_confidence: v.number(),
-      }),
-    ),
+    scores: v.optional(ratingScoresValidator),
     og: v.optional(
       v.object({
         subject: v.optional(v.string()),
@@ -113,6 +106,20 @@ export default defineSchema({
       searchField: "description",
       filterFields: ["category"],
     }),
+
+  catalogue_scorecard_runs: defineTable({
+    runId: v.string(), slug: v.string(), ideaId: v.id("ideas"),
+    inputHash: v.string(), requestHash: v.string(), appliedStateHash: v.string(),
+    priorScores: v.union(ratingScoresValidator, v.null()),
+    priorContext: v.union(ratingContextValidator, v.null()),
+    priorRun: v.union(v.string(), v.null()),
+    evidence: v.array(v.object({ url: v.string(), excerpt: v.string() })),
+    rolledBack: v.boolean(),
+  }).index("by_run_slug", ["runId", "slug"]),
+
+  catalogue_scorecard_heads: defineTable({
+    slug: v.string(), runId: v.string(), inputHash: v.string(),
+  }).index("by_slug", ["slug"]),
 
   /**
    * Indexable tool membership for public hubs. `ideas.tools` is an array, so

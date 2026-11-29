@@ -1,3 +1,4 @@
+import { RatingDisclosure, UnscoredRating } from "@/components/ideas/RatingDisclosure";
 import type { HomeCopy } from "@/lib/landing/read-home";
 import seed from "@/content/landing-pages/home/index.json";
 import { BuildIdeaCta } from "@/components/workspace/BuildIdeaCta";
@@ -82,12 +83,19 @@ export function IdeaOfTheWeek({
         <div className="flex flex-col gap-4 border-t border-home-dr pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
           <Label dark>{copy.figures}</Label>
           <WeekendMeter hours={idea.buildTime} dark />
-          {idea.scores ? <div className="grid grid-cols-2 gap-2">
-            <ScoreCell label="OPPORTUNITY" value={idea.scores.opportunity} dark />
-            <ScoreCell label="PAIN" value={idea.scores.pain} dark />
-            <ScoreCell label="TIMING" value={idea.scores.timing} dark />
-            <ScoreCell label="BUILDABLE" value={idea.scores.builder_confidence} dark />
-          </div> : <p className="text-sm text-home-d2">Not scored yet</p>}
+          <div className="space-y-2 [&_details]:text-home-d2 [&_dt]:text-white [&_a:hover]:text-white [&_p]:text-home-d2">
+            {idea.scores ? (
+              <>
+                <div className="grid grid-cols-2 gap-2">
+                  <ScoreCell label="OPPORTUNITY" value={idea.scores.opportunity} dark />
+                  <ScoreCell label="PAIN" value={idea.scores.pain} dark />
+                  <ScoreCell label="TIMING" value={idea.scores.timing} dark />
+                  <ScoreCell label="BUILDABLE" value={idea.scores.builder_confidence} dark />
+                </div>
+                <RatingDisclosure context={idea.ratingContext} />
+              </>
+            ) : <UnscoredRating context={idea.ratingContext} />}
+          </div>
           <p className="text-sm text-home-d2">{idea.sources}{" " + copy.sources}</p>
         </div>
       </Container>

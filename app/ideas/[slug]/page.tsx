@@ -38,6 +38,8 @@ import { buildPublicIdeaPreview } from "@/lib/ideas/public-preview";
 import { manifestIdeas } from "@/lib/public/library";
 import { IdeaBackLink } from "@/components/ideas/IdeaBackLink";
 import { IdeaBreadcrumbs } from "@/components/ideas/IdeaBreadcrumbs";
+import { IdeaScorecard } from "@/components/ideas/IdeaScorecard";
+import { legacyScoreProse } from "@/lib/ideas/legacy-score-prose";
 import { IdeaSidebar } from "@/components/ideas/IdeaSidebar";
 import { RelatedIdeas } from "@/components/ideas/RelatedIdeas";
 import { SaveIdeaButton } from "@/components/ideas/SaveIdeaButton";
@@ -449,6 +451,7 @@ export default async function IdeaPage({
             />
           }
         >
+          {resolved.idea && <IdeaScorecard idea={resolved.idea} />}
           <IdeaPublicSummary preview={preview} />
         </EmailGate>
         {/* Idea 4: floating request/vote widget, same backend as /ideas/requests. */}
@@ -462,16 +465,6 @@ export default async function IdeaPage({
   // wizard. Same flag as the anonymous account card; off, nothing renders.
   return <IdeaContent slug={slug} resolved={resolved} buildCta={buildCta} />;
 }
-
-const SCORE_LABELS: Array<{
-  key: "opportunity" | "pain" | "timing" | "builder_confidence";
-  label: string;
-}> = [
-  { key: "opportunity", label: "Opportunity" },
-  { key: "pain", label: "Pain" },
-  { key: "timing", label: "Timing" },
-  { key: "builder_confidence", label: "Confidence" },
-];
 
 function IdeaMetaCard({ idea }: { idea: IdeaDoc }) {
   return (
@@ -495,19 +488,6 @@ function IdeaMetaCard({ idea }: { idea: IdeaDoc }) {
             {revenueName(idea.revenueGoal)}
           </dd>
         </div>
-        {idea.scores
-          ? SCORE_LABELS.map(({ key, label }) => (
-              <div
-                key={key}
-                className="flex items-center justify-between gap-2"
-              >
-                <dt className="text-neutral-500 text-xs">{label}</dt>
-                <dd className="text-neutral-900 text-xs font-medium">
-                  {idea.scores?.[key]}/10
-                </dd>
-              </div>
-            ))
-          : null}
       </dl>
     </div>
   );
@@ -524,6 +504,8 @@ function IdeaContent({
   buildCta: boolean;
 }) {
   const { title, description, content, idea } = resolved;
+  const legacy = idea?.ratingContext?.method === "catalogue"
+    ? legacyScoreProse(content) : null;
   const toc = tocFromMarkdown(content);
   const schema = buildSchema(slug, resolved);
   const CategoryIcon = idea
@@ -585,18 +567,7 @@ function IdeaContent({
                     </span>
                   </p>
                 ) : null}
-                {idea?.scores ? (
-                  <ul className="flex flex-wrap gap-2 mt-6" aria-label="Idea scores">
-                    {SCORE_LABELS.map(({ key, label }) => (
-                      <li
-                        key={key}
-                        className="px-3 py-1.5 bg-neutral-100 border border-neutral-200 rounded-full text-xs font-medium text-neutral-600"
-                      >
-                        {label} {idea.scores?.[key]}/10
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
+                {idea && <IdeaScorecard idea={idea} />}
                 {/* WP44-S6 Save island. Empty in the server HTML. The fixed
                     height keeps the layout still when it appears. */}
                 <div className="mt-6 flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2">
@@ -607,11 +578,16 @@ function IdeaContent({
                 </div>
               </header>
 
+              {legacy?.hasHistoricalRatings && (
+                <p className="mb-4 text-sm text-neutral-600">
+                  Scores quoted in the original article are historical estimates. The research scorecard above shows the current assessment.
+                </p>
+              )}
               {/* Body — server-rendered MDX (or Convex-stored markdown) */}
               {resolved.source === "editorial" ? (
-                <SafeEditorialBody markdown={content} />
+                <SafeEditorialBody markdown={legacy?.markdown ?? content} />
               ) : (
-                <Mdx source={content} components={ideaMdxComponents} codeTheme="github-light" />
+                <Mdx source={legacy?.markdown ?? content} components={ideaMdxComponents} codeTheme="github-light" />
               )}
 
               {/* R5: the landing page preview CTA is parked for v1.1.

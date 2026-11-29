@@ -195,3 +195,9 @@ Release packaging gate: after a successful build, the sitemap server trace inclu
 ## Supplied idea publishing program (29 November 2026)
 
 Freeze the owner-approved scope and exit criteria in docs/plans/idea-engine/publish-idea-build-design.md. Audit found a discovery-only skill, a cache-backed broad collector, and an approved-record private import. Retain those entry points. Deliver A contracts and evaluations, B targeted intake, C composition and fresh critique, D private ingest and review, E managed staging and rollback in order. Gate F1 on a benchmarked authorized runtime, F2 on F1, and recurring preparation on two accepted shadow weeks. Candidate content stays outside Git. The owner merges, deploys and makes activation decisions.
+
+## Catalogue research scorecards (29 November 2026)
+
+Program/Migration lane. The production member inventory found 231 eligible ideas, 180 complete numeric score sets and 51 incomplete sets. Only one row carried the new editorial method. Two older MDX articles include verbatim score summaries. Legacy manifest inputs and managed revision inputs have different ownership.
+
+Freeze three implementation slices: an evidence assessment and reproducible inventory, a revision-bound reversible catalogue update, and shared reader output. Preserve reviewed editorial ratings. Withhold numeric estimates when evidence cannot support a dimension and show the evidence gap. Gate production waves on read-only inventory, source validation, a representative canary, published-reader agreement, retry and rollback tests. Exclude unreleased and withdrawn ideas. Preserve the article release controls. Run recurring reassessment for eligible changed or due inputs.

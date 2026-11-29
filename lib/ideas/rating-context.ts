@@ -16,7 +16,10 @@ export type RatingBasis = {
 };
 
 export type RatingContext = {
-  method: "editorial" | "discovery" | "research-engine" | "ideabrowser" | "unrecorded";
+  method: "catalogue" | "editorial" | "discovery" | "research-engine" | "ideabrowser" | "unrecorded";
+  sourceBodyHash?: string;
+  assessedAt?: number;
+  rubricVersion?: "catalogue-v1";
   publishedAt?: number;
   releasedAt?: number;
   ratings?: RatingBasis[];

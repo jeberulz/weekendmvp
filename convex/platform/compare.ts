@@ -1,3 +1,4 @@
+import { withCurrentRatings } from "../currentRatings";
 import { ConvexError, v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import { query } from "../_generated/server";
@@ -62,7 +63,7 @@ export const ideas = query({
       user._id,
       found.map((idea) => idea._id),
     );
-    return found.map((idea) => ({
+    return found.map(withCurrentRatings).map((idea) => ({
       slug: idea.slug,
       title: idea.title,
       category: idea.category,

@@ -2,7 +2,8 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type QueryCtx } from "./_generated/server";
-import { syncIdeaFacets } from "./ideaFacets";
+import { publicIdea, withCurrentRatings } from "./currentRatings";
+import { upsertLegacyIdea } from "./seed";
 import { excludeUnlistedIdeas, isEngineDraftSlug } from "./platform/catalogPolicy";
 import schema from "./schema";
 import { requireCurrentPlatformUser, requireCurrentPlatformUserForMutation } from "./platform/authz";
@@ -22,12 +23,6 @@ const ideaDoc = v.object({
   _creationTime: v.number(),
 });
 const publicIdeaDoc = ideaDoc.omit("body").omit("provenance");
-function publicIdea<T extends { body?: string; provenance?: unknown }>(idea: T): Omit<T, "body" | "provenance"> {
-  const { body: _body, provenance: _provenance, ...preview } = idea;
-  void _body;
-  void _provenance;
-  return preview;
-}
 
 function assertVerifiedMember(user: { email?: string; emailVerificationTime?: number }) {
   if (!user.email || !user.emailVerificationTime) {
@@ -99,7 +94,7 @@ export const bySlugForMember = query({
     assertVerifiedMember(await requireCurrentPlatformUser(ctx));
     if (isEngineDraftSlug(slug)) return null;
     const idea = await ctx.db.query("ideas").withIndex("by_slug", (q) => q.eq("slug", slug)).unique();
-    return !idea || idea.editorialVisibility === "removed" ? null : idea;
+    return !idea || idea.editorialVisibility === "removed" ? null : withCurrentRatings(idea);
   },
 });
 
@@ -256,7 +251,7 @@ async function legacyByTool(
     .filter(excludeUnlistedIdeas)
     .collect();
   return all
-    .filter((idea) => idea.tools.includes(tool))
+    .filter((idea) => idea.tools.includes(tool)).map(withCurrentRatings)
     .sort(
       (a, b) =>
         (b.scores?.builder_confidence ?? -1) - (a.scores?.builder_confidence ?? -1),
@@ -276,7 +271,7 @@ async function legacyByAudience(
     .filter(excludeUnlistedIdeas)
     .collect();
   return all
-    .filter((idea) => idea.audiences.includes(audience))
+    .filter((idea) => idea.audiences.includes(audience)).map(withCurrentRatings)
     .sort(
       (a, b) =>
         (b.scores?.builder_confidence ?? -1) - (a.scores?.builder_confidence ?? -1),
@@ -435,19 +430,7 @@ export const upsertBySlug = internalMutation({
   args: ideaFields,
   returns: v.id("ideas"),
   handler: async (ctx, args) => {
-    const existing = await ctx.db
-      .query("ideas")
-      .withIndex("by_slug", (q) => q.eq("slug", args.slug))
-      .unique();
-    let id;
-    if (existing) {
-      await ctx.db.patch(existing._id, args);
-      id = existing._id;
-    } else {
-      id = await ctx.db.insert("ideas", args);
-    }
-    const row = await ctx.db.get("ideas", id);
-    if (row) await syncIdeaFacets(ctx, row);
+    const { id } = await upsertLegacyIdea(ctx, args);
     await ctx.scheduler.runAfter(0, internal.revalidate.run, {
       tags: [`idea:${args.slug}`, "ideas"],
     });
