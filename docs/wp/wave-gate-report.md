@@ -223,6 +223,6 @@ Audit base `0a2f9e92`. Code through `63d09c92`. Independent manifest review pass
 
 ### WP115 supplied-idea pilot
 
-Interactive private intake, evidence decision, writer, repair, critique and authenticated private preview exercised on an isolated local stack. Findings and outstanding owner and protected staging gates are in wp115-progress.md. Managed release gate remains open.
+Interactive private intake, evidence decision, writer, repair, critique and authenticated private preview exercised on an isolated local stack. Findings and outstanding owner and protected staging gates are in wp115-progress.md. Hosted results follow below.
 
-The subsequent isolated loopback rehearsal exercised the managed worker with two synthetic revisions, rejection of a stale reader pin, restoration of the original hash after a fresh supplied-receipt audit, and verified withdrawal. The protected hosted staging gate is still open. See the local release and rollback results in `docs/wp/wp115-progress.md`.
+The subsequent isolated loopback rehearsal exercised the managed worker with two synthetic revisions, rejection of a stale reader pin, restoration of the original hash after a fresh supplied-receipt audit, and verified withdrawal. The subsequent protected hosted rehearsal passed on 29 November 2026. It covered authenticated preview, two approved revisions, rollback after a fresh audit, and withdrawal. The repaired card and social thumbnail were verified at desktop and mobile widths against the existing production design. See the hosted evidence in `docs/wp/wp115-progress.md`. Production activation and unattended inference remain owner decisions.
