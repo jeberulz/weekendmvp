@@ -6,7 +6,7 @@
  * matches a pain phrase or carries strong agreement, and it is normalised
  * into the shared PainFinding shape every listener must produce.
  */
-import type { PainFinding } from "./types.ts";
+import type { PainFinding, PricePoint } from "./types.ts";
 
 /** Phrases that mark a complaint, a workaround, or a wish for a tool. */
 export const PAIN_PHRASES = [
@@ -114,12 +114,8 @@ export function pickQuote(text: string): string {
  * an empty ladder (and a gap) when this returns [], never invent one.
  * A quoted price needs a local payment or price statement.
  */
-export function extractPrices(
-  text: string,
-  url: string,
-  context: string,
-): { amount: string; cadence: string; context: string; url: string }[] {
-  const found: { amount: string; cadence: string; context: string; url: string }[] = [];
+function priceObservations(text: string, url: string, context: string) {
+  const found: { price: PricePoint; excerpt: string }[] = [];
   const seen = new Set<string>();
   // Accept a price statement only when the words immediately before the
   // amount describe a price or an actual payment. A loss, salary, budget or
@@ -128,8 +124,12 @@ export function extractPrices(
   for (const match of text.matchAll(re)) {
     const before = text.slice(0, match.index).split(/[.!?;\n]/).at(-1) ?? "";
     const after = text.slice(match.index + match[0].length);
-    if (!/\b(?:I pay|we pay|I paid|we paid|costs|charges|priced at|price is|price of|fee of)\s*$/i.test(before)) continue;
-    if (/\b(?:if|would|might|could|never|not|hypothetical|budget|salary|wages?|revenue|loss(?:es)?|profit)\b/i.test(before)) continue;
+    // Match complete declarative subjects. A phrase like "downtime costs"
+    // is an economic loss, and "imagine a tool that costs" is hypothetical.
+    const statedPrice = /^(?:(?:I|we) (?:pay|paid)|(?:the|my|our|this) (?:tool|app|service|subscription|plan|licen[cs]e|software) (?:costs|charges|is priced at)|(?:the|its) (?:monthly |annual )?(?:fee|price) is)$/i;
+    if (!statedPrice.test(before.trim())) continue;
+    const remainder = after.match(/^[\s\S]*?(?:[!?;\n]|\.(?!\d)|$)/)?.[0] ?? "";
+    if (/\?|\b(?:if|unless|would|might|could|hypothetically|lost sales|lost revenue|downtime|damages|penalties)\b/i.test(remainder)) continue;
     // Exclude ranges and multipliers rather than reporting their first number.
     if (/^\s*(?:[-–—]|to\s+\$?\d|(?:million|billion|thousand)\b)/i.test(after)) continue;
     if (/^\s+(?:in|for)\s+(?:tax(?:es)?|wages?|salary|damages|penalties|losses)\b/i.test(after)) continue;
@@ -142,10 +142,26 @@ export function extractPrices(
     const key = `${amount}|${cadence}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    found.push({ amount, cadence, context, url });
+    found.push({ price: { amount, cadence, context, url }, excerpt: (before + match[0] + remainder).trim() });
     if (found.length >= 5) break;
   }
   return found;
+}
+
+export function extractPrices(text: string, url: string, context: string): PricePoint[] {
+  return priceObservations(text, url, context).map((item) => item.price);
+}
+
+/** Keep the original source sentence beside each distinct price. */
+export function findingPriceObservations(finding: PainFinding) {
+  const observations = new Map<string, { price: PricePoint; excerpt: string }>();
+  for (const field of [finding.text, finding.title]) {
+    for (const item of priceObservations(field, finding.url, finding.context)) {
+      const key = `${item.price.amount}|${item.price.cadence}`;
+      if (!observations.has(key)) observations.set(key, item);
+    }
+  }
+  return [...observations.values()].slice(0, 5);
 }
 
 const COMPETITOR_PATTERNS = [

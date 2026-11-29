@@ -96,7 +96,7 @@
  */
 import { createHash } from "node:crypto";
 
-import { extractPrices } from "./extract.ts";
+import { findingPriceObservations } from "./extract.ts";
 import { findingIdentity } from "./cluster.ts";
 import { EDITORIAL_CONTRACT_VERSION, EDITORIAL_LIMITS } from "../editorial/contracts/limits.ts";
 import { SECTION_DEFINITIONS, type SectionKey } from "../editorial/contracts/sections.ts";
@@ -524,12 +524,7 @@ export function mapEvidenceToEditorial(
   const seenFindings = new Set<string>();
   const sources: Record<string, unknown>[] = [];
   const claims: Record<string, unknown>[] = [];
-  const supportedPrices = new Set(findings.flatMap((finding) =>
-    extractPrices(`${finding.title} ${finding.text}`, finding.url, finding.context).map(canonicalJson),
-  ));
-  if (record.draft.prices.some((price) => !supportedPrices.has(canonicalJson(price)))) {
-    throw new Error("The approved draft contains an unsupported price or cadence. Regenerate and review the draft before submission.");
-  }
+  const supportedPrices = new Map<string, string>();
   for (const finding of findings) {
     // The editorial envelope requires a public http(s) URL per source. A
     // finding whose URL is not one (the App Store listener used to store
@@ -553,7 +548,12 @@ export function mapEvidenceToEditorial(
       throw new Error("Duplicate finding in the approved evidence. Regenerate and review the draft before submission.");
     }
     seenFindings.add(identity);
-    const excerpt = (finding.quote || finding.text.slice(0, 500)).trim();
+    const excerpts = new Set([(finding.quote || finding.text.slice(0, 500)).trim()]);
+    for (const observation of findingPriceObservations(finding)) {
+      supportedPrices.set(canonicalJson(observation.price), observation.excerpt);
+      excerpts.add(observation.excerpt);
+    }
+    const excerpt = [...excerpts].join("\n");
     const context = finding.context.trim();
     let document = documents.get(finding.url);
     if (document) {
@@ -598,6 +598,10 @@ export function mapEvidenceToEditorial(
     });
   }
   for (const price of record.draft.prices) {
+    const priceSentence = supportedPrices.get(canonicalJson(price));
+    if (!priceSentence) {
+      throw new Error("The approved draft contains an unsupported price or cadence. Regenerate and review the draft before submission.");
+    }
     const anchor = `${price.amount} ${price.cadence}`;
     const document = documents.get(price.url);
     if (!document || !mdx.includes(anchor)) {
@@ -605,7 +609,7 @@ export function mapEvidenceToEditorial(
     }
     claims.push({
       id: `claim_${claims.length + 1}`,
-      text: `${price.context}: ${anchor}`,
+      text: priceSentence,
       anchorText: anchor,
       section: "business-model",
       kind: "observed",

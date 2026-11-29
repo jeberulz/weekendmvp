@@ -73,7 +73,7 @@ describe("listener isolation", () => {
       rootDir: root,
       cacheDir: path.join(root, "cache"),
       topN: 1,
-      env: {},
+      env: { NODE_ENV: "test" },
       extraListeners: [
         {
           source: "boom",

@@ -93,9 +93,10 @@ describe("validatePainEngineSubmission", () => {
     record.draft.evidence = [finding, ...record.draft.evidence.slice(1)];
     record.draft.prices = [{ url: finding.url, context: finding.context, amount: "$1200", cadence: "cadence unspecified" }];
     record.draft.mdx = record.draft.mdx.replace("A small per-slot fee", "$1200 cadence unspecified. A small per-slot fee");
-    const { claims } = validatePainEngineSubmission(buildArtifacts(record)).envelope;
+    const { sources, claims } = validatePainEngineSubmission(buildArtifacts(record)).envelope;
+    expect(sources[0].excerpt).toContain(finding.text);
     expect(claims.filter((claim) => claim.topic === "pricing")).toMatchObject([
-      { anchorText: "$1200 cadence unspecified", sourceIds: ["src_1"], verification: { status: "unverified" } },
+      { text: finding.text, anchorText: "$1200 cadence unspecified", sourceIds: ["src_1"], verification: { status: "unverified" } },
     ]);
   });
 

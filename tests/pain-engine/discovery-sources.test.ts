@@ -9,7 +9,7 @@ it("keeps Reddit out of recurring discovery", () => {
 it("searches only public issues without using ambient GitHub credentials", async () => {
   const requests: { url: string; options?: FetchOptions }[] = [];
   await githubIssuesListener.listen({
-    env: { GITHUB_TOKEN: "test-only-token" },
+    env: { NODE_ENV: "test", GITHUB_TOKEN: "test-only-token" },
     log: () => {},
     fetchText: async () => { throw new Error("unexpected text fetch"); },
     fetchJson: async <T>(url: string, options?: FetchOptions) => {

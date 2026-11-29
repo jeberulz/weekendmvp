@@ -184,6 +184,8 @@ describe("price extraction", () => {
   it.each([
     "I lost $1200 this week.", "We make $500/month.", "A $19/month budget.",
     "I would pay $79/month for that.", "It would be priced at $1200.",
+    "Do I pay $79/month for this?", "Imagine a tool that costs $50/month.",
+    "Downtime costs $60 per month in lost sales.", "I pay $79/month only if I sign up.",
     "I paid $1200 in taxes.", "This never costs $50.", "The plan costs $19–29 per month.", "The plan costs $1.2 million.",
   ])("keeps a non-price or ambiguous amount out of the value ladder: %s", (text) => {
     expect(extract(text)).toEqual([]);

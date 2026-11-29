@@ -38,7 +38,7 @@
  * the reasoning is visible to the reviewer.
  */
 import {
-  extractPrices,
+  findingPriceObservations,
   mentionsWorkaroundSpend,
   namedStatusQuoCompetitor,
 } from "./extract.ts";
@@ -305,7 +305,7 @@ export function writeDraft(cluster: PainCluster): PainDraft {
   const scorecard = cluster.scorecard;
   const communitySignals = communitySignalsFor(findings);
   const prices: PricePoint[] = findings.flatMap((f) =>
-    extractPrices(`${f.title} ${f.text}`, f.url, f.context),
+    findingPriceObservations(f).map((item) => item.price),
   );
   const statusQuoCompetitor =
     findings.map((f) => namedStatusQuoCompetitor(`${f.title} ${f.text}`)).find(Boolean) ?? "";
