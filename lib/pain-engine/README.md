@@ -1,13 +1,14 @@
 # Pain Engine — Phase 1
 
-A **new** engine that turns real pains into startup-idea drafts. It is
-separate from the old idea engine in `lib/engine/` and does not touch it:
-no `engine/records/`, no Source Critic gate, no E7 release gate, no
-auto-publish. Drafts land in the single-approval review queue under
-`engine/pain/review/` and wait for **one** human approve/reject.
+The repository-owned Pain Engine collects public reports and produces private
+startup-idea drafts. The `publish-idea` skill operates the engine for the editor.
+Live drafts use the local queue in `engine/pain/review/`. A local decision
+precedes private import. A signed-in editor verifies evidence and approves
+the current revision in the editorial panel before release.
 
-Target: **10 ideas/week, one human approval, then live** (publishing itself
-stays a separate, human-operated step after approval).
+The operating target is ten editor-acceptable ideas per week with one review
+session per idea. See [the engineering review](../../docs/reviews/pain-engine-ownership.md)
+for the remaining work and staging acceptance criteria.
 
 ## How it works
 
@@ -17,7 +18,7 @@ listen (up to 5 sources, isolated) -> cluster -> score -> write -> review queue
 
 1. **Listen.** Each listener runs on its own (`Promise.allSettled`), with
    retries, timeouts, and an on-disk cache (`engine/pain/cache/`, git-ignored)
-   so a retry never re-fetches. One source failing is reported in the run
+   to reuse fresh cached GET responses. One source failing is reported in the run
    report; it can never kill the batch.
 2. **Cluster.** Near-duplicate pains are grouped by token-overlap
    coefficient (≥ 0.3, deterministic, no LLM).
@@ -116,28 +117,28 @@ exactly as published engine pages label them. If a required field cannot be
 filled from real evidence, the writer leaves it out / flags it rather than
 inventing it.
 
-## Cost per published idea (Phase 1)
+## Operating cost
 
-**$0.00 provider spend.** Every listener API is free and the writer uses no
-LLM. The old engine's clean run was ~$0.57/idea (OpenAI extraction ~40%,
-editorial ~31%, DataForSEO $0.09, Perplexity ~12%); the Pain Engine replaces
-that spend with free listeners + a deterministic writer, and only spends
-human review time — one approval per idea.
+Discovery and deterministic drafting require zero paid research or model calls.
+Running the worker, hosting WeekendMVP and reviewing evidence still take
+resources. The built-in editorial image card covers the default workflow.
+Commissioned Recraft art incurs a separate optional cost.
 
 ## Run it
 
 ```sh
-npm run pain-engine:fixture   # offline E2E: fixture -> cluster -> draft -> queue
+npm run pain-engine:fixture   # offline replay in a fresh temporary queue
 npm run pain-engine:run -- --live [--top 3] [--idea-requests-file rows.json]
 npm run pain-engine:run -- --list
 npm run pain-engine:run -- --approve <slug>
 npm run pain-engine:run -- --reject <slug> [--reason "..."]
+npm run pain-engine:submit-editorial -- --slug=<slug>  # private preparation only
 ```
 
 ## What is explicitly out of scope
 
 X, Facebook groups, the old engine (`lib/engine/`, `scripts/publish-ideas-batch.mjs`,
-`.claude/skills/publish-idea/`, `engine/records/`, `engine/briefs/`), the
+`engine/records/`, `engine/briefs/`), the
 Source Critic gate, the E7 release gate, WP75 crew, WP77 Wren, WP78
 publishing/leads, WP79 tenant email, WP74 wizard, checkout/credits, and the
 Idea 4 widget/panel/Convex files.
