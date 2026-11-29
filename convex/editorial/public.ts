@@ -46,9 +46,19 @@ type Selection =
   | { state: "legacy" | "removed" }
   | { state: "released"; pointer: Doc<"editorial_public_pointers">; version: Doc<"editorial_public_versions"> };
 
-async function selectPublicVersion(ctx: QueryCtx, slug: string): Promise<Selection> {
-  const pointer = await ctx.db.query("editorial_public_pointers")
+function publicPointer(ctx: Pick<QueryCtx, "db">, slug: string) {
+  return ctx.db.query("editorial_public_pointers")
     .withIndex("by_slug", (q) => q.eq("slug", slug)).unique();
+}
+
+/** Release identity used to fence catalogue score updates on a published row. */
+export async function catalogueReleasePointer(ctx: Pick<QueryCtx, "db">, slug: string) {
+  const pointer = await publicPointer(ctx, slug);
+  return pointer && { state: pointer.state, releaseId: pointer.releaseId };
+}
+
+async function selectPublicVersion(ctx: QueryCtx, slug: string): Promise<Selection> {
+  const pointer = await publicPointer(ctx, slug);
   if (!pointer) {
     // An imported idea already marked unpublished must not fall back to MDX
     // even if its pointer was not backfilled during cutover.
