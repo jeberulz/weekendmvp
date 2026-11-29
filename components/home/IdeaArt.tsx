@@ -12,6 +12,15 @@ import { cn } from "@/lib/utils";
  * always printed next to it.
  */
 export function IdeaArt({ src, sizes, className, priority = false }: { src: string; sizes: string; className?: string; priority?: boolean }) {
+  // Illustrated cards have a dedicated crop band. Generated text cards use
+  // the entire canvas and change with the approved revision at the same URL.
+  if (src.endsWith("/opengraph-image")) {
+    return (
+      <div className={cn("relative overflow-hidden", className, "bg-[#050505]")}>
+        <Image src={src} alt="" fill unoptimized priority={priority} className="object-contain" />
+      </div>
+    );
+  }
   return (
     <div className={cn("relative overflow-hidden", className)}>
       <div className="absolute left-1/2 top-[-34%] aspect-[1200/630] h-[198%] -translate-x-1/2">

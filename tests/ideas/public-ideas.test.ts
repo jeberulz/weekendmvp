@@ -56,6 +56,11 @@ describe("toPublicIdea — editorial OG art (WP112-S2, WP114)", () => {
     expect(idea.art).toBe("/ideas/some-editorial-idea-without-a-card/opengraph-image");
   });
 
+  test("a released catalogue revision uses current editorial art", () => {
+    expect(toPublicIdea(ideaDoc({ slug: "phone-neck-score-app" })).art)
+      .toBe("/ideas/phone-neck-score-app/opengraph-image");
+  });
+
   test("keeps art null for a removed editorial idea", () => {
     const idea = toPublicIdea(ideaDoc({ editorialVisibility: "removed" }));
     expect(idea.art).toBeNull();

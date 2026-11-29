@@ -31,4 +31,6 @@ Run `npm run pain-engine:submit-editorial -- --slug=<slug>` to prepare the priva
 
 In the editorial panel, the signed-in editor inspects receipts, resolves unsupported claims, reviews the current revision and uses the available release controls when authorized. Surface deployment or reader-health failures for engineering. Keep paid enrichment, Recraft image generation, Git publication, production writes and scheduling outside the default discovery request. Use the built-in editorial image fallback for the owned path.
 
+For a release rehearsal, compare the staged article with a representative live idea at desktop and mobile widths. Check the signed-out preview, signed-in body, library card and actual Open Graph and Twitter image paths. Open the selected thumbnail and inspect its crop in the existing listing component. Record image dimensions, layout differences and withdrawal results. Use the existing idea-page layout and art renderer for repairs.
+
 The prior title-driven provider workflow is documented in `docs/plans/idea-engine/legacy-publish-idea.md` for explicit legacy maintenance. This skill's discovery path requires no Ideabrowser, model subscription, keyword API or image purchase.

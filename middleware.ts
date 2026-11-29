@@ -584,7 +584,9 @@ export async function middleware(
         return publicIdeaUnavailable();
       }
     }
-    if (art && !art.dynamic && decision === "released") {
+    // Catalogue PNGs belong to the legacy revision. Other checked-in cards
+    // belong to editorial and are only public while their idea is released.
+    if (art && !art.dynamic && (isKnownIdeaSlug(ideaSlug) ? decision === "released" : decision !== "released")) {
       return hostRejectedResponse();
     }
   }

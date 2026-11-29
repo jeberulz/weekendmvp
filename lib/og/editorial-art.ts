@@ -14,6 +14,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { isKnownIdeaSlug } from "../idea-slugs.generated";
 
 export function editorialOgArtDiskPath(slug: string): string {
   return path.join(process.cwd(), "public", "image", "og", "idea", `${slug}.png`);
@@ -24,5 +25,5 @@ export function hasEditorialOgArt(
   slug: string,
   exists: (p: string) => boolean = fs.existsSync,
 ): boolean {
-  return exists(editorialOgArtDiskPath(slug));
+  return !isKnownIdeaSlug(slug) && exists(editorialOgArtDiskPath(slug));
 }

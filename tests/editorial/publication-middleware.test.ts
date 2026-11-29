@@ -126,6 +126,20 @@ describe("request-time editorial takedown", () => {
     }
   });
 
+  test.each([
+    "/image/og/idea/product-show-alternatives-place.png",
+    "/_next/image?url=%2Fimage%2Fog%2Fidea%2Fproduct-show-alternatives-place.png&w=640&q=75",
+  ])("serves editorial PNGs only during release at %s", async path => {
+    for (const [state, status] of [["released", 200], ["removed", 404], ["legacy", 404], [null, 503]] as const) {
+      publication.mockResolvedValueOnce(state);
+      const response = await middleware(new NextRequest(`https://www.weekendmvp.app${path}`, {
+        headers: { host: "www.weekendmvp.app" },
+      }), event);
+      expect(response?.status).toBe(status);
+      expect(response?.headers.get("cache-control")).toBe("no-store");
+    }
+  });
+
   test("a managed update cannot serve the old optimized OG image", async () => {
     publication.mockResolvedValueOnce("released");
     const response = await middleware(new NextRequest(
