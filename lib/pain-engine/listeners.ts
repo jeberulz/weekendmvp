@@ -28,6 +28,9 @@ import type {
   PainListener,
 } from "./types.ts";
 
+/** An optional source has no configured input for this run. */
+export class ListenerSkipped extends Error {}
+
 /** Pain queries used against the search-style sources. */
 export const PAIN_QUERIES = [
   "I wish there was a tool",
@@ -111,8 +114,7 @@ export const productHuntListener: PainListener = {
   async listen(ctx: ListenerContext): Promise<PainFinding[]> {
     const token = ctx.env.PRODUCT_HUNT_TOKEN;
     if (!token) {
-      ctx.log("product-hunt: PRODUCT_HUNT_TOKEN unset — skipping (not a failure)");
-      return [];
+      throw new ListenerSkipped("PRODUCT_HUNT_TOKEN is unset");
     }
     const query = `
       query { posts(first: 10, order: VOTES_COUNT) {
@@ -213,8 +215,7 @@ export const appStoreListener: PainListener = {
       .map((s) => s.trim())
       .filter(Boolean);
     if (ids.length === 0) {
-      ctx.log("app-store: PAIN_ENGINE_APP_STORE_IDS unset — skipping (not a failure)");
-      return [];
+      throw new ListenerSkipped("No App Store IDs are configured");
     }
     const findings: PainFinding[] = [];
     for (const id of ids) {
