@@ -61,9 +61,9 @@ export function RatingDisclosure({ context }: { context?: RatingContext }) {
 
 export function UnscoredRating({ context }: { context?: RatingContext }) {
   const reason = context?.withheldReason;
-  const label = reason
-    ? context.method === "catalogue" ? "Insufficient evidence" : "Research ratings withheld"
-    : "Research assessment pending";
+  let label = "Research assessment pending";
+  if (reason && context.method !== "catalogue") label = "Research ratings withheld";
+  if (reason && context.method === "catalogue" && context.assessedAt !== undefined) label = "Insufficient evidence";
   return (
     <details className="relative z-10 text-xs leading-5 text-home-ink-3">
       <summary className="w-fit cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-home-orange-ink">{label}</summary>

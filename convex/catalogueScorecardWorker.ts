@@ -4,6 +4,7 @@ import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
 import { components, internal } from "./_generated/api";
 import { httpAction, type ActionCtx } from "./_generated/server";
 import { createSynthesisProvider } from "../lib/engine/providers/openai";
+import { toMicroUsd } from "../lib/engine/cost";
 import { estimateSynthesisUsd } from "../lib/engine/providers/pricing";
 import { scorecardInstructions, scorecardOutputTokens } from "../lib/catalogue-scorecards/rubric";
 
@@ -78,9 +79,12 @@ async function model(ctx: ActionCtx, payload: Record<string, unknown>) {
     inputTokens: bytes.encode(instructions).length + bytes.encode(prompt).length + 200,
     cachedInputTokens: 0, outputTokens: maxOutputTokens,
   });
-  const reserved = await limiter.limit(ctx, "catalogueWorkerMicroUsd", { count: Math.ceil(cost * 1_000_000) });
+  const reserved = await limiter.limit(ctx, "catalogueWorkerMicroUsd", { count: toMicroUsd(cost) });
   if (!reserved.ok) throw new HttpError(429, "Catalogue assessment budget reached.");
-  const result = await createSynthesisProvider().complete({ instructions, input: prompt, maxOutputTokens });
+  const provider = createSynthesisProvider({
+    fetchImpl: (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(90_000) }),
+  });
+  const result = await provider.complete({ instructions, input: prompt, maxOutputTokens });
   return { text: result.value.text, usd: result.cost.usd };
 }
 
