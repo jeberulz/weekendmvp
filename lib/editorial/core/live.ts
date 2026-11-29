@@ -9,7 +9,7 @@ import type { CommandResult } from "../contracts/errors";
 import type { ImportAck } from "../contracts/commands";
 import type { SettingsView } from "../contracts/views";
 import { principalView } from "./derive";
-import { EditorialCore } from "./repository";
+import { EditorialCore, type SuppliedRevisionTarget } from "./repository";
 import type { ActorRef, CheckPolicy, CoreEnvironment, EditorialState, ReleaseCapability } from "./state";
 
 /** The live environment: real accounts; release activation requires an explicit operator switch. */
@@ -95,8 +95,9 @@ export class LiveEditorialCore extends EditorialCore {
     ingestion: IngestionPrincipal | null,
     envelope: unknown,
     authority: VerificationAuthority,
+    replacement?: SuppliedRevisionTarget,
   ): Promise<CommandResult<ImportAck>> {
-    return this.importAs(ingestion, envelope, authority);
+    return this.importAs(ingestion, envelope, authority, replacement);
   }
 
   protected describeSettings(editor: HumanPrincipal): SettingsView {

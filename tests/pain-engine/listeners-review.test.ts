@@ -209,7 +209,7 @@ describe("review queue — single approval", () => {
     decideReview(root, slug, "approved", "Ship it.");
     const second = await runPainEngine(options);
     expect(second.drafts).toHaveLength(0);
-    expect(loadReviewRecord(root, slug).status).toBe("approved");
+    expect(loadReviewRecord(root, slug)).toMatchObject({ status: "approved", requiresComposition: true });
   });
 });
 

@@ -7,6 +7,8 @@ import type { CommandResult } from "../../lib/editorial/contracts/errors";
 import { validateEngineSubmission } from "../../lib/editorial/engine/validated-artifact";
 import { validatePainEngineSubmission } from "../../lib/editorial/engine/validated-pain-engine-artifact";
 import { prepareSuppliedIntake } from "../../lib/editorial/engine/supplied-submission";
+import { suppliedRevisionTargetArgs } from "./args";
+import { ratingAnnotationValidator } from "./ratingAnnotations";
 import { internal } from "../_generated/api";
 import { internalAction } from "../_generated/server";
 
@@ -64,12 +66,14 @@ export const validateAndImportPainEngine = internalAction({
 
 /** Deployment-operator entry for an unverified draft. Human verification happens in the signed-in workspace. */
 export const importSuppliedDraft = internalAction({
-  args: { reviewJson: v.string() },
+  args: { reviewJson: v.string(), replacement: v.optional(suppliedRevisionTargetArgs), ratingAnnotation: v.optional(ratingAnnotationValidator) },
   handler: async (ctx, args): Promise<CommandResult<{
     ideaId: string; revisionId: string; artifactHash: string;
     outcome: "created" | "duplicate" | "existing_brief" | "slug_conflict";
   }>> => {
     const prepared = await prepareSuppliedIntake(args.reviewJson);
-    return ctx.runMutation(internal.editorial.service.importSuppliedResearch, prepared);
+    return ctx.runMutation(internal.editorial.service.importSuppliedResearch, {
+      ...prepared, replacement: args.replacement, ratingAnnotation: args.ratingAnnotation,
+    });
   },
 });

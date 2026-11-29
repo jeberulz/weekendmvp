@@ -127,6 +127,44 @@ describe("supplied idea CLI", () => {
     file("content/ideas/stable-bookings.mdx", "Farrier appointment calendar");
   });
   afterAll(() => fs.rmSync(sandbox, { recursive: true, force: true }));
+  it("resumes an approved discovery as a research lead with its original source links", () => {
+    const slug = "plate-proof-example";
+    const dir = "engine/pain/review";
+    fs.mkdirSync(path.join(sandbox, dir), { recursive: true });
+    const record = {
+      slug,
+      mode: "live",
+      status: "approved",
+      draft: { title: "Plate proofs" },
+      cluster: {
+        label: "Signoff during a press run",
+        findings: [{ url: "https://print.example/proofs" }],
+      },
+    };
+    const select = () => cli("from-review", "--slug", slug);
+    const store = (overrides: object) =>
+      file(
+        dir + "/" + slug + ".json",
+        JSON.stringify({ ...record, ...overrides }),
+      );
+    store({});
+    const result = select();
+    expect(select()).toEqual(result);
+    expect(JSON.parse(fs.readFileSync(result.path, "utf8"))).toMatchObject({
+      discovery: { slug, sourceUrls: ["https://print.example/proofs"] },
+      decision: { status: "needs-evidence" },
+      findings: [],
+    });
+    for (const override of [
+      { status: "pending" },
+      { status: "rejected" },
+      { mode: "fixture" },
+      { submission: { status: "prepared" } },
+    ]) {
+      store(override);
+      expect(select).toThrow();
+    }
+  });
   it("runs start, collection, hold, restart and resume through the CLI in an isolated queue", () => {
     const text = originalText + "\n";
     const brief = file("original.txt", text);

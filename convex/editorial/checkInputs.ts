@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { fail, ok } from "../../lib/editorial/contracts/errors";
 import { LIVE_POLICY_VERSION } from "../../lib/editorial/core/live";
 import { SUPPLIED_RECEIPT_AUDIT } from "../../lib/editorial/core/state";
+import { suppliedArchive } from "./suppliedArchive";
 import { suppliedReceipts } from "../../lib/editorial/domain/supplied-receipts";
 import { findExecutableMarkup } from "../../lib/editorial/domain/executable-markup";
 import { sha256Hex } from "../../lib/editorial/domain/hash";
@@ -100,10 +101,8 @@ export const auditSupplied = internalMutation({
     const revision = await ctx.db.query("editorial_revisions")
       .withIndex("by_key", q => q.eq("key", args.revisionId)).unique();
     if (!revision) return fail("NOT_FOUND", "That revision does not exist.");
-    const archive = await ctx.db.query("editorial_supplied_research")
-      .withIndex("by_ideaId", q => q.eq("ideaId", revision.ideaId)).unique();
-    if (!archive || revision.submissionKey !== `manual:${archive.submissionId}` ||
-        archive.recordHash !== await sha256Hex(archive.recordJson)) {
+    const archive = await suppliedArchive(ctx, revision);
+    if (!archive || archive.recordHash !== await sha256Hex(archive.recordJson)) {
       return fail("PRECONDITION_FAILED", "The supplied revision has no matching validated research archive.");
     }
     const { findings, sourceOutcomes } = suppliedReceipts(archive.recordJson);

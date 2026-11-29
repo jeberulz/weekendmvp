@@ -82,12 +82,12 @@ export function IdeaOfTheWeek({
         <div className="flex flex-col gap-4 border-t border-home-dr pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
           <Label dark>{copy.figures}</Label>
           <WeekendMeter hours={idea.buildTime} dark />
-          <div className="grid grid-cols-2 gap-2">
+          {idea.scores ? <div className="grid grid-cols-2 gap-2">
             <ScoreCell label="OPPORTUNITY" value={idea.scores.opportunity} dark />
             <ScoreCell label="PAIN" value={idea.scores.pain} dark />
             <ScoreCell label="TIMING" value={idea.scores.timing} dark />
             <ScoreCell label="BUILDABLE" value={idea.scores.builder_confidence} dark />
-          </div>
+          </div> : <p className="text-sm text-home-d2">Not scored yet</p>}
           <p className="text-sm text-home-d2">{idea.sources}{" " + copy.sources}</p>
         </div>
       </Container>

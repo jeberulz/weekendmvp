@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { RATING_DIMENSIONS as ratingLabels } from "../ideas/rating-context.ts";
 import {
   canonicalJson,
   type Canonicalizable,
@@ -27,7 +28,12 @@ import {
 import { assess, digest, independentPainPair } from "./supplied.ts";
 
 export const COMPOSITION_VERSION = "supplied-buyer-first-v1";
-export const CURRENT_COMPOSITION_VERSION = "supplied-buyer-first-v2";
+export const compositionPolicy = {
+  1: COMPOSITION_VERSION,
+  2: "supplied-buyer-first-v2",
+  3: "supplied-buyer-first-v3",
+} as const;
+export const CURRENT_COMPOSITION_VERSION = compositionPolicy[3];
 const line = singleLineText;
 const plain = line(560).refine(
   (s) => !/[<>\[\]`]|(?:https?:\/\/)|^\s*(?:[#>*~-]|\d+\.)\s/.test(s),
@@ -133,30 +139,45 @@ const rating = z.strictObject({
       "Use distinct findings for each rating.",
     ),
 });
-const scorecard = z.discriminatedUnion("status", [
-  z.strictObject({
-    status: z.literal("rated"),
-    opportunity: rating,
-    pain: rating,
-    timing: rating,
-    builder_confidence: rating,
-  }),
-  z.strictObject({ status: z.literal("unscored"), reason: plain }),
-]);
-export const currentDraftSchema = legacyDraftSchema.extend({
+const rated = z.strictObject({
+  status: z.literal("rated"),
+  opportunity: rating,
+  pain: rating,
+  timing: rating,
+  builder_confidence: rating,
+});
+const unscored = z.strictObject({
+  status: z.literal("unscored"),
+  reason: plain,
+});
+const previousDraftSchema = legacyDraftSchema.extend({
   version: z.literal(2),
-  scorecard,
+  scorecard: z.discriminatedUnion("status", [rated, unscored]),
+});
+const confidenceRating = rating.extend({
+  rationale: plain.refine(
+    (s) => s.length <= 540,
+    "Leave room in the claim for its rating and confidence.",
+  ),
+  confidence: z.enum(["low", "moderate", "high"]),
+});
+export const currentDraftSchema = legacyDraftSchema.extend({
+  version: z.literal(3),
+  scorecard: z.discriminatedUnion("status", [
+    rated.extend({
+      opportunity: confidenceRating,
+      pain: confidenceRating,
+      timing: confidenceRating,
+      builder_confidence: confidenceRating,
+    }),
+    unscored,
+  ]),
 });
 export const draftSchema = z.discriminatedUnion("version", [
   legacyDraftSchema,
+  previousDraftSchema,
   currentDraftSchema,
 ]);
-const ratingLabels = {
-  opportunity: "Opportunity",
-  pain: "Pain",
-  timing: "Timing",
-  builder_confidence: "Builder confidence",
-} as const;
 const scores = z
   .object({
     buyer: z.int().min(0).max(2),
@@ -167,7 +188,7 @@ const scores = z
     prompts: z.int().min(0).max(2),
   })
   .strict();
-export const critiqueSchema = z.strictObject({
+export const previousCritiqueSchema = z.strictObject({
   version: z.literal(1),
   artifactHash: z.hash("sha256"),
   model: line(100).nullable(),
@@ -185,6 +206,39 @@ export const critiqueSchema = z.strictObject({
     )
     .max(32),
 });
+// The critic identifies actual reader-facing passages. The import repeats this
+// check so a high aggregate grade alone cannot promote a thin new article.
+const depthSections = {
+  buyerWorkaround: "problem",
+  workedCase: "solution",
+  exceptionAndRecovery: "solution",
+  incumbentTradeoff: "competition",
+  ownerEconomics: "business-model",
+  pilotDecision: "business-model",
+  weekendBoundary: "tech-stack",
+} as const;
+const depthAnchor = line(500).refine(
+  (s) => s.split(/\s+/).length >= 4,
+  "Quote a concrete passage.",
+);
+export const currentCritiqueSchema = previousCritiqueSchema.extend({
+  version: z.literal(2),
+  depthEvidence: z
+    .strictObject({
+      buyerWorkaround: depthAnchor,
+      workedCase: depthAnchor,
+      exceptionAndRecovery: depthAnchor,
+      incumbentTradeoff: depthAnchor,
+      ownerEconomics: depthAnchor,
+      pilotDecision: depthAnchor,
+      weekendBoundary: depthAnchor,
+    })
+    .nullable(),
+});
+export const critiqueSchema = z.discriminatedUnion("version", [
+  previousCritiqueSchema,
+  currentCritiqueSchema,
+]);
 export const compositionDigest = (value: unknown) =>
   createHash("sha256")
     .update(canonicalJson(value as Canonicalizable))
@@ -458,7 +512,7 @@ export function renderComposition(raw: unknown, candidate: unknown) {
   });
   let ratingsText = "";
   let metadata = draft.metadata;
-  if (draft.version === 2) {
+  if (draft.version !== 1) {
     const card = draft.scorecard;
     if (card.status === "unscored") {
       ratingsText = "\n\n**Research ratings withheld.** " + card.reason;
@@ -469,7 +523,12 @@ export function renderComposition(raw: unknown, candidate: unknown) {
         for (const f of refs) cited.add(f.id);
         const sourceIds = [...new Set(refs.map((f) => f.sourceId))];
         const links = [...new Set(refs.map((f) => citation(f.url)))];
-        const text = label + " " + rating.score + "/10. " + rating.rationale;
+        const confidence =
+          "confidence" in rating
+            ? " Confidence: " + rating.confidence + "."
+            : "";
+        const text =
+          label + " " + rating.score + "/10. " + rating.rationale + confidence;
         claims.push({
           id: "rating-" + key,
           section: "competition",
@@ -535,11 +594,25 @@ export function renderComposition(raw: unknown, candidate: unknown) {
     version: 1 as const,
     packetHash: packet.packetHash,
     artifactHash: compositionDigest({
-      policy:
-        draft.version === 1 ? COMPOSITION_VERSION : CURRENT_COMPOSITION_VERSION,
+      policy: compositionPolicy[draft.version],
       draft,
     }),
     markdown,
+    ...(draft.version === 3
+      ? {
+          depthPassages: {
+            buyerWorkaround: problem,
+            workedCase: bodies.solution,
+            exceptionAndRecovery: bodies.solution,
+            incumbentTradeoff: draft.competitors
+              .map((c) => c.positioning)
+              .join("\n"),
+            ownerEconomics: price.rationale,
+            pilotDecision: price.test,
+            weekendBoundary: bodies["tech-stack"],
+          },
+        }
+      : {}),
     title: draft.title,
     slug: draft.slug,
     // Editorial intake uses the buyer and job that the opening actually corroborates.
@@ -592,5 +665,25 @@ export function validateComposition(
     points.reduce((a, b) => a + b, 0) < 10
   )
     throw Error("Critique requires repair or an editorial hold.");
+  if (result.depthPassages) {
+    if (critique.version !== 2 || !critique.depthEvidence)
+      throw Error(
+        "A new draft requires an independent depth review with quoted passages.",
+      );
+    const seen = new Set<string>();
+    for (const [key, section] of Object.entries(depthSections)) {
+      const field = key as keyof typeof depthSections;
+      const anchor = critique.depthEvidence[field];
+      if (!result.depthPassages[field].includes(anchor) || seen.has(anchor))
+        throw Error(
+          "Quote a distinct reader-facing passage from " +
+            section +
+            " for " +
+            key +
+            ".",
+        );
+      seen.add(anchor);
+    }
+  }
   return { ...result, critique };
 }

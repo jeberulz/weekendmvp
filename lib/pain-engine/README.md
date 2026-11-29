@@ -121,8 +121,8 @@ inventing it.
 
 Discovery and deterministic drafting require zero paid research or model calls.
 Running the worker, hosting WeekendMVP and reviewing evidence still take
-resources. The built-in editorial image card covers the default workflow.
-Commissioned Recraft art incurs a separate optional cost.
+resources. The publish-idea skill uses brand-style Recraft art for each
+idea prepared for editorial; this incurs a separate image-generation cost.
 
 ## Run it
 
@@ -132,8 +132,14 @@ npm run pain-engine:run -- --live [--top 3] [--idea-requests-file rows.json]
 npm run pain-engine:run -- --list
 npm run pain-engine:run -- --approve <slug>
 npm run pain-engine:run -- --reject <slug> [--reason "..."]
-npm run pain-engine:submit-editorial -- --slug=<slug>  # private preparation only
+npm run pain-engine:supplied -- from-review --slug <approved-live-slug>
 ```
+
+The last command starts a private research packet containing the selected
+discovery’s original links. Check the evidence, compose the article, run
+independent critique, and import the reviewed revision using the repository
+[publish-idea skill](../../.claude/skills/publish-idea/SKILL.md). Previously
+prepared discovery artifacts can resume through `pain-engine:submit-editorial`.
 
 ## What is explicitly out of scope
 

@@ -145,6 +145,95 @@ describe("supplied article acceptance policy", () => {
     expect(legacy.markdown).not.toContain("Research ratings");
     expect(legacy.metadata.scores).toBeUndefined();
   });
+  test("new compositions require rated confidence and an independent, section-bound depth review", async () => {
+    const { packet, draft, critique } = compositionFixture();
+    const rating = {
+      score: 5,
+      confidence: "moderate",
+      rationale:
+        "Two leads check proofs by hand; neither measured the time saved.",
+      findingIds: packet.findings.slice(0, 2).map((f) => f.id),
+    };
+    const revision = {
+      ...draft,
+      version: 3,
+      steps: [
+        ...draft.steps,
+        "If the revision is missing, pause signoff and ask the lead to reload the signed proof.",
+      ],
+      competitors: draft.competitors.map((c) => ({
+        ...c,
+        positioning:
+          "A shop already reviewing revisions in the queue can keep its existing signoff routine.",
+      })),
+      pricing: {
+        ...draft.pricing,
+        rationale:
+          "Assume a shop pays $20. If monthly support takes an hour at $25, that shop costs $5 more than it pays before hosting.",
+        test: "Run for two weeks and proceed only if two of five shops pay to keep using the checker.",
+      },
+      stack: [
+        "Compare uploaded plate proofs in SQLite; defer live press integration until a pilot shop pays.",
+      ],
+      scorecard: {
+        status: "rated",
+        opportunity: rating,
+        pain: rating,
+        timing: rating,
+        builder_confidence: rating,
+      },
+    };
+    const article = renderComposition(packet, revision);
+    const depthEvidence = {
+      buyerWorkaround: packet.findings[0].excerpt,
+      workedCase: revision.steps[1],
+      exceptionAndRecovery: revision.steps[2],
+      incumbentTradeoff: revision.competitors[0].positioning,
+      ownerEconomics: revision.pricing.rationale,
+      pilotDecision: revision.pricing.test,
+      weekendBoundary: revision.stack[0],
+    };
+    const current = {
+      ...critique,
+      version: 2,
+      depthEvidence,
+      artifactHash: article.artifactHash,
+    };
+    expect(article.markdown).toContain(
+      "Confidence: moderate. [vendor0.example.org]",
+    );
+    const intake = await prepareSuppliedIntake(
+      JSON.stringify({ packet, draft: revision, critique: current }),
+    );
+    expect(JSON.parse(intake.envelope).metadata.scores.timing).toBe(5);
+    expect(() =>
+      renderComposition(packet, {
+        ...revision,
+        scorecard: {
+          ...revision.scorecard,
+          timing: { ...rating, confidence: undefined },
+        },
+      }),
+    ).toThrow();
+    expect(() =>
+      validateComposition(packet, revision, {
+        ...critique,
+        artifactHash: article.artifactHash,
+      }),
+    ).toThrow(/depth review/);
+    for (const changes of [
+      { pilotDecision: "Proceed because everybody liked the pilot." },
+      { incumbentTradeoff: revision.pricing.test },
+      { exceptionAndRecovery: depthEvidence.workedCase },
+    ]) {
+      expect(() =>
+        validateComposition(packet, revision, {
+          ...current,
+          depthEvidence: { ...depthEvidence, ...changes },
+        }),
+      ).toThrow(/distinct reader-facing passage/);
+    }
+  });
   test("receipt and competitor mapping reject altered context, amount and source identity", () => {
     const { packet, draft } = compositionFixture();
     draft.competitors[0].positioning = "It costs $24 per year.";
@@ -244,10 +333,11 @@ describe("supplied article acceptance policy", () => {
           save("obsolete", { ...oldDraft, packetHash: draft.packetHash }),
         ),
       ).toThrow();
+      expect(() => run("draft", save("old-rated-policy", draft))).toThrow();
       expect(run("writer-prompt")).toBe(writerPath);
-      // Simulate a packet whose immutable writer prompt predates version 2.
+      // Simulate a packet whose immutable writer prompt predates version 3.
       const oldWriter = JSON.parse(fs.readFileSync(writerPath, "utf8"));
-      oldWriter.version = "supplied-buyer-first-v1";
+      oldWriter.version = "supplied-buyer-first-v2";
       oldWriter.instructions = "Previously issued instructions";
       fs.writeFileSync(writerPath, JSON.stringify(oldWriter));
       expect(run("writer-prompt")).toBe(writerPath);

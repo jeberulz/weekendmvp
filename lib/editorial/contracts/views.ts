@@ -238,6 +238,7 @@ export type ContentCounts = {
 };
 
 export type RevisionView = RevisionSummary & {
+  suppliedResearch?: IdeaDetail["suppliedResearch"];
   title: string;
   markdown: string;
   metadata: EditorialMetadata;

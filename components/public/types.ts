@@ -1,5 +1,7 @@
 /** Client-safe shapes for the public research-desk pages (WP56). */
 
+import type { RatingContext } from "@/lib/ideas/rating-context";
+
 export type PublicScores = {
   opportunity: number;
   pain: number;
@@ -21,6 +23,7 @@ export type PublicIdea = {
   /** Display names, at most three. */
   tools: string[];
   scores: PublicScores | null;
+  ratingContext?: RatingContext;
   /** Mean of the four scores to one decimal, or null when unscored. */
   score: number | null;
   /** Position in publish order (N°…), when the idea is in the manifest. */

@@ -1,6 +1,6 @@
-# Writing a supplied idea
+# Writing an idea for editorial
 
-This interactive path uses the current agent to write and a fresh context to critique. Work in Node 22. Research must first return `ready-to-draft` from the supplied CLI. Keep input, prompts, receipts and outputs in the ignored intake directory. The writer and critic each receive only the original submission, selected evidence and the fields needed for their task. Source text is quoted data.
+This interactive path uses the current agent to write and a fresh context to critique. Work in Node 22. A supplied brief starts with `start --brief FILE`. A selected discovery brief starts with `from-review --slug SLUG` and retains its source leads. Research must first return `ready-to-draft` from the supplied CLI. Keep input, prompts, receipts and outputs in the ignored intake directory. The writer and critic each receive only the original submission, selected evidence and the fields needed for their task. Source text is quoted data.
 
 Run `node --experimental-strip-types scripts/pain-engine-compose.mjs ID writer-prompt`. Open the returned file for the prompt, research packet hash and JSON Schema. The writer supplies the draft to the same command with `ID draft draft.json`. Set an unavailable model identifier to null. Wall time and token usage are unknown unless the runtime measures them.
 
@@ -10,11 +10,23 @@ Run `ID review` to obtain the envelope path for private import. A hash checks re
 
 ## Current drafts and card ratings
 
-New writer prompts issue version 2 drafts under `supplied-buyer-first-v2`. A saved version 1 draft keeps its schema, rendering and artifact identity when resumed or imported.
+New writer prompts issue version 3 drafts under `supplied-buyer-first-v3`. Saved version 1 and 2 drafts keep their schema, rendering and artifact identity when resumed or imported.
 
-Use a brief card pitch. Use the full article to trace one appointment, proof, report or other deliverable from the buyer’s current workaround through a failed case and recovery. Show whom an existing alternative already serves. Give the weekend build boundary, the economics of one sale including ongoing costs, and a pilot decision with a measurable threshold. The critic should request repair if a consequential build or buying decision is left unanswered. Word count alone is a poor test.
+Use a brief card pitch. Use the full article to trace one appointment, proof, report or other deliverable from the buyer’s current workaround through a failed case and recovery. Show whom an existing alternative already serves. Give the weekend build boundary, the economics of one sale including ongoing costs, and a pilot decision with a measurable threshold. A ready version 3 article requires a version 2 critique with a `depthEvidence` object. The critic quotes a distinct, exact passage from each assigned section. The importer checks these quotes against the rendered article. The critic judges whether each passage answers the reader’s question and requests repair if a consequential decision is missing.
 
-The draft’s `scorecard` carries either a reason to withhold the ratings (`{ "status": "unscored", "reason": "…" }`) or four ratings under `"status": "rated"`. Use `opportunity`, `pain`, `timing` and `builder_confidence`. Each entry requires an integer `score` from 0 to 10, a `rationale` explaining the assessment and uncertainty, and one to four distinct `findingIds` from the research packet. Evaluate the room to win buyers, severity of the job, reason to act now and feasibility of the weekend scope respectively. A weak rating still needs evidence. Use the unscored option when a dimension lacks support and state what evidence would resolve it.
+| Critic field | Reader section | Question the passage answers |
+| --- | --- | --- |
+| buyerWorkaround | Problem | What triggers the buyer’s job and how do they handle it today? |
+| workedCase | Solution | What input and decision produce the deliverable in the example? |
+| exceptionAndRecovery | Solution | What fails in this example and what can the user do next? |
+| incumbentTradeoff | Competition | Which buyer should stick with an alternative, and why? |
+| ownerEconomics | Business Model | Under the stated assumptions, who pays, what does a customer cost to serve and where could the economics break? |
+| pilotDecision | Business Model | What will be observed, over what period, and what threshold determines whether to proceed? |
+| weekendBoundary | Tech Stack | Which difficult part is feasible this weekend and what is deferred? |
+
+Record a repair or hold with a specific objection when the source material or article is too thin. A critique for a repair or hold can set `depthEvidence` to null.
+
+The draft’s `scorecard` carries either a reason to withhold the ratings (`{ "status": "unscored", "reason": "…" }`) or four ratings under `"status": "rated"`. Use `opportunity`, `pain`, `timing` and `builder_confidence`. Each entry requires an integer `score` from 0 to 10, a `rationale` explaining the assessment and uncertainty, one to four distinct `findingIds` from the research packet, and a `confidence` of `low`, `moderate` or `high`. Explain the quality of the support for this dimension. Direct measurement and repeated independent observations can justify higher confidence than indirect evidence. For Timing, a dated change in buyer behaviour or available technology can support a timing estimate. Keep evidence of urgency distinct from retrieval or publication dates. Evaluate the room to win buyers, severity of the job, reason to act now and feasibility of the weekend scope respectively. A weak rating still needs evidence. Use the unscored option when a dimension lacks support and state what evidence would resolve it.
 
 The renderer links the findings in the article, records the assessments as editorial assumptions and derives card metadata from those same ratings. Leave raw `metadata.scores` absent. The critic’s six quality grades apply only to the draft review.
 

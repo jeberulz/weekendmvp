@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { RatingDisclosure, UnscoredRating } from "@/components/ideas/RatingDisclosure";
 import { IdeaArt } from "@/components/home/IdeaArt";
 import { Icon } from "@/components/home/icons";
 import { CategoryTag, WeekendMeter, categoryTintClass } from "@/components/home/ui";
@@ -28,7 +29,7 @@ function ArtBand({ idea, className }: { idea: PublicIdea; className: string }) {
 
 /**
  * The dashboard explore card on a public page: art band, category, serif
- * title (the only link), pitch, the four scores, hours and tools. The whole
+ * title, pitch, the four scores, hours and tools. The whole
  * card shows a hover border; the title link carries the focus ring.
  */
 export function PublicIdeaCard({ idea, headingLevel: H = "h3" }: { idea: PublicIdea; headingLevel?: "h2" | "h3" }) {
@@ -51,7 +52,12 @@ export function PublicIdeaCard({ idea, headingLevel: H = "h3" }: { idea: PublicI
           </Link>
         </H>
         <p className="line-clamp-2 text-sm leading-[1.5] text-home-ink-2">{idea.description}</p>
-        {idea.scores ? <ScoreBars scores={idea.scores} /> : <p className="text-[12px] text-home-ink-3">Not scored yet</p>}
+        {idea.scores ? (
+          <>
+            <ScoreBars scores={idea.scores} />
+            <RatingDisclosure context={idea.ratingContext} />
+          </>
+        ) : <UnscoredRating context={idea.ratingContext} />}
         <p className="mt-auto truncate border-t border-home-rule pt-2.5 text-[12px] text-home-ink-2">
           {idea.buildTime > 0 && (
             <span className="font-mono text-[11px] tracking-[0.08em] text-home-ink">{idea.buildTime} HRS</span>
@@ -83,7 +89,12 @@ export function FeaturedIdeaCard({ idea }: { idea: PublicIdea }) {
         </h3>
         <p className="text-[15px] leading-[1.5] text-home-ink-2">{idea.description}</p>
         {idea.buildTime > 0 && <WeekendMeter hours={idea.buildTime} className="pt-1" />}
-        {idea.scores && <ScoreCells scores={idea.scores} />}
+        {idea.scores ? (
+          <>
+            <ScoreCells scores={idea.scores} />
+            <RatingDisclosure context={idea.ratingContext} />
+          </>
+        ) : <UnscoredRating context={idea.ratingContext} />}
         <span
           aria-hidden
           className="mt-auto inline-flex items-center gap-2 pt-1 text-[15px] font-medium text-home-orange-ink underline-offset-4 group-hover:underline"

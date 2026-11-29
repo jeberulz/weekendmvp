@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { assess, collect, digest } from "../lib/pain-engine/supplied.ts";
 
+import { loadReviewRecord } from "../lib/pain-engine/review.ts";
 import { overlapHints } from "../lib/pain-engine/supplied-overlap.ts";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -13,7 +14,7 @@ const root = path.join(repo, "tmp/pain-engine/supplied");
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: Object.fromEntries(
-    ["brief", "id", "plan", "assessment"].map((key) => [
+    ["brief", "id", "plan", "assessment", "slug"].map((key) => [
       key,
       { type: "string" },
     ]),
@@ -22,6 +23,7 @@ const { values, positionals } = parseArgs({
 const [command] = positionals;
 const commands = {
   start: ["brief"],
+  "from-review": ["slug"],
   resume: ["id"],
   collect: ["id", "plan"],
   assess: ["id", "assessment"],
@@ -72,6 +74,33 @@ function save(dir, packet) {
   return file;
 }
 
+function selectedDiscovery(slug) {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))
+    throw Error("Supply the slug of the selected discovery record.");
+  const record = loadReviewRecord(repo, slug);
+  if (
+    record.slug !== slug ||
+    record.mode !== "live" ||
+    record.status !== "approved"
+  )
+    throw Error("Select an approved live discovery brief before composing it.");
+  if (record.submission)
+    throw Error(
+      "Resume the existing prepared or submitted editorial artifact.",
+    );
+  return {
+    originalText: [
+      record.publishOverrides?.title ?? record.draft.title,
+      record.cluster.label,
+      `Discovery brief: ${slug}`,
+    ].join("\n"),
+    discovery: {
+      slug,
+      sourceUrls: [...new Set(record.cluster.findings.map((f) => f.url))],
+    },
+  };
+}
+
 async function run() {
   const required = Object.hasOwn(commands, command) && commands[command];
   if (
@@ -81,11 +110,15 @@ async function run() {
     required.some((key) => !values[key])
   )
     throw new Error(
-      "Use start --brief FILE, resume --id ID, collect --id ID --plan FILE, or assess --id ID --assessment FILE.",
+      "Use start --brief FILE, from-review --slug SLUG, resume --id ID, collect --id ID --plan FILE, or assess --id ID --assessment FILE.",
     );
   let file;
-  if (command === "start") {
-    const originalText = input(values.brief, 16_384);
+  if (command === "start" || command === "from-review") {
+    const seed =
+      command === "from-review"
+        ? selectedDiscovery(values.slug)
+        : { originalText: input(values.brief, 16_384) };
+    const { originalText } = seed;
     if (!originalText.trim()) throw new Error("Supply a title or paragraph.");
     const id = digest(originalText);
     const dir = mainDir(id);
@@ -96,9 +129,13 @@ async function run() {
         version: 1,
         id,
         revision: 1,
-        originalText,
+        ...seed,
         policyVersion: "supplied-research-v1",
-        overlaps: overlapHints(repo, root, id, originalText),
+        overlaps: overlapHints(repo, root, id, originalText).filter(
+          (hint) =>
+            hint.origin !== "discovery-queue" ||
+            hint.id !== seed.discovery?.slug,
+        ),
         queries: [],
         sources: [],
         findings: [],

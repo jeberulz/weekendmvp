@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cardRatingContext } from "../ideas/rating-context";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fetchQuery } from "convex/nextjs";
@@ -47,6 +48,7 @@ export function mergeHomeIdeas(manifestIdeas: ManifestIdea[], publications: Publ
         tools: row.metadata.tools,
         audiences: row.metadata.audiences,
         publishedAt: prior?.publishedAt ?? row.firstPublishedAt ?? row.updatedAt,
+        ...(row.metadata.scores && { scores: row.metadata.scores }),
         highlights: row.metadata.highlights,
       });
     }
@@ -56,7 +58,7 @@ export function mergeHomeIdeas(manifestIdeas: ManifestIdea[], publications: Publ
 
 function toSpotlight({ idea, extract }: Loaded): SpotlightIdea {
   const category = normalizeCategorySlug(idea.category);
-  const s = idea.scores ?? {};
+  const s = idea.scores;
   return {
     slug: idea.slug,
     title: idea.title,
@@ -67,7 +69,9 @@ function toSpotlight({ idea, extract }: Loaded): SpotlightIdea {
     buildTime: Number(idea.buildTime) || 0,
     revenueGoal: idea.revenueGoal ?? "",
     how: extract.how,
-    scores: { opportunity: s.opportunity ?? 0, pain: s.pain ?? 0, timing: s.timing ?? 0, builder_confidence: s.builder_confidence ?? 0 },
+    scores: s && s.opportunity !== undefined && s.pain !== undefined && s.timing !== undefined && s.builder_confidence !== undefined
+      ? { opportunity: s.opportunity, pain: s.pain, timing: s.timing, builder_confidence: s.builder_confidence } : null,
+    ratingContext: cardRatingContext({ scores: s, source: idea.source, publishedAt: Date.parse(idea.publishedAt ?? "") }),
     sources: idea.provenance?.citations ?? 0,
     art: ogArtPath(idea.slug),
     prompts: extract.prompts.slice(0, 3),

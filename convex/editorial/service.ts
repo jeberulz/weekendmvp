@@ -2,11 +2,13 @@ import { ConvexError, v } from "convex/values";
 
 import type { IngestionPrincipal } from "../../lib/editorial/contracts/principal";
 import { editorialSubmissionSchema, SUBMISSION_PRODUCERS } from "../../lib/editorial/contracts/submission";
-import { sha256Hex } from "../../lib/editorial/domain/hash";
+import { canonicalJson, hashCanonical, sha256Hex } from "../../lib/editorial/domain/hash";
 import { WORKER_STATES } from "../../lib/editorial/core/worker";
 import { activatePublicRelease } from "./publication";
 import { internalMutation, internalQuery } from "../_generated/server";
 import { serviceRepository } from "./session";
+import { ratingAnnotationValidator, validateRatingAnnotation } from "./ratingAnnotations";
+import { suppliedRevisionTargetArgs } from "./args";
 import { literals } from "./validators";
 
 /**
@@ -326,6 +328,8 @@ export const setKillSwitch = internalMutation({
 export const importSuppliedResearch = internalMutation({
   args: {
     envelope: v.string(),
+    replacement: v.optional(suppliedRevisionTargetArgs),
+    ratingAnnotation: v.optional(ratingAnnotationValidator),
     recordJson: v.string(),
     summary: v.object({
       originalText: v.string(),
@@ -342,15 +346,36 @@ export const importSuppliedResearch = internalMutation({
       throw new ConvexError({ code: "INVALID_INPUT", message: "Supplied research exceeds the private intake limit." });
     }
     const normalized = args.summary.originalText.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, " ");
-    const submissionId = `supplied_${(await sha256Hex(normalized)).slice(0, 48)}`;
+    const briefId = `supplied_${(await sha256Hex(normalized)).slice(0, 48)}`;
     const envelope = editorialSubmissionSchema.parse(JSON.parse(args.envelope));
-    if (envelope.producer !== "manual" || envelope.mode !== "live" || envelope.submissionId !== submissionId ||
+    if (envelope.producer !== "manual" || envelope.mode !== "live" || envelope.submissionId !== briefId ||
         envelope.checks.length || envelope.engineContractVersion !== null) {
       throw new ConvexError({ code: "INVALID_INPUT", message: "The research does not match the private intake envelope." });
     }
     const recordHash = await sha256Hex(args.recordJson);
+    const { replacement, ratingAnnotation } = args;
+    let submissionId = briefId;
+    if (ratingAnnotation) {
+      if (!replacement) throw new ConvexError({ code: "INVALID_INPUT", message: "A rating annotation requires an explicit reviewed replacement." });
+      validateRatingAnnotation(ratingAnnotation, envelope.artifactHash, envelope.metadata.scores);
+    }
+    if (replacement) {
+      const original = await ctx.db.query("editorial_supplied_research")
+        .withIndex("by_submissionId", q => q.eq("submissionId", briefId)).unique();
+      if (!original || original.ideaId !== replacement.ideaId || replacement.reviewedArtifactHash !== envelope.artifactHash) {
+        throw new ConvexError({ code: "PRECONDITION_FAILED", message: "The reviewed artifact or the supplied brief does not match the target idea." });
+      }
+      // Same reviewed artifact and base replay the same command, including after later revisions.
+      const requestHash = await hashCanonical({ briefId, ...replacement });
+      submissionId = `supplied_rev_${requestHash.slice(0, 48)}`;
+      envelope.submissionId = submissionId;
+    }
     const existing = await ctx.db.query("editorial_supplied_research")
       .withIndex("by_submissionId", (q) => q.eq("submissionId", submissionId)).unique();
+    if (existing && replacement && (existing.recordHash !== recordHash ||
+        canonicalJson(existing.ratingAnnotation ?? null) !== canonicalJson(ratingAnnotation ?? null))) {
+      throw new ConvexError({ code: "PRECONDITION_FAILED", message: "This reviewed replacement already has different archived research or rating annotations." });
+    }
     if (existing && existing.recordHash !== recordHash) {
       // A repair/re-import must not replace the original, even if only private notes changed.
       return { ok: true as const, value: {
@@ -360,14 +385,14 @@ export const importSuppliedResearch = internalMutation({
     }
     const result = await serviceRepository(ctx).importTrusted(
       { kind: "service", id: "ingestion-supplied-research", role: "ingestion", producer: "manual" },
-      envelope, "none",
+      envelope, "none", replacement,
     );
     if (!result.ok) return result;
     const { ideaId, revisionId, duplicate, slugConflict } = result.value;
     if (!existing) {
       await ctx.db.insert("editorial_supplied_research", {
         submissionId, ideaId, revisionId, artifactHash: envelope.artifactHash, recordHash,
-        recordJson: args.recordJson, summary: args.summary,
+        recordJson: args.recordJson, summary: args.summary, ...(ratingAnnotation ? { ratingAnnotation } : {}),
       });
     }
     const outcome = slugConflict ? "slug_conflict" as const : duplicate ? "duplicate" as const : "created" as const;

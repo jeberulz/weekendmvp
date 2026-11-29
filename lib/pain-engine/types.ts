@@ -210,6 +210,8 @@ export interface EditorialSubmissionMarker {
 
 /** One record in the single-approval review queue. */
 export interface ReviewRecord {
+  /** Newly discovered briefs require the shared writer/critic before private intake. */
+  requiresComposition?: true;
   /** Absent on legacy records. Only explicitly live records may enter editorial. */
   mode?: "live" | "fixture";
   slug: string;

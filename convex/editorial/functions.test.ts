@@ -2,6 +2,8 @@
 
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test";
 import { convexTest, type TestConvex } from "convex-test";
+import { ratingAnnotationForRevision } from "./ratingAnnotations";
+import { prepareSuppliedIntake } from "../../lib/editorial/engine/supplied-submission";
 import { compositionFixture } from "../../tests/pain-engine/fixtures/supplied-composition";
 import { renderComposition, writerPacket } from "../../lib/pain-engine/composition";
 import { digest } from "../../lib/pain-engine/supplied";
@@ -520,6 +522,85 @@ describe("supplied research in the private review workspace", () => {
     expect(approval).toMatchObject({ ok: true });
     expect(await t.run(ctx => ctx.db.query("editorial_public_pointers").take(1))).toHaveLength(0);
   }, 30_000);
+
+  test("a reviewed replacement preserves prior receipts and creates exactly one private, unapproved revision", async () => {
+    const { t, owner } = await world();
+    const input = compositionFixture();
+    const action = internal.editorial.ingest.importSuppliedDraft;
+    const base = value(await t.action(action, { reviewJson: JSON.stringify(input) }));
+    const rating = { score: 5, rationale: "The operator reports comparing each proof with the queue.", findingIds: [input.packet.findings[0].id] };
+    const draft = { ...input.draft, version: 2, scorecard: {
+      status: "rated", opportunity: rating, pain: rating, timing: rating, builder_confidence: rating,
+    } };
+    const reviewJson = JSON.stringify({ ...input, draft, critique: {
+      ...input.critique, artifactHash: renderComposition(input.packet, draft).artifactHash,
+    } });
+    const reviewedArtifactHash = JSON.parse((await prepareSuppliedIntake(reviewJson)).envelope).artifactHash as string;
+    const replacement = {
+      ideaId: base.ideaId, baseRevisionId: base.revisionId, baseArtifactHash: base.artifactHash, reviewedArtifactHash,
+    };
+    const ratingAnnotation = { artifactHash: reviewedArtifactHash, confidenceByDimension: { timing: "low" as const } };
+    const args = { reviewJson, replacement, ratingAnnotation };
+    expect(code(await t.action(action, { ...args, replacement: { ...replacement, baseArtifactHash: "0".repeat(64) } }))).toBe("PRECONDITION_FAILED");
+    await expect(t.action(action, { ...args, replacement: { ...replacement, ideaId: "idea_wrong" } })).rejects.toThrow(/does not match/);
+    await expect(t.action(action, { ...args, replacement: { ...replacement, reviewedArtifactHash: base.artifactHash } })).rejects.toThrow(/does not match/);
+    await expect(t.action(action, { ...args, ratingAnnotation: { ...ratingAnnotation, artifactHash: base.artifactHash } })).rejects.toThrow(/exact reviewed artifact/);
+    await expect(t.action(action, { ...args, ratingAnnotation: { ...ratingAnnotation, confidenceByDimension: {} } })).rejects.toThrow(/exact reviewed artifact/);
+
+    const saved = value(await t.action(action, args));
+    expect(saved).toMatchObject({ outcome: "created", ideaId: base.ideaId, artifactHash: reviewedArtifactHash });
+    expect(value(await t.action(action, args))).toEqual({ ...saved, outcome: "duplicate" });
+    await expect(t.action(action, { ...args, ratingAnnotation: undefined })).rejects.toThrow(/different archived/);
+    // A different packet cannot use the stale base even after another caller wins.
+    const changed = { ...draft, title: "Print shop plate proof comparison" };
+    const otherJson = JSON.stringify({ ...input, draft: changed, critique: {
+      ...input.critique, artifactHash: renderComposition(input.packet, changed).artifactHash,
+    } });
+    const otherHash = JSON.parse((await prepareSuppliedIntake(otherJson)).envelope).artifactHash as string;
+    expect(code(await t.action(action, { reviewJson: otherJson, replacement: { ...replacement, reviewedArtifactHash: otherHash } }))).toBe("PRECONDITION_FAILED");
+
+    const editor = as(t, owner);
+    for (const receipt of [base, saved]) {
+      const { revisionId, artifactHash } = receipt;
+      const view = value(await editor.query(api.editorial.reads.getRevision, { ideaId: base.ideaId, revisionId, nowMs: Date.now() }));
+      expect(view.suppliedResearch).toMatchObject({ revisionId, artifactHash });
+      expect(view.parentRevisionId).toBe(revisionId === base.revisionId ? null : base.revisionId);
+      expect(view.approval).toBeNull();
+      expect(view.checks).toHaveLength(0);
+      value(await editor.action(api.editorial.checks.run, { revisionId, expectedArtifactHash: artifactHash }));
+    }
+    const detail = value(await editor.query(api.editorial.reads.getIdea, { ideaId: base.ideaId, nowMs: Date.now() }));
+    expect(detail.revisions).toHaveLength(2);
+    expect(detail.suppliedResearch?.artifactHash).toBe(reviewedArtifactHash);
+    expect(detail.idea.publication).toBe("never_published");
+    expect(await t.run(ctx => ctx.db.query("editorial_public_pointers").take(1))).toHaveLength(0);
+    expect(await t.run(ctx => ctx.db.query("editorial_public_versions").take(1))).toHaveLength(0);
+    expect(await t.run(ctx => ctx.db.query("editorial_supplied_research")
+      .withIndex("by_revisionId", q => q.eq("revisionId", saved.revisionId)).unique())).toMatchObject({ ratingAnnotation });
+
+    // The signed-in editor can fork and save scored content. The fork keeps
+    // the source archive, while the supplemental rating belongs to the exact submission.
+    const original = value(await editor.query(api.editorial.reads.getRevision, {
+      ideaId: base.ideaId, revisionId: saved.revisionId, nowMs: Date.now(),
+    }));
+    const fork = value(await editor.mutation(api.editorial.commands.createRevision, {
+      ideaId: base.ideaId, fromRevisionId: saved.revisionId, idempotencyKey: "fork-rated-revision",
+      carry: { title: original.title, markdown: original.markdown, metadata: original.metadata },
+    }));
+    value(await editor.mutation(api.editorial.commands.saveDraft, {
+      ideaId: base.ideaId, revisionId: fork.revisionId, baseVersion: 1, idempotencyKey: "save-rated-revision",
+      patch: { metadata: { ...original.metadata, scores: { ...original.metadata.scores!, timing: 4 } } },
+    }));
+    const forkView = value(await editor.query(api.editorial.reads.getRevision, {
+      ideaId: base.ideaId, revisionId: fork.revisionId, nowMs: Date.now(),
+    }));
+    expect(forkView.metadata.scores?.timing).toBe(4);
+    expect(forkView.suppliedResearch?.revisionId).toBe(saved.revisionId);
+    expect(forkView.hashes.artifact).not.toBe(reviewedArtifactHash);
+    expect(await t.run(ctx => ratingAnnotationForRevision(ctx, fork.revisionId, forkView.hashes.artifact))).toBeNull();
+    expect(await t.run(ctx => ratingAnnotationForRevision(ctx, saved.revisionId, forkView.hashes.artifact))).toBeNull();
+    expect(await t.run(ctx => ratingAnnotationForRevision(ctx, saved.revisionId, reviewedArtifactHash))).toEqual(ratingAnnotation);
+  });
 
   test("rollback audit binds the saved supplied evidence, caller and revision hash", async () => {
     const { t, owner, customer } = await world();

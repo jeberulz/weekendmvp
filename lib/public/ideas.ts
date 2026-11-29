@@ -6,6 +6,7 @@
  * the homepage. Ideas missing from the manifest (engine publications) simply
  * render without art or a number.
  */
+import { cardRatingContext } from "@/lib/ideas/rating-context";
 import type { IdeaDoc } from "@/components/hubs/hub-data";
 import { categoryName, normalizeCategorySlug, toolName } from "@/components/ideas/idea-meta";
 import type { PublicIdea } from "@/components/public/types";
@@ -54,6 +55,7 @@ export function toPublicIdea(idea: IdeaDoc): PublicIdea {
       ? { opportunity: s.opportunity, pain: s.pain, timing: s.timing, builder_confidence: s.builder_confidence }
       : null,
     score,
+    ratingContext: idea.editorialVisibility === "removed" ? undefined : cardRatingContext(idea),
     libraryNo: entry?.no ?? null,
     art: isLiveEditorial
       ? editorialArt ?? `/ideas/${idea.slug}/opengraph-image`

@@ -31,13 +31,17 @@ import {
   TOOL_SLUGS,
 } from "../../lib/editorial/contracts/taxonomy";
 import { QUEUE_BUCKETS } from "../../lib/editorial/contracts/views";
-import { literals, nullableString, type Assert, type Same } from "./validators";
+import { literals, metadataValidator, nullableString, type Assert, type Same } from "./validators";
 
 /**
  * Argument validators for the public editorial functions. They mirror the
  * repository's parameter types exactly (checked below); the shared core then
  * applies the contract's bounds and rules with its own Zod schemas.
  */
+
+export const suppliedRevisionTargetArgs = v.object({
+  ideaId: v.string(), baseRevisionId: v.string(), baseArtifactHash: v.string(), reviewedArtifactHash: v.string(),
+});
 
 export const ideaFilterArgs = v.object({
   scope: literals(["queue", "library"]),
@@ -81,6 +85,7 @@ export const metadataArgs = v.object({
     v.null(),
   ),
   og: v.union(v.object({ subject: v.string(), accent: v.string() }), v.null()),
+  scores: metadataValidator.fields.scores,
 });
 export type MetadataArgsMatch = Assert<Same<Infer<typeof metadataArgs>, EditorialMetadata>>;
 
