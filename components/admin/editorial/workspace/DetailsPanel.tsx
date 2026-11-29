@@ -31,6 +31,65 @@ import { smallButtonClass } from "./ui";
 
 type Errors = Map<string, string>;
 
+/** The four research scores, 0–10 each. `scores` is optional on the revision: all four set, or none. */
+type ScoreKey = "opportunity" | "pain" | "timing" | "builder_confidence";
+type ScoreValues = Record<ScoreKey, number>;
+
+const SCORE_FIELDS: Array<{ key: ScoreKey; label: string }> = [
+  { key: "opportunity", label: "Opportunity" },
+  { key: "pain", label: "Pain" },
+  { key: "timing", label: "Timing" },
+  { key: "builder_confidence", label: "Builder confidence" },
+];
+
+/** Raw input text per score field; the empty string means "no score". */
+type ScoreTexts = Record<ScoreKey, string>;
+
+function toScoreTexts(scores: EditorialMetadata["scores"]): ScoreTexts {
+  return {
+    opportunity: scores?.opportunity?.toString() ?? "",
+    pain: scores?.pain?.toString() ?? "",
+    timing: scores?.timing?.toString() ?? "",
+    builder_confidence: scores?.builder_confidence?.toString() ?? "",
+  };
+}
+
+/**
+ * Derive the `scores` object from the four raw inputs. All four must be
+ * whole numbers 0–10, or all four blank (no scores). A partial set is an
+ * error on each blank field, so the autosave never stores a half-scored
+ * revision.
+ */
+function parseScoreTexts(texts: ScoreTexts): { scores?: ScoreValues; errors: Errors } {
+  const errors: Errors = new Map();
+  const values = {} as ScoreValues;
+  let filled = 0;
+  for (const { key, label } of SCORE_FIELDS) {
+    const raw = texts[key].trim();
+    if (raw === "") continue;
+    filled += 1;
+    if (!/^\d+$/.test(raw)) {
+      errors.set(`scores.${key}`, `${label} must be a whole number.`);
+      continue;
+    }
+    const n = Number(raw);
+    if (n < 0 || n > 10) {
+      errors.set(`scores.${key}`, `${label} must be between 0 and 10.`);
+      continue;
+    }
+    values[key] = n;
+  }
+  if (errors.size > 0) return { errors };
+  if (filled > 0 && filled < SCORE_FIELDS.length) {
+    for (const { key } of SCORE_FIELDS) {
+      if (texts[key].trim() === "") errors.set(`scores.${key}`, "Enter all four scores, or leave them all blank.");
+    }
+    return { errors };
+  }
+  if (filled === 0) return { errors };
+  return { scores: values, errors };
+}
+
 function validate(draft: EditorialMetadata): Errors {
   const parsed = editorialMetadataSchema.safeParse(draft);
   const errors: Errors = new Map();
@@ -130,6 +189,12 @@ function MetadataSummary({ metadata }: { metadata: EditorialMetadata }) {
         <dd>{metadata.description}</dd>
         <dt className="text-(--ed-text-2)">Category</dt>
         <dd>{CATEGORY_LABELS[metadata.category]}</dd>
+        <dt className="text-(--ed-text-2)">Scores</dt>
+        <dd>
+          {metadata.scores
+            ? `Opportunity ${metadata.scores.opportunity} · Pain ${metadata.scores.pain} · Timing ${metadata.scores.timing} · Builder confidence ${metadata.scores.builder_confidence}`
+            : "None"}
+        </dd>
         <dt className="text-(--ed-text-2)">Build time</dt>
         <dd>{buildTimeLabel(metadata.buildTime)}</dd>
         <dt className="text-(--ed-text-2)">Revenue goal</dt>
@@ -157,13 +222,45 @@ function MetadataForm({
   onValidityChange(invalid: boolean): void;
 }) {
   const [draft, setDraft] = useState(initial);
-  const errors = useMemo(() => validate(draft), [draft]);
+  // Raw score input, kept apart from `draft.scores` (which holds the last
+  // valid derived scores) so an in-progress or invalid entry never reaches
+  // the autosave.
+  const [scoreTexts, setScoreTexts] = useState<ScoreTexts>(() => toScoreTexts(initial.scores));
+  const scoreParsed = useMemo(() => parseScoreTexts(scoreTexts), [scoreTexts]);
+  const errors = useMemo(() => {
+    const merged = validate(draft);
+    for (const [path, message] of scoreParsed.errors) {
+      if (!merged.has(path)) merged.set(path, message);
+    }
+    return merged;
+  }, [draft, scoreParsed]);
 
   const update = (next: EditorialMetadata) => {
     setDraft(next);
     const nextErrors = validate(next);
+    for (const [path, message] of scoreParsed.errors) {
+      if (!nextErrors.has(path)) nextErrors.set(path, message);
+    }
     onValidityChange(nextErrors.size > 0);
     if (nextErrors.size === 0) onMetadata(next);
+  };
+
+  /** Score input change: derive `scores` from the four raw texts and save only when fully valid. */
+  const updateScores = (fieldKey: ScoreKey, value: string) => {
+    const nextTexts = { ...scoreTexts, [fieldKey]: value };
+    setScoreTexts(nextTexts);
+    const parsed = parseScoreTexts(nextTexts);
+    const nextErrors = validate(draft);
+    for (const [path, message] of parsed.errors) {
+      if (!nextErrors.has(path)) nextErrors.set(path, message);
+    }
+    onValidityChange(nextErrors.size > 0);
+    if (nextErrors.size > 0) return;
+    const next: EditorialMetadata = { ...draft };
+    if (parsed.scores) next.scores = parsed.scores;
+    else delete next.scores;
+    setDraft(next);
+    onMetadata(next);
   };
 
   const highlights = draft.highlights;
@@ -229,6 +326,28 @@ function MetadataForm({
           onChange={(revenueGoal) => update({ ...draft, revenueGoal: revenueGoal as EditorialMetadata["revenueGoal"] })}
         />
       </div>
+
+      <fieldset className="flex flex-col gap-3 rounded-lg border border-(--ed-border) px-3 pb-3 pt-1">
+        <legend className="px-1 text-sm font-semibold">Scores</legend>
+        <p className="text-xs text-(--ed-text-2)">
+          Four research scores, 0–10 each. Enter all four, or leave them all blank for no score. They appear on the
+          listing card once published.
+        </p>
+        <div className="grid grid-cols-2 gap-3">
+          {SCORE_FIELDS.map(({ key, label }) => (
+            <TextField
+              key={key}
+              id={fieldId(`scores.${key}`)}
+              label={label}
+              value={scoreTexts[key]}
+              maxLength={3}
+              inputMode="numeric"
+              error={error(`scores.${key}`)}
+              onChange={(value) => updateScores(key, value)}
+            />
+          ))}
+        </div>
+      </fieldset>
 
       <CheckboxGroup
         id={fieldId("tools")}
@@ -518,6 +637,7 @@ function TextField({
   maxLength,
   error,
   multiline = false,
+  inputMode = "text",
   onChange,
 }: {
   id: string;
@@ -527,6 +647,7 @@ function TextField({
   maxLength: number;
   error?: string | null;
   multiline?: boolean;
+  inputMode?: "text" | "numeric";
   onChange(value: string): void;
 }) {
   const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined;
@@ -534,6 +655,7 @@ function TextField({
     id,
     value,
     maxLength,
+    inputMode,
     "aria-invalid": error ? true : undefined,
     "aria-describedby": describedBy,
   } as const;
