@@ -30,12 +30,11 @@ No hand-built CSS pipeline — never edit compiled output.
 
 ## Content pipeline — use the skills, don't author by hand
 
-New ideas go through the owned Idea Engine (not Ideabrowser). Truth doc:
-`docs/plans/idea-engine/PIPELINE.md`. Live records need a sealed Source Critic
-PASS before compile or editorial submit. Articles/programmatic hubs still use
-`/publish-article` and `/publish-programmatic`. Grids/hubs need
-`npm run seed:convex` after MDX+manifest land; OG via `npm run og:generate`.
-New engine ideas stay on the private editorial path until WP46-E7 GO.
+For new ideas, follow `.claude/skills/publish-idea/SKILL.md`. The default
+Pain Engine uses free discovery and prepares a private editorial candidate.
+Use the paid-provider Idea Engine only for explicit legacy work, following
+`docs/plans/idea-engine/PIPELINE.md`. Articles and programmatic hubs use
+`/publish-article` and `/publish-programmatic`.
 
 An idea's four build prompts (Project Setup, Core Feature, Landing Page,
 Branding Package) follow the weekend prompt standard v1 in `ideas/SECTIONS.md`:

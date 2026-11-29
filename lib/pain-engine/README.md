@@ -12,7 +12,7 @@ stays a separate, human-operated step after approval).
 ## How it works
 
 ```
-listen (6 sources, isolated) -> cluster -> score -> write -> review queue
+listen (up to 5 sources, isolated) -> cluster -> score -> write -> review queue
 ```
 
 1. **Listen.** Each listener runs on its own (`Promise.allSettled`), with
@@ -34,11 +34,12 @@ listen (6 sources, isolated) -> cluster -> score -> write -> review queue
 | Source | Access | Key / env |
 |---|---|---|
 | Hacker News | Algolia search API | none |
-| Reddit | App-only OAuth when `REDDIT_CLIENT_ID` / `REDDIT_CLIENT_SECRET` set, else public `.json` (often 403 from cloud IPs — reported, not fatal) | `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` (already in the old engine's setup) |
 | Product Hunt | GraphQL API, free developer token | `PRODUCT_HUNT_TOKEN` — skipped, not failed, when unset |
-| GitHub issues | Free search API, no auth for low volume | `GITHUB_TOKEN` (optional, raises rate limit) |
+| GitHub issues | Anonymous public issue search | none |
 | App Store reviews | Apple RSS review feeds, no key | `PAIN_ENGINE_APP_STORE_IDS` (comma-separated App Store ids) — skipped when unset |
 | Idea 4 requests/votes | Read-only consumer of `convex/ideaRequests.ts` `listForSuggest` rows, supplied as a JSON file | `--idea-requests-file rows.json` — this engine never calls Convex and never modifies that file |
+
+Reddit collection is closed. Historical reports and offline test fixtures can contain Reddit findings.
 
 Out of scope in Phase 1: **X** (official API ~$200/mo) and **Facebook
 groups** (no clean public API; permissions + login). Both are later phases.
