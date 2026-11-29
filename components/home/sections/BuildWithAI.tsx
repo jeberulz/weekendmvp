@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import type { SpotlightIdea } from "@/lib/home/types";
 import { cn } from "@/lib/utils";
-import { CopyButton } from "../client/CopyButton";
+import { WeeklyPromptDeck } from "../client/WeeklyPromptDeck";
 import { Icon } from "../icons";
 import { TOOL_NAME, ToolLogo, type ToolKey } from "../tool-logos";
 import { ButtonLink, Container, Em, Eyebrow } from "../ui";
@@ -58,17 +58,6 @@ function ToolTile({ tile, hot }: { tile: Tile; hot: boolean }) {
   );
 }
 
-function PeekCard({ tool, n, title, className }: { tool: ToolKey; n: number; title: string; className: string }) {
-  return (
-    <div data-m="deal" className={cn("absolute flex items-start gap-2 rounded-[14px] border border-home-panel-rule bg-home-panel px-3.5 py-[11px] lg:rounded-2xl lg:px-4 lg:py-3", className)}>
-      <ToolLogo tool={tool} size={15} idSuffix={`peek-${n}`} />
-      <p className="truncate font-mono text-[10px] tracking-[0.08em] text-home-d2 lg:text-[11px]">
-        PROMPT {n} · {title.toUpperCase()}
-      </p>
-    </div>
-  );
-}
-
 /** 05 · Works with the AI you already use, plus this week's prompts. */
 export function BuildWithAI({ toolCounts, idea, copy }: { toolCounts: Record<string, number>; idea: SpotlightIdea | null; copy: HomeCopy["buildWithAi"] }) {
   const tiles: Tile[] = TILES.map((t) => ({
@@ -77,7 +66,6 @@ export function BuildWithAI({ toolCounts, idea, copy }: { toolCounts: Record<str
     name: t.key === "no-code" ? "No-code tools" : TOOL_NAME[t.key],
     count: t.countKey ? (toolCounts[t.countKey] ?? 0) : null,
   }));
-  const [first, second, third] = idea?.prompts ?? [];
   return (
     <section aria-labelledby="home-ai-title" data-scene="ai" className="bg-home-paper py-14 lg:py-24">
       <Container className="flex flex-col gap-7 lg:gap-12">
@@ -101,9 +89,9 @@ export function BuildWithAI({ toolCounts, idea, copy }: { toolCounts: Record<str
           ))}
         </ul>
 
-        {first && idea && (
+        {idea && idea.prompts.length > 0 && (
           <div data-m="panel" className="mt-2 flex flex-col gap-5 rounded-3xl bg-home-ink px-5 pb-6 pt-8 lg:relative lg:mt-4 lg:block lg:h-[620px] lg:overflow-hidden lg:rounded-[32px] lg:p-0">
-            <div data-m="copy" className="flex flex-col gap-5 lg:absolute lg:left-16 lg:top-[72px] lg:w-[400px] lg:gap-6">
+            <div data-m="copy" className="flex flex-col gap-5 lg:absolute lg:left-16 lg:top-[72px] lg:w-[min(33%,400px)] lg:gap-6">
               <Eyebrow dark>{copy.prompts.eyebrow}</Eyebrow>
               <h3 data-m="lines" className="font-editorial text-[60px] font-normal leading-[0.92] tracking-[-0.04em] text-home-d1 lg:text-[92px]">
                 {copy.prompts.first}
@@ -120,33 +108,7 @@ export function BuildWithAI({ toolCounts, idea, copy }: { toolCounts: Record<str
               </ButtonLink>
             </div>
 
-            <div className="relative -mx-1.5 h-[340px] lg:absolute lg:inset-y-0 lg:left-[520px] lg:right-0 lg:mx-0 lg:h-auto">
-              {third && <PeekCard tool="claude" n={3} title={third.title} className="inset-x-3.5 top-0 h-20 rotate-[3deg] lg:inset-x-auto lg:left-[130px] lg:top-[52px] lg:h-24 lg:w-[540px] lg:rotate-[5deg]" />}
-              {second && <PeekCard tool="claudecode" n={2} title={second.title} className="inset-x-3.5 top-[34px] h-20 rotate-[1.5deg] lg:inset-x-auto lg:left-[76px] lg:top-[112px] lg:h-24 lg:w-[540px] lg:rotate-[2.5deg]" />}
-              <div data-m="front" className="absolute inset-x-0 top-[70px] -rotate-1 overflow-hidden rounded-[14px] border border-home-panel-rule bg-home-panel shadow-[0_30px_50px_-24px_rgba(0,0,0,0.8)] lg:left-5 lg:right-auto lg:top-[180px] lg:w-[540px] lg:-rotate-[1.5deg] lg:rounded-2xl">
-                <div className="flex items-center gap-2 border-b border-home-panel-rule px-3.5 py-2.5 lg:px-4 lg:py-3">
-                  <ToolLogo tool="cursor" size={15} color="var(--color-home-d1)" />
-                  <p className="min-w-0 truncate font-mono text-[10px] tracking-[0.08em] text-home-d2 lg:text-[11px]">PROMPT 1 · {first.title.toUpperCase()}</p>
-                  <CopyButton
-                    text={first.lines.join("\n")}
-                    label={`Copy prompt 1: ${first.title}`}
-                    location="home-build-with-ai"
-                    className="ml-auto shrink-0 px-1 text-home-d2 hover:text-home-d1"
-                  />
-                </div>
-                <div className="relative h-[210px] overflow-hidden px-3.5 pt-3 font-mono text-xs leading-[1.65] text-[#ede6da] lg:h-[300px] lg:px-[18px] lg:pt-4 lg:text-[13px] lg:leading-[1.7]">
-                  {first.lines.slice(0, 14).map((line, i) => (
-                    <div key={i} data-m="code" className="flex gap-2.5 lg:gap-3">
-                      <span aria-hidden className="w-3.5 shrink-0 text-right text-home-d3 lg:w-4">
-                        {i + 1}
-                      </span>
-                      <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{line}</span>
-                    </div>
-                  ))}
-                  <div aria-hidden className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-b from-transparent to-home-panel" />
-                </div>
-              </div>
-            </div>
+            <WeeklyPromptDeck key={idea.slug} prompts={idea.prompts} />
             <ButtonLink href={`/ideas/${idea.slug}`} tone="dark" className="w-full lg:hidden">
               {copy.prompts.link}
             </ButtonLink>
