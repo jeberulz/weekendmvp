@@ -48,11 +48,11 @@ describe("WP74-S5 buildCtaVisible", () => {
     await expect(owner.query(api.buildCta.buildCtaVisible, {})).resolves.toBe(false);
   });
 
-  // L1-C9 (owner's call, 2026-11-07): an anonymous visitor cannot be matched
-  // to the allowlist, so they see the CTA and find out at `/start`.
-  test("allowlist: a signed-out visitor and a signed-in allowlisted owner see it, a signed-in stranger does not", async () => {
+  // Owner's call 2026-11-29 (reverses L1-C9's 2026-11-07 call): an anonymous
+  // visitor cannot be matched to the allowlist, so they do not see the CTA.
+  test("allowlist: only a signed-in allowlisted owner sees it; a signed-out visitor and a signed-in stranger do not", async () => {
     const { t, owner, stranger } = await seed();
-    await expect(t.query(api.buildCta.buildCtaVisible, {})).resolves.toBe(true);
+    await expect(t.query(api.buildCta.buildCtaVisible, {})).resolves.toBe(false);
     await expect(stranger.query(api.buildCta.buildCtaVisible, {})).resolves.toBe(false);
     await expect(owner.query(api.buildCta.buildCtaVisible, {})).resolves.toBe(true);
   });

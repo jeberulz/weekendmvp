@@ -27,9 +27,9 @@ export type WizardAccess =
  * idea, or a backend error. Next.js control-flow errors pass through
  * `unstable_rethrow`. Cached per request.
  *
- * L1-C9: one refusal is not a 404. In `allowlist` mode the public CTAs show
- * to signed-out visitors, so a new account that is not on the list lands
- * here. After a refusal the gate asks `buildCta:awaitingInvite`; when it says
+ * L1-C9: one refusal is not a 404. A signed-in account that is not on the
+ * allowlist can still reach `/start` by a direct or old link (since
+ * 2026-11-29 the CTAs show only to invited accounts). After a refusal the gate asks `buildCta:awaitingInvite`; when it says
  * yes the page renders "not in the beta yet" (`kind: "not-invited"`). That
  * second read only runs on a refusal, and any failure in it keeps the 404.
  *

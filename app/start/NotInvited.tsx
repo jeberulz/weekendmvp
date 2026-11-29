@@ -3,9 +3,9 @@ import { PublicShell } from "@/components/public/PublicShell";
 
 /**
  * L1-C9: what `/start/*` shows a signed-in founder who is not on the beta
- * allowlist yet (`requireWizardAccess` → `kind: "not-invited"`). In
- * `allowlist` mode the public "Build this idea" CTAs show to signed-out
- * visitors, so a new account can land here; before L1-C9 it was a bare 404.
+ * allowlist yet (`requireWizardAccess` → `kind: "not-invited"`). Since
+ * 2026-11-29 the CTAs show only to invited accounts, so this is reached by a
+ * direct or old link to `/start`; before L1-C9 it was a bare 404.
  * It promises nothing that is not built: no waitlist, no email.
  */
 export function NotInvited({ ideaSlug }: { ideaSlug: string | null }) {
