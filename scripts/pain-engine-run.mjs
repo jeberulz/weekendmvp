@@ -72,7 +72,8 @@ async function main() {
     const records = listReviewRecords(root);
     if (records.length === 0) console.log("review queue is empty");
     for (const r of records) {
-      console.log(`  ${r.slug} — ${r.status} — ${r.draft.title} (score ${r.cluster.score.total}/100, ${r.cluster.findings.length} findings)`);
+      const provenance = r.mode === "live" || r.mode === "fixture" ? r.mode : "unknown (cannot submit)";
+      console.log(`  ${r.slug} — ${r.status} — source mode: ${provenance} — ${r.draft.title} (score ${r.cluster.score.total}/100, ${r.cluster.findings.length} findings)`);
     }
     return;
   }
