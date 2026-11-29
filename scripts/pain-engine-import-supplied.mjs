@@ -12,7 +12,7 @@ if (!values.input || !values.target) {
 }
 const backend = process.env.EDITORIAL_ENGINE_CONVEX_URL;
 const key = process.env.EDITORIAL_ENGINE_ADMIN_KEY;
-const cloud = /^https:\/\/[a-z0-9-]+\.convex\.cloud$/;
+const cloud = /^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.convex\.cloud$/;
 const local = /^http:\/\/(127\.0\.0\.1|localhost):\d+$/;
 if (!backend || !key || values.target !== backend || (!cloud.test(backend) && !local.test(backend))) {
   throw new Error("Supply the configured Convex origin as --target and set its editorial deployment key.");
