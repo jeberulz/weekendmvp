@@ -185,3 +185,5 @@ Base 0a2f9e92. The editor needs a recurring queue of defensible startup ideas, o
 | 4, cutover | Shadow batches, owner review and explicit production activation. Paid critics and commissioned images are optional future decisions. | Owner accepts throughput, evidence and recovery results before enabling a schedule or releasing any backlog. |
 
 Wave 1 is the implementation boundary of this audit. Hosting, schedule, release enablement and migration of historical reviews require separate verification. See docs/reviews/pain-engine-ownership.md for findings and operator acceptance criteria.
+
+Audit amendment before implementing the evidence repair: a tracked one-review, zero-engagement example reproduces false claims of independent demand. Pull forward the bounded writer correction from wave 2: generate factual summaries from actual counts, remove unsupported cross-source/workaround assertions and stop awarding deep research solely for word count. Gate with singleton, multi-report and normal publishing tests. The broader claim graph, intake and scheduling work retains its sequence.
