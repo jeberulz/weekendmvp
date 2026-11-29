@@ -61,7 +61,7 @@ Studied from the published pages before writing the writer
   Research, Competitive Landscape, Business Model, Recommended Tech Stack,
   AI Prompts to Build This, Sources.
 - **`**How it works:**` numbered list** under The Solution (feeds HowTo JSON-LD).
-- Source accounts link directly to the finding. The writer reports the number
+- Source accounts link to the source URL. A shared document URL can support multiple separately reviewed findings. The writer reports the number
   of collected reports, platforms and recorded interactions. Designers can
   use these observations to propose a workflow and test it with a buyer.
 - The writer records actual word count for editing. All generated drafts
@@ -91,7 +91,7 @@ H3 subsection, or onto fields in the review record.
 |---|---|
 | IB Index composite + four score dials (Opportunity / Problem / Feasibility / Why Now, /10 with word labels) | `Scorecard` on the cluster and draft (`lib/pain-engine/cluster.ts` `scorecardForCluster`): composite = cluster total / 10; Opportunity = frequency, Problem = intensity, Feasibility = buildability, Why Now = report recency + workaround spend; labels Strong / Good / Weak / Poor. Rendered as `### Scorecard` under Market Research; reasoning visible in the review record. Manifest `timing` now maps to the Why Now dial. |
 | Keyword trend chart (volume + growth %, "data usually lags 1-2 months") + dated market figures | Market Research shows the available report dates. The editor receives gaps for unverified market and search estimates. |
-| Value ladder with real prices (free lead magnet → $500 setup → $79/mo) | `### Value ladder` under Business Model, built ONLY from prices actually written in the evidence (`extractPrices`). When none are found the section says so and the tiers stay labelled proposals to test. |
+| Value ladder with real prices (free lead magnet → $500 setup → $79/mo) | `### Value ladder` under Business Model, lists reported payments and prices with explicit price language in a source. Unstated cadence is marked unspecified. Losses, budgets and hypothetical offers are excluded. When no price qualifies, the article omits the value ladder. |
 | "What it demands" (time to first revenue, capital, difficulty) + named status-quo competitor + Biggest Risk | `### What it demands` under Business Model: time to first revenue, capital, difficulty (inverted from buildability) — all labelled planning assumptions — plus the status-quo competitor named in the evidence (`alternative to X` / `switching from X`, otherwise ask users about their current alternative) and the single biggest risk, picked deterministically from the evidence (unproven willingness to pay / thin evidence / single source / distribution). |
 | "What is NOT proven" caveat (e.g. no paid pilot / renewal evidence) | The review record lists: paid-pilot evidence, keyword volume/growth, market size, competitor pricing, plus breadth and value-ladder gaps when they apply. Each item names the test that would close it. |
 | Community Signals counts by platform | `### Community signals` under Sources, and `communitySignals` on the draft: reports + total agreement per source platform. Counts are reports found, not audience sizes. |

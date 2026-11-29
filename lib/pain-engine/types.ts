@@ -135,7 +135,7 @@ export interface CommunitySignal {
 export interface PricePoint {
   /** As written in the source, e.g. "$79". */
   amount: string;
-  /** "per month" | "per year" | "one-time" | "one-off". */
+  /** "per month" | "per year" | "one-time" | "cadence unspecified" (historical records can use "one-off"). */
   cadence: string;
   /** Who charged it, from the finding's context. */
   context: string;

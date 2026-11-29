@@ -1,3 +1,4 @@
+import { extractPrices } from "../../lib/pain-engine/extract";
 import { describe, expect, it } from "vitest";
 
 import { clusterFindings, scorecardForCluster } from "../../lib/pain-engine/cluster";
@@ -175,4 +176,25 @@ describe("writer — ideabrowser-inspired sections", () => {
     expect(scores.opportunity).toBe(draft.scorecard.opportunity);
   });
 
+});
+
+describe("price extraction", () => {
+  const extract = (text: string) => extractPrices(text, "https://example.org", "review");
+
+  it.each([
+    "I lost $1200 this week.", "We make $500/month.", "A $19/month budget.",
+    "I would pay $79/month for that.", "It would be priced at $1200.",
+    "I paid $1200 in taxes.", "This never costs $50.", "The plan costs $19–29 per month.", "The plan costs $1.2 million.",
+  ])("keeps a non-price or ambiguous amount out of the value ladder: %s", (text) => {
+    expect(extract(text)).toEqual([]);
+  });
+
+  it("preserves complete amounts and leaves an unstated cadence unknown", () => {
+    expect(extract("The annual migration fee is high. We paid $1200 for the migration.")).toMatchObject([
+      { amount: "$1200", cadence: "cadence unspecified" },
+    ]);
+    expect(extract("The plan costs $1,200.50/year.")).toMatchObject([
+      { amount: "$1,200.50", cadence: "per year" },
+    ]);
+  });
 });

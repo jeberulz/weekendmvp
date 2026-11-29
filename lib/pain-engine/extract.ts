@@ -112,7 +112,7 @@ export function pickQuote(text: string): string {
  * Real prices found in the evidence, for the value ladder. Only prices
  * actually written in a source text are returned — the writer must show
  * an empty ladder (and a gap) when this returns [], never invent one.
- * Matches "$79/mo", "$500 one-time setup", "$19 per month" and the like.
+ * A quoted price needs a local payment or price statement.
  */
 export function extractPrices(
   text: string,
@@ -121,20 +121,24 @@ export function extractPrices(
 ): { amount: string; cadence: string; context: string; url: string }[] {
   const found: { amount: string; cadence: string; context: string; url: string }[] = [];
   const seen = new Set<string>();
-  const re =
-    /\$(\d{1,3}(?:,\d{3})*(?:\.\d{2})?)\s*(\/mo|\/month|per month|\/yr|\/year|per year|one-time|once|setup)?/gi;
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(text)) !== null) {
+  // Accept a price statement only when the words immediately before the
+  // amount describe a price or an actual payment. A loss, salary, budget or
+  // hypothetical offer may use identical dollar and cadence notation.
+  const re = /\$((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)(?!\w|[,.]\d)(?:\s*(\/month|\/mo|per month|\/year|\/yr|per year|one-time|once)\b)?/gi;
+  for (const match of text.matchAll(re)) {
+    const before = text.slice(0, match.index).split(/[.!?;\n]/).at(-1) ?? "";
+    const after = text.slice(match.index + match[0].length);
+    if (!/\b(?:I pay|we pay|I paid|we paid|costs|charges|priced at|price is|price of|fee of)\s*$/i.test(before)) continue;
+    if (/\b(?:if|would|might|could|never|not|hypothetical|budget|salary|wages?|revenue|loss(?:es)?|profit)\b/i.test(before)) continue;
+    // Exclude ranges and multipliers rather than reporting their first number.
+    if (/^\s*(?:[-–—]|to\s+\$?\d|(?:million|billion|thousand)\b)/i.test(after)) continue;
+    if (/^\s+(?:in|for)\s+(?:tax(?:es)?|wages?|salary|damages|penalties|losses)\b/i.test(after)) continue;
     const amount = `$${match[1]}`;
-    const raw = (match[2] ?? "").toLowerCase();
-    const cadence =
-      raw === "/mo" || raw === "/month" || raw === "per month"
-        ? "per month"
-        : raw === "/yr" || raw === "/year" || raw === "per year"
-          ? "per year"
-          : raw === "one-time" || raw === "once" || raw === "setup"
-            ? "one-time"
-            : "one-off";
+    const raw = match[2]?.toLowerCase();
+    const cadence = !raw ? "cadence unspecified"
+      : ["/month", "/mo", "per month"].includes(raw) ? "per month"
+      : ["/year", "/yr", "per year"].includes(raw) ? "per year"
+      : "one-time";
     const key = `${amount}|${cadence}`;
     if (seen.has(key)) continue;
     seen.add(key);
