@@ -22,9 +22,9 @@ import type { HeroIdea, SpotlightIdea } from "../../lib/home/types";
 /**
  * WP74-S5: with the launch-workspace flag off (or the visitor outside the
  * cohort) the homepage hero, Idea of the week and the idea-page account card
- * render exactly the bytes they rendered before the CTAs existed. The golden
- * files in `__snapshots__/wp74-cta-flag-off/` were written from the code before
- * S5 touched these components. Passing no CTA prop is the "off" state.
+ * match their flag-off snapshots. The spotlight snapshot includes the
+ * research disclosure for historical ratings. Passing no CTA prop is the
+ * "off" state.
  */
 
 const publishedHomeCopy = {
@@ -91,7 +91,7 @@ function describeTree(node: React.ReactNode): unknown {
   return { type, props, children: describeTree(children as React.ReactNode) };
 }
 
-describe("flag off: the rendered output is the pre-S5 output", () => {
+describe("flag off: the launch-workspace CTA stays off", () => {
   test("homepage hero", async () => {
     await expect(renderToStaticMarkup(<Hero idea={hero} total={225} copy={publishedHomeCopy.hero} />)).toMatchFileSnapshot(
       "./__snapshots__/wp74-cta-flag-off/hero.html",
