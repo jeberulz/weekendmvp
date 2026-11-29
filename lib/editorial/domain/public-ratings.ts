@@ -42,7 +42,7 @@ export function projectRatingContext(input: {
   const dates = Number.isFinite(input.releasedAt) ? { releasedAt: input.releasedAt } : {};
   const scores = input.scores;
   if (!scores) {
-    const reason = competition?.match(/^\*\*Research ratings withheld\.\*\* ([^\n]{1,560})$/)?.[1];
+    const reason = competition?.match(/(?:^|\n)\*\*Research ratings withheld\.\*\* ([^\n]{1,560})$/)?.[1];
     return reason ? { method: "editorial", withheldReason: reason, ...dates } : undefined;
   }
   const scoreBlock = competition?.split("\n\n### Research ratings\n\nEditorial estimates on a ten-point scale.\n\n");
