@@ -55,7 +55,9 @@ export function toPublicIdea(idea: IdeaDoc): PublicIdea {
       : null,
     score,
     libraryNo: entry?.no ?? null,
-    art: entry?.art ? ogArtPath(idea.slug) : editorialArt ?? (isLiveEditorial ? `/ideas/${idea.slug}/opengraph-image` : null),
+    art: isLiveEditorial
+      ? editorialArt ?? `/ideas/${idea.slug}/opengraph-image`
+      : entry?.art ? ogArtPath(idea.slug) : null,
   };
 }
 

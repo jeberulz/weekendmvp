@@ -3,12 +3,22 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { promisify } from "node:util";
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import sharp from "sharp";
 import { expect, test } from "vitest";
 
 test("staging CLI checks identity before fetching the idea, then distinguishes private and exact releases", async () => {
   const commit = "a".repeat(40);
   const hash = "b".repeat(64);
   const slug = "reader-fixture";
+  const staticPath = `/image/og/idea/${slug}.png`;
+  let socialPath = staticPath;
+  const thumbnail = await sharp({ create: { width: 1200, height: 630, channels: 3, background: "black" } }).png().toBuffer();
+  const dir = await mkdtemp(join(tmpdir(), "editorial-thumbnail-"));
+  const file = join(dir, "reviewed.png");
+  await writeFile(file, thumbnail);
   let released = false;
   let ideaRequests = 0;
   const server = createServer((request, response) => {
@@ -25,12 +35,12 @@ test("staging CLI checks identity before fetching the idea, then distinguishes p
       case `/ideas/${slug}`:
         ideaRequests++;
         response.statusCode = released ? 200 : 404;
-        response.end(released ? `<main data-editorial-artifact-hash="${hash}"></main>` : "");
+        response.end(released ? `<meta property="og:image" content="${origin}${socialPath}"><meta name="twitter:image" content="${origin}${socialPath}"><main data-editorial-artifact-hash="${hash}"></main>` : "");
         return;
-      case `/ideas/${slug}/opengraph-image`:
+      case staticPath:
         if (released) {
           response.setHeader("content-type", "image/png");
-          response.end(Buffer.from("89504e470d0a1a0a", "hex"));
+          response.end(thumbnail);
           return;
         }
     }
@@ -41,7 +51,7 @@ test("staging CLI checks identity before fetching the idea, then distinguishes p
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const probe = (...args: string[]) => promisify(execFile)(process.execPath, [
     "--experimental-strip-types", "scripts/editorial-check-staging.mjs",
-    "--slug", slug, "--origin", origin, "--backend", origin, ...args,
+    "--slug", slug, "--origin", origin, "--backend", origin, "--thumbnail", file, ...args,
   ]);
   try {
     await expect(probe("--commit", "0".repeat(40), "--phase", "private")).rejects.toThrow(/identity|mismatch/);
@@ -50,8 +60,13 @@ test("staging CLI checks identity before fetching the idea, then distinguishes p
     released = true;
     await probe("--commit", commit, "--phase", "released", "--hash", hash);
     await expect(probe("--commit", commit, "--phase", "released", "--hash", "c".repeat(64))).rejects.toThrow(/artifact mismatch/);
+    await writeFile(file, "different art");
+    await expect(probe("--commit", commit, "--phase", "released", "--hash", hash)).rejects.toThrow(/differs from the reviewed PNG/);
+    socialPath = `/ideas/${slug}/opengraph-image`;
+    await expect(probe("--commit", commit, "--phase", "released", "--hash", hash)).rejects.toThrow(/Unexpected social thumbnail/);
   } finally {
+    await rm(dir, { recursive: true });
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
-}, 30_000);
+}, 60_000);

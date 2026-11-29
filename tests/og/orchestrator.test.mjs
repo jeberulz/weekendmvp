@@ -164,3 +164,51 @@ test('parseArgs handles --surface email-newsletter', () => {
   const opts = parseArgs(['--surface', 'email-newsletter']);
   assert.equal(opts.surface, 'email-newsletter');
 });
+
+test('private editorial CLI uses the supplied Recraft style and never retries with another provider', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { default: sharp } = await import('sharp');
+  const dir = mkdtempSync(join(tmpdir(), 'editorial-art-'));
+  const slug = 'style-test-' + process.pid;
+  const root = join('tmp/editorial-art/image/og/idea', slug + '.png');
+  const input = join(dir, 'input.json');
+  const preload = join(dir, 'provider.mjs');
+  const calls = join(dir, 'calls');
+  const scene = await sharp({ create: { width: 8, height: 8, channels: 3, background: 'navy' } }).png().toBuffer();
+  await writeFile(input, JSON.stringify([{ slug, title: 'Style test', subject: 'A lit phone' }]));
+  await writeFile(preload, `
+    import { appendFileSync } from 'node:fs';
+    globalThis.fetch = async (url, init) => {
+      const body = JSON.parse(init.body);
+      appendFileSync(process.env.CALLS, JSON.stringify({ url, body }) + '\\n');
+      return process.env.FAIL === 'yes' ? new Response('fixture', { status: 403 }) :
+        Response.json({ data: [{ b64_json: process.env.SCENE }] });
+    };
+  `);
+  function run(extra = {}) {
+    return execFileSync(process.execPath, ['--import', preload, 'scripts/generate-og-cards.mjs',
+      '--private', '--editorial-file', input, '--slug', slug, '--force'], {
+      encoding: 'utf8', stdio: 'pipe',
+      env: { ...process.env, CALLS: calls, SCENE: scene.toString('base64'), RECRAFT_API_KEY: 'fixture',
+        RECRAFT_STYLE_ID: 'fixture-style', ...extra },
+    });
+  }
+  try {
+    assert.match(run(), /recraft → tmp\/editorial-art/);
+    const png = await sharp(root).metadata();
+    assert.deepEqual([png.width, png.height], [1200, 630]);
+    assert.throws(() => run({ FAIL: 'yes' }), /Recraft error 403/);
+    assert.throws(() => run({ RECRAFT_STYLE_ID: ' ' }), /require RECRAFT_STYLE_ID/);
+    const requests = (await readFile(calls, 'utf8')).trim().split('\n').map(line => JSON.parse(line));
+    assert.equal(requests.length, 2);
+    assert.equal(requests[0].url, requests[1].url);
+    for (const request of requests) {
+      assert.equal(request.body.model, 'recraftv3');
+      assert.equal(request.body.style_id, 'fixture-style');
+      assert.match(request.body.prompt, /Subject: A lit phone/);
+    }
+  } finally {
+    await rm(root, { force: true });
+    await rm(dir, { recursive: true, force: true });
+  }
+});

@@ -13,6 +13,7 @@
  *   node scripts/generate-og-cards.mjs --editorial-file tmp/editorial-og.json --slug X
  *                                                         # one editorial (Convex) idea,
  *                                                         # not in ideas/manifest.json
+ *   Add --private to keep an editorial render under tmp/editorial-art/.
  *
  * Editorial ideas (WP114): the generator cannot discover them from the
  * manifest. Pass a JSON file (an array of {slug, title, subject, accent})
@@ -100,6 +101,7 @@ export function parseArgs(argv) {
     force: args.includes('--force'),
     nonBlocking: args.includes('--non-blocking'),
     raw: args.includes('--raw'),
+    privateArt: args.includes('--private'),
     slug: args.includes('--slug') ? args[args.indexOf('--slug') + 1] : null,
     surface: args.includes('--surface') ? args[args.indexOf('--surface') + 1] : null,
     editorialFile: args.includes('--editorial-file')
@@ -147,8 +149,13 @@ async function loadAllItems() {
   return items;
 }
 
-async function generateOne({ subject }) {
+async function generateOne({ subject }, editorial) {
   const prompt = `${STYLE_BLUEPRINT}\n\nSubject: ${subject}`;
+  if (editorial) {
+    const styleId = process.env.RECRAFT_STYLE_ID?.trim();
+    if (!styleId) throw new Error('Editorial thumbnails require RECRAFT_STYLE_ID.');
+    return { buffer: await generateRecraft({ prompt, styleId }), provider: 'recraft' };
+  }
   try {
     return { buffer: await generateRecraft({ prompt }), provider: 'recraft' };
   } catch (err) {
@@ -162,18 +169,21 @@ async function main() {
   loadDotEnv();
   const opts = parseArgs(process.argv.slice(2));
 
-  let items = await loadAllItems();
-  if (opts.editorialFile) {
-    // Editorial (Convex) ideas are not in any manifest. An explicit
-    // --editorial-file is an operator request, so a missing/unreadable
-    // file is a hard error, not a silent skip.
-    const editorial = await listEditorialItems({ filePath: opts.editorialFile });
-    items.push(...editorial);
+  if (process.argv.includes('--editorial-file') && !opts.editorialFile) {
+    throw new Error('Supply a JSON file after --editorial-file.');
   }
+  if (process.argv.includes('--slug') && (!opts.slug || opts.slug.startsWith('--'))) {
+    throw new Error('Supply an idea slug after --slug.');
+  }
+  if (opts.privateArt && !opts.editorialFile) throw new Error('--private requires --editorial-file.');
+  let items = opts.editorialFile
+    ? await listEditorialItems({ filePath: opts.editorialFile })
+    : await loadAllItems();
   if (opts.surface) items = items.filter((i) => i.surface === opts.surface);
   if (opts.slug) items = items.filter((i) => i.slug === opts.slug);
 
   if (items.length === 0) {
+    if (opts.editorialFile) throw new Error('No matching editorial thumbnail.');
     console.log('No items to process.');
     return;
   }
@@ -185,8 +195,7 @@ async function main() {
     // Cards are served by Next.js from public/. Source outputPath values are
     // kept relative (image/og/...) so they double as URL paths; resolve them
     // under public/ for the actual write target.
-    const outPath = join(ROOT, 'public', item.outputPath);
-    mkdirSync(dirname(outPath), { recursive: true });
+    const outPath = join(ROOT, opts.privateArt ? 'tmp/editorial-art' : 'public', item.outputPath);
 
     if (existsSync(outPath) && !opts.force) {
       console.log(`SKIP  ${item.surface}/${item.slug}`);
@@ -197,7 +206,7 @@ async function main() {
     if (opts.dryRun) {
       console.log(`DRY   ${item.surface}/${item.slug}`);
       console.log(`      subject: ${item.subject}`);
-      console.log(`      → ${item.outputPath}\n`);
+      console.log(`      → ${outPath.replace(ROOT + '/', '')}\n`);
       continue;
     }
 
@@ -205,7 +214,8 @@ async function main() {
     console.log(`      subject: ${item.subject}`);
 
     try {
-      const { buffer: bg, provider } = await generateOne({ subject: item.subject });
+      mkdirSync(dirname(outPath), { recursive: true });
+      const { buffer: bg, provider } = await generateOne(item, Boolean(opts.editorialFile));
       if (opts.raw) {
         const rawPath = outPath.replace(/\.png$/, '-raw.png');
         writeFileSync(rawPath, bg);
@@ -221,12 +231,12 @@ async function main() {
         publishedAt: item.publishedAt
       });
       writeFileSync(outPath, png);
-      await updateManifestStatus(item.surface, item.slug, 'ready');
-      console.log(`      ✓ ${provider} → ${item.outputPath}\n`);
+      if (!opts.editorialFile) await updateManifestStatus(item.surface, item.slug, 'ready');
+      console.log(`      ✓ ${provider} → ${outPath.replace(ROOT + '/', '')}\n`);
       generated++;
     } catch (err) {
       console.error(`      ✗ ${item.surface}/${item.slug}: ${err.message}`);
-      await updateManifestStatus(item.surface, item.slug, 'failed');
+      if (!opts.editorialFile) await updateManifestStatus(item.surface, item.slug, 'failed');
       failedKeys.push(`${item.surface}/${item.slug}`);
       failed++;
     }

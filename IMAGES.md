@@ -58,6 +58,10 @@ The script:
 6. Updates `og.status` in the manifest to `ready` or `failed`
 7. Skips slugs whose PNG already exists (use `--force` to regenerate)
 
+### Private editorial ideas
+
+For a supplied idea use `node scripts/generate-og-cards.mjs --editorial-file tmp/idea-art.json --slug IDEA_SLUG --private`. The input is a JSON array with slug, title, subject and accent for each idea. Only the selected editorial items are processed. This path requires the brand style ID and Recraft API, and stops on a provider error. The private PNG lands under `tmp/editorial-art/image/og/idea/`. Promote the reviewed PNG to the matching path under `public/` for the authorized staging build. The final staging check compares the served image bytes with the reviewed PNG.
+
 ## Writing good `og.subject` text
 
 The `og.subject` field in `ideas/manifest.json` is the *visual* prompt sent to
