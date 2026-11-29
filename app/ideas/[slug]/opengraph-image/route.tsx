@@ -45,21 +45,17 @@ export async function GET(
   { params }: { params: Promise<{ slug: string }> },
 ) {
   const { slug } = await params;
-  let title = slug.replace(/-/g, " ");
-  let category = "";
-  let accent = "lime";
+  const headers = { "Cache-Control": "no-store" };
+  let publication;
   try {
-    const publication = await fetchQuery(api.editorial.public.bySlug, { slug });
-    if (publication.state === "released") {
-      title = publication.title;
-      category = publication.metadata.category ?? "";
-      const ogAccent = (publication.metadata.og as { accent?: string } | null)?.accent;
-      if (typeof ogAccent === "string" && ogAccent in ACCENTS) accent = ogAccent;
-    }
+    publication = await fetchQuery(api.editorial.public.bySlug, { slug });
   } catch {
-    // Fall back to the slug-derived card below; the route still returns a
-    // branded image rather than failing the OG fetch.
+    return new Response(null, { status: 503, headers });
   }
+  if (publication.state !== "released") return new Response(null, { status: 404, headers });
+  const { title, metadata } = publication;
+  const category = metadata.category;
+  const accent = metadata.og?.accent ?? "lime";
   const accentHex = (ACCENTS as Record<string, string>)[accent] ?? ACCENTS.lime;
   const titleSize = pickTitleFontSize(title);
   const [regular, bold] = await Promise.all([loadFont(400), loadFont(700)]);
@@ -153,6 +149,7 @@ export async function GET(
     {
       width: 1200,
       height: 630,
+      headers,
       fonts: [
         { name: "Geist", data: regular, weight: 400, style: "normal" },
         { name: "Geist", data: bold, weight: 700, style: "normal" },

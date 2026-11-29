@@ -21,3 +21,13 @@ Independent review found that a second excerpt from a previously cited document 
 The root and Convex TypeScript checks passed. ESLint finished with zero errors and 44 warnings. The production build generated 506 static pages and the three server trace checks passed. All configured test suites passed across runs. During the initial concurrent run two Convex tests hit the five-second timeout. Both affected files passed on retry, then the complete single-worker Convex suite passed. The source, composition, review, ingest and receipt coverage includes real command and panel entry points.
 
 Local reader probes for the private pilot returned 404 on both the detail and direct image routes. The listing and sitemap each returned 200 and excluded the candidate. Protected managed publication, positive image fallback after release and rollback still require the separate staging gate.
+
+The owner retained the pilot after reviewing its private revision. An additional real route probe found the dynamic social image generated a card from the URL slug for a private draft. The earlier direct-image probe did not exercise this handler.
+
+### Repeatable reader check
+
+Run with Node 22 against loopback or the immutable protected staging reader. The read-only command verifies the reader identity before probing the supplied slug. It checks anonymous detail, the anonymous Convex editorial listing, sitemap and generated PNG. For a protected Vercel reader, supply its bypass through the local EDITORIAL_STAGING_BYPASS_SECRET environment variable.
+
+    node --experimental-strip-types scripts/editorial-check-staging.mjs --origin READER_ORIGIN --backend EXACT_CONVEX_ORIGIN --commit FULL_GIT_SHA --slug IDEA_SLUG --phase private
+
+After staging release, replace the final option with `--phase released --hash APPROVED_REVISION_SHA256`. Repeat after rollback with the restored revision’s hash. The private editorial preview and the visible signed-in library are separate checks.
