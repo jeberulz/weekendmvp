@@ -12,7 +12,11 @@ import {
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
-import { assessIdea, sha } from "../lib/catalogue-scorecards/assessment.mjs";
+import {
+  AssessmentFailure,
+  assessIdea,
+  sha,
+} from "../lib/catalogue-scorecards/assessment.mjs";
 import { SYNTHESIS_MODEL } from "../lib/engine/providers/pricing.ts";
 import { verifyScorecardPage } from "../lib/catalogue-scorecards/verify-page.mjs";
 import { budgetedModel } from "../lib/catalogue-scorecards/model.mjs";
@@ -278,7 +282,9 @@ async function buildPlan() {
           status: "deferred",
           reason: error.message?.includes("budget exhausted")
             ? "Run model budget exhausted."
-            : "Evidence or model verification unavailable. Retry required.",
+            : error instanceof AssessmentFailure
+              ? error.message
+              : "Evidence or model verification unavailable. Retry required.",
         };
         console.warn(row.slug, result.reason);
       }
