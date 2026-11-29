@@ -8,8 +8,7 @@
  *   hacker-news    Algolia search API, no key.
  *   product-hunt   GraphQL API, free developer token in PRODUCT_HUNT_TOKEN.
  *                  Skipped (not failed) when the token is unset.
- *   github-issues  GitHub search API, no auth for low volume; a token in
- *                  GITHUB_TOKEN raises the rate limit when set.
+ *   github-issues  Anonymous search of public GitHub issues.
  *   app-store      Apple App Store RSS review feeds, no key. The app list
  *                  comes from PAIN_ENGINE_APP_STORE_IDS (comma-separated
  *                  App Store ids); skipped when unset.
