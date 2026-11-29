@@ -11,7 +11,6 @@ test("staging CLI checks identity before fetching the idea, then distinguishes p
   const slug = "reader-fixture";
   let released = false;
   let ideaRequests = 0;
-  let origin: string;
   const server = createServer((request, response) => {
     switch (request.url) {
       case "/api/editorial/reader-health":
@@ -39,7 +38,7 @@ test("staging CLI checks identity before fetching the idea, then distinguishes p
   });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
-  origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const probe = (...args: string[]) => promisify(execFile)(process.execPath, [
     "--experimental-strip-types", "scripts/editorial-check-staging.mjs",
     "--slug", slug, "--origin", origin, "--backend", origin, ...args,

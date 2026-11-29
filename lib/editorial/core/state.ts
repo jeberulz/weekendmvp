@@ -246,6 +246,21 @@ export type CheckPolicy = {
   unavailableReason: string;
 };
 
+export const SUPPLIED_RECEIPT_AUDIT = "supplied-receipt-audit";
+
+export function requiredAuditIds(revision: Pick<RevisionRecord, "submissionKey">, policy: CheckPolicy) {
+  return policy.externalRun && revision.submissionKey?.startsWith("manual:supplied_")
+    ? [SUPPLIED_RECEIPT_AUDIT]
+    : policy.requiredCheckIds;
+}
+
+export function missingRollbackAudit(state: EditorialState, revision: RevisionRecord, artifactHash: string) {
+  return requiredAuditIds(revision, state.env.checks).find(id => !revision.checks.some(check =>
+    check.id === id && check.producer === "engine" && check.outcome === "pass" &&
+    check.evaluatedHash === artifactHash && check.policyVersion === state.policyVersion,
+  ));
+}
+
 /** Whether a release worker exists to carry out release intents. */
 export type ReleaseCapability = { available: true } | { available: false; reason: string };
 
