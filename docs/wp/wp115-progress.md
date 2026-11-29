@@ -15,3 +15,9 @@ The local reader-health probe returned protocol 1, the expected loopback backend
 The owner explicitly kept the unattended inference worker gated. F1, the F2 selected-file execution path and G recurring preparation await that decision and subsequent dependency gates. No runtime benchmark or shadow weeks were claimed.
 
 Independent review found that a second excerpt from a previously cited document was missing from the panel, retrieval failures were hidden and the independence check could accept duplicate opening excerpts. The panel now exposes each archived finding with its context, location and URL plus outcomes for every attempted page. The opening checks its actual cited pair. URL validation rejects credential-bearing or unsupported addresses before collection. The original pilot receipt still identifies the same revision.
+
+## Verification on this branch
+
+The root and Convex TypeScript checks passed. ESLint finished with zero errors and 44 warnings. The production build generated 506 static pages and the three server trace checks passed. All configured test suites passed across runs. During the initial concurrent run two Convex tests hit the five-second timeout. Both affected files passed on retry, then the complete single-worker Convex suite passed. The source, composition, review, ingest and receipt coverage includes real command and panel entry points.
+
+Local reader probes for the private pilot returned 404 on both the detail and direct image routes. The listing and sitemap each returned 200 and excluded the candidate. Protected managed publication, positive image fallback after release and rollback still require the separate staging gate.
