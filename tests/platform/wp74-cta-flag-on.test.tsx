@@ -138,6 +138,21 @@ describe("flag on: the idea page account card", () => {
     fireEvent.change(email, { target: { value: "a@example.test" } });
     fireEvent.click(screen.getByRole("button", { name: "Create free account and build" }));
     await waitFor(() => expect(signIn).toHaveBeenCalledTimes(1));
+    // The newsletter box starts ticked (RULINGS 2026-11-29): the opt-in page
+    // runs first, then hands the visitor on to the wizard.
+    const [, ticked] = signIn.mock.lastCall as unknown as [string, { email: string; redirectTo: string }];
+    expect(ticked.email).toBe("a@example.test");
+    const optIn = new URL(ticked.redirectTo, "https://weekendmvp.app");
+    expect(optIn.pathname).toBe("/dashboard/newsletter-opt-in");
+    expect(optIn.searchParams.get("returnTo")).toBe("/start/example-idea");
+    cleanup();
+    signIn.mockClear();
+
+    render(<AuthCard mode="signup" returnTo="/start/example-idea" signInReturnTo="/ideas/example-idea" embedded gate buildFirst />);
+    fireEvent.click(screen.getByRole("checkbox", { name: /newsletter/i }));
+    fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "a@example.test" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create free account and build" }));
+    await waitFor(() => expect(signIn).toHaveBeenCalledTimes(1));
     expect(signIn).toHaveBeenLastCalledWith("email", { email: "a@example.test", redirectTo: "/start/example-idea" });
     cleanup();
     signIn.mockClear();

@@ -99,7 +99,8 @@ export function AuthCard({
         : baseCopy;
   const activeReturnTo = currentMode === "login" && signInReturnTo ? signInReturnTo : returnTo;
   const { signIn } = useAuthActions();
-  const [newsletter, setNewsletter] = useState(false);
+  // Starts ticked (RULINGS 2026-11-29). Unticking it subscribes nobody.
+  const [newsletter, setNewsletter] = useState(true);
   function signupDestination() {
     const destination = safePlatformReturn(activeReturnTo);
     if (currentMode !== "signup" || !newsletter) return destination;
@@ -283,14 +284,6 @@ export function AuthCard({
           </p>
         ) : null}
 
-        {currentMode === "signup" && (
-          <label className="mt-5 flex items-start gap-3 text-sm text-home-ink-2">
-            <input type="checkbox" checked={newsletter} disabled={busy}
-              onChange={(event) => setNewsletter(event.target.checked)} className="mt-1" />
-            Email me the Weekend MVP newsletter and product updates. I can unsubscribe anytime.
-          </label>
-        )}
-
         <button
           type="button"
           onClick={signInWithGoogle}
@@ -346,6 +339,15 @@ export function AuthCard({
             {emailState === "pending" ? "Sending…" : copy.emailCta}
           </button>
         </form>
+
+        {currentMode === "signup" && (
+          <label className="mt-5 flex items-start gap-3 text-sm leading-5 text-home-ink-2">
+            <input type="checkbox" name="newsletter" checked={newsletter} disabled={busy}
+              onChange={(event) => setNewsletter(event.target.checked)}
+              className="mt-1 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-home-orange-ink" />
+            Email me the Weekend MVP newsletter and product updates. I can unsubscribe anytime.
+          </label>
+        )}
 
         <div id={statusId} aria-live="polite" className="text-center">
           {emailState === "failed" ? (
