@@ -16,7 +16,7 @@
     "crew:seeds": "node --experimental-strip-types scripts/crew-seeds.mjs",
     "test:local-dashboard": "node scripts/dashboard-local-integration.mjs --confirm-disposable=wp44",
     "lint": "eslint .",
-    "test": "npm run test:og && npm run test:links && npm run test:redirects && npm run test:auth && npm run test:security && npm run test:sitemap && npm run test:convex && npm run test:engine && npm run test:editorial && npm run test:home && npm run test:admin-ai && npm run test:admin-landing-ai && npm run test:prompts && npm run test:platform && npm run test:live",
+    "test": "npm run test:og && npm run test:links && npm run test:redirects && npm run test:auth && npm run test:security && npm run test:sitemap && npm run test:convex && npm run test:engine && npm run test:pain-engine && npm run test:editorial && npm run test:home && npm run test:admin-ai && npm run test:admin-landing-ai && npm run test:prompts && npm run test:platform && npm run test:live",
     "test:convex": "vitest run convex",
     "test:engine": "vitest run lib/engine",
     "test:editorial": "vitest run lib/editorial/engine tests/editorial",

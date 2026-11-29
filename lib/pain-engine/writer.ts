@@ -9,14 +9,13 @@
  *   Competitive Landscape, Business Model, Recommended Tech Stack,
  *   AI Prompts to Build This, Sources.
  *   "**How it works:**" numbered list under The Solution.
- *   Quotes inline with links, plus blockquotes with source links.
- *   Target ≥2,200 body words (the deep bar for published engine pages).
+ *   Linked source accounts and blockquotes.
  *
  * Why no `engine: true` frontmatter: that marker routes a page through the
  * OLD engine's sealed Source Critic artifact audit (`scripts/audit-idea-mdx.mjs`
  * deep bar), which requires an old-engine research record this engine never
  * produces. Pain Engine drafts carry `source: "pain-engine:{slug}"` in their
- * manifest row instead, and the 2,200-word target is self-imposed. The old
+ * manifest row instead. The old
  * engine is untouched.
  *
  * EVIDENCE RULE (hard): every fact — every quote, price, stat, competitor —
@@ -39,7 +38,7 @@
  * the reasoning is visible to the reviewer.
  */
 import {
-  extractPrices,
+  findingPriceObservations,
   mentionsWorkaroundSpend,
   namedStatusQuoCompetitor,
 } from "./extract.ts";
@@ -51,8 +50,6 @@ import type {
   PainFinding,
   PricePoint,
 } from "./types.ts";
-
-export const WRITER_WORD_TARGET = 2200;
 
 const CATEGORY_KEYWORDS: Record<string, string[]> = {
   "developer-tools": ["github", "code", "developer", "api", "ci", "deploy", "prompt", "llm"],
@@ -184,11 +181,6 @@ export function escapeMdxLinkUrl(url: string): string {
     .replace(/ /g, "%20");
 }
 
-function quoteLink(finding: PainFinding): string {
-  const quote = finding.quote || finding.title;
-  return `["${escapeMdxLinkLabel(quote)}"](${escapeMdxLinkUrl(finding.url)})`;
-}
-
 function evidenceLinks(findings: PainFinding[]): string[] {
   const seen = new Map<string, string>();
   for (const f of findings) {
@@ -238,7 +230,7 @@ function demandsFor(cluster: PainCluster): Demands {
 /** The single biggest risk, picked deterministically from the evidence. */
 function biggestRiskFor(cluster: PainCluster, hasSpend: boolean): string {
   if (!hasSpend) {
-    return "Willingness to pay is unproven: nobody in the reports says they would pay for a fix, so a narrow paid pilot is the first test, not a build.";
+    return "Willingness to pay needs testing. Ask a prospective buyer to commit to a narrowly scoped paid pilot.";
   }
   if (cluster.findings.length === 1) {
     return "Thin evidence: a single report supports this draft. One more independent report would change the verdict more than any feature.";
@@ -246,7 +238,7 @@ function biggestRiskFor(cluster: PainCluster, hasSpend: boolean): string {
   if (cluster.sources.length === 1) {
     return "Single-source evidence: every report comes from one platform, so the pain may be narrower than it looks.";
   }
-  return "Distribution: the pain is real and shared, but reaching these buyers cheaply is unproven — the first test is a landing page in the communities where the pain was reported.";
+  return "Distribution needs testing. Trial a landing page in one of the source communities and measure qualified pilot requests.";
 }
 
 /**
@@ -257,23 +249,13 @@ function biggestRiskFor(cluster: PainCluster, hasSpend: boolean): string {
 function notProvenFor(
   cluster: PainCluster,
   prices: PricePoint[],
-  spendMentions: number,
 ): string[] {
-  const items: string[] = [];
-  items.push(
-    spendMentions > 0
-      ? `Paid-pilot evidence: ${spendMentions} report${spendMentions === 1 ? "" : "s"} say${spendMentions === 1 ? "s" : ""} they would pay, but none describes an actual purchase, pilot, or renewal — validate with a narrow paid pilot.`
-      : "Paid-pilot evidence: no report describes a purchase, a paid pilot, or a renewal — willingness to pay is stated nowhere, so validate with a narrow paid pilot.",
-  );
-  items.push(
-    "Keyword volume and growth: no search-volume or trend figures were in the evidence, so no keyword chart is shown and no demand size is claimed.",
-  );
-  items.push(
-    "Market size: no sizing figure appeared in any report, so this draft claims none.",
-  );
-  items.push(
-    "Competitor pricing: none of the reports quoted a rival's price.",
-  );
+  const items = [
+    "Paid-pilot evidence: confirm whether anyone has paid for this proposed workflow.",
+    "Keyword volume and growth: the engine has no verified search measurements.",
+    "Market size: the engine has no verified market estimate.",
+    "Competitor pricing: check a current price list before making a comparison.",
+  ];
   if (cluster.findings.length === 1) {
     items.push(
       "Breadth: a single report supports this draft — one more independent report would strengthen it more than any feature.",
@@ -323,7 +305,7 @@ export function writeDraft(cluster: PainCluster): PainDraft {
   const scorecard = cluster.scorecard;
   const communitySignals = communitySignalsFor(findings);
   const prices: PricePoint[] = findings.flatMap((f) =>
-    extractPrices(`${f.title} ${f.text}`, f.url, f.context),
+    findingPriceObservations(f).map((item) => item.price),
   );
   const statusQuoCompetitor =
     findings.map((f) => namedStatusQuoCompetitor(`${f.title} ${f.text}`)).find(Boolean) ?? "";
@@ -332,12 +314,12 @@ export function writeDraft(cluster: PainCluster): PainDraft {
   ).length;
   const demands = demandsFor(cluster);
   const biggestRisk = biggestRiskFor(cluster, spendMentions > 0);
-  const notProven = notProvenFor(cluster, prices, spendMentions);
+  const notProven = notProvenFor(cluster, prices);
   gaps.push(
     "No keyword volume or growth figures in the evidence — search demand is not quantified. Add a sourced keyword trend before publish if one is wanted.",
   );
   gaps.push(
-    "No paid pilot, purchase, or renewal evidence — willingness to pay is stated intent at best. Validate with a narrow paid pilot before publish.",
+    "Paid demand for this proposal has not been verified. Validate with a narrow paid pilot.",
   );
   if (prices.length === 0) {
     gaps.push(
@@ -350,9 +332,7 @@ export function writeDraft(cluster: PainCluster): PainDraft {
     );
   }
 
-  // Evidence dates for the Market Research section (search-volume data
-  // usually lags 1–2 months, so the dates of the reports themselves are
-  // the honest "why now" anchor).
+  // Only report dates actually supplied by the sources.
   const dated = findings
     .map((f) => f.date)
     .filter((d) => d && !Number.isNaN(Date.parse(d)))
@@ -360,44 +340,15 @@ export function writeDraft(cluster: PainCluster): PainDraft {
   const dateRange =
     dated.length > 0
       ? dated.length === 1
-        ? `The single report is dated ${dated[0]}.`
-        : `The reports span ${dated[0]} to ${dated[dated.length - 1]}.`
+        ? `One dated report is from ${dated[0]}.`
+        : `The dated reports span ${dated[0]} to ${dated[dated.length - 1]}.`
       : "The reports carry no usable dates, so no recency claim is made.";
 
-  // Each finding gets its own paragraph, but the framing sentences rotate
-  // and the two analytical sentences appear exactly once, after the loop:
-  // repeating them per finding trips the repo's duplicate-sentence audit.
-  const intros = [
-    "The clearest account comes from",
-    "A second account, from a different source, says much the same",
-    "Another voice in the cluster adds",
-    "A further report, again unconnected to the others, describes",
-    "One more account in the cluster reports",
-  ];
-  const closers = [
-    `That account is backed by agreement, which is the signal this engine counts.`,
-    `The agreement behind this report is what lifts it from anecdote to evidence.`,
-    `What counts here is not the tone but the specificity: the task, the context, and the friction are all named.`,
-    `Read beside the other reports, this one points at the same manual step from a different angle.`,
-    `The detail in this report is what makes it usable: it can be checked against the source, not just believed.`,
-  ];
+  const reportCount = `${findings.length} report${findings.length === 1 ? "" : "s"}`;
+  const platformCount = `${cluster.sources.length} platform${cluster.sources.length === 1 ? "" : "s"}`;
   const problemParagraphs = findings
-    .map((f, i) => {
-      const who = intros[i % intros.length];
-      const closer = closers[i % closers.length];
-      return (
-        `${who} ${escapeMdxProse(f.context)}: ${escapeMdxProse(f.text)} ` +
-        `That account is backed by ${f.agreementCount} upvote${f.agreementCount === 1 ? "" : "s"} / reactions / votes. ` +
-        (f.quote ? `In their own words: ${quoteLink(f)}. ` : "") +
-        closer
-      );
-    })
+    .map((f) => `[${escapeMdxLinkLabel(f.context)}](${escapeMdxLinkUrl(f.url)}) — ${escapeMdxProse(f.text)}`)
     .join("\n\n");
-  const problemAnalysis =
-    `The practical cost is the time and attention the workaround eats: every repetition of this task is a repetition of the same manual step, ` +
-    `and the people reporting it are not asking for a better version of the workaround — they are asking for the task to stop existing in its current form. ` +
-    `What makes these reports useful as evidence is that they are specific: each names the task, the context in which it happens, and the friction it causes, ` +
-    `rather than a general complaint about a category.`;
 
   const blockquotes = quotable
     .slice(0, 3)
@@ -412,63 +363,28 @@ export function writeDraft(cluster: PainCluster): PainDraft {
     "",
     "## The Problem",
     "",
-    `${titleCase(cluster.label)} is the shared pain behind ${findings.length} report${findings.length === 1 ? "" : "s"} ` +
-      `from ${cluster.sources.length} source${cluster.sources.length === 1 ? "" : "s"} (${cluster.sources.join(", ")}). ` +
-      `The cluster scored ${cluster.score.total}/100 — frequency ${cluster.score.frequency}/10, intensity ${cluster.score.intensity}/10, ` +
-      `workaround spend ${cluster.score.workaroundSpend}/10, buildability ${cluster.score.buildability}/10. ` +
-      `${cluster.score.rationale} ` +
-      `The pattern is consistent across the reports: the same task, the same friction, the same workaround, described independently by different people. ` +
-      `That independence is the point. One complaint is an anecdote; the same complaint from several sources, with agreement behind each one, is a market signal.`,
+    `This idea draws on ${reportCount} from ${platformCount} (${cluster.sources.join(", ")}).`,
     "",
     problemParagraphs,
     "",
-    problemAnalysis,
-    "",
     blockquotes,
-    "",
-    "The unmet need is narrow and concrete: remove the manual step that every report describes, and do it in a way that fits the workflow the person already has. " +
-      "The buyer is not looking for a platform to learn. They are looking for the task to take minutes instead of hours, and for the result to be trustworthy without a second round of checking. " +
-      "A product that does that one job well earns the right to expand; a product that tries to do everything at once earns a free trial and a churn.",
-    "",
-    "What the reports agree on is worth spelling out, because it is the brief for the product. " +
-      "First, the pain is recurring: nobody describes a one-off event. It happens every week, every month, or after every call, which means the value of fixing it compounds with each repetition. " +
-      "Second, the pain is specific to a task, not to a category: each report names what is being copied, retyped, or rewritten, and where the input already lives. " +
-      "Third, the people reporting it already know what good looks like. They describe the outcome they want — the invoice created, the notes cleaned up, the task finished — in plain language, without jargon. " +
-      "Fourth, they are already spending time on it, which is the most honest form of demand: time is the budget they have already committed, and a tool that returns that time has a price the buyer can reason about. " +
-      "Fifth, the workaround is visible in every report. People are not waiting for a solution; they are coping with spreadsheets, manual retyping, and ad-hoc scripts. A product that replaces the coping mechanism does not need to create a new habit — it needs to remove an old one.",
     "",
     "## The Solution",
     "",
-    `${productName} is a focused tool for the people in these reports. Its wedge is deliberately narrow: take the single task they keep describing, and make it take minutes. ` +
-      `It would not ask them to replace the tools they already use, migrate their data, or learn a new system before receiving value. ` +
-      `The first version does one job, in the open, with the result visible before any payment is asked for.`,
-    "",
-    "The workflow below is a plan to build, not a tested product. Every step is scoped to the pain in the evidence above: if a step does not remove a friction named in a source report, it does not belong in version one.",
+    `The proposal for ${productName} is to help a user complete one task related to “${escapeMdxProse(cluster.label)}”. Start with a sample supplied by a prospective user and agree what a successful result looks like.`,
     "",
     "**How it works:**",
     "",
     `1. **Capture the task** — ${productName} would take the task exactly as the person already does it: the same input, the same context, no re-typing into a new system. The builder would meet the user where the pain happens, not where a dashboard would be convenient.`,
-    `2. **Do the manual step** — The product would perform the repetitive step the reports describe, deterministically where possible and with a clear audit trail where judgement is involved. The user would see what was done, not just a success message.`,
+    `2. **Do the manual step** — The product would perform the selected step, deterministically where possible and with a clear audit trail where judgement is involved. The user would see what was done, not just a success message.`,
     `3. **Show the result** — The output would be presented in the form the user already expects, ready to use or to forward, with the source material attached so it can be checked in seconds.`,
     `4. **Learn the edge cases** — Each use would record where the automation was uncertain, so the builder can see which variations matter and which never occur. That record is the roadmap for version two.`,
     "",
-    "What not to build yet (scope advice, not research):",
-    "",
-    "Don't build a broad platform, enterprise controls, or a marketplace before the single workflow proves habitual use. The reports describe one task, not a suite.",
-    "",
-    "Why this wedge, and why now, follows from the evidence rather than from a category trend. " +
-      "The wedge is narrow on purpose: a single task, repeated often, with a clear input and a clear output. Narrow wedges are easier to build in a weekend, easier to explain in one sentence, and easier to test with a real user in a single session. " +
-      "They are also easier to price, because the buyer can compare the price with the hours the task currently costs them. " +
-      "The timing argument is not a market forecast. It is the observation that the same complaint is being made right now, by different people, in different places, without coordination. " +
-      "That pattern does not prove a market of a particular size, and this draft does not claim one. It proves the pain is live, unresolved, and shared — which is the only timing signal a weekend build needs. " +
-      "If the first version works, the edge cases recorded in step four become the second version. If it does not, the failure is small, cheap, and specific enough to learn from.",
-    "",
     "## Market Research",
     "",
-    `What the evidence shows is demand in the form of repeated complaints with agreement behind them — ${findings.reduce((s, f) => s + f.agreementCount, 0)} total agreement across ${findings.length} reports from ${cluster.sources.join(", ")}. ` +
-      `The buyer is the person doing the task today, by hand, and the immediate job is to remove that manual step. ` +
-      `The practical opportunity is narrower and more accessible than a category play: a small, focused tool that fits an existing workflow and charges for the time it saves. ` +
-      `Why now: the same complaint keeps appearing independently, which suggests the pain is current and unresolved, not a one-off.`,
+    "Ask a prospective buyer to demonstrate the task, show what they use today and estimate how often it comes up. A paid pilot would test whether a solution is worth their budget.",
+    "",
+    "The following interaction counts use each platform’s own metrics, which may include comments or reactions. These counts do not measure distinct buyers.",
     "",
     "**Market signals**",
     "",
@@ -476,7 +392,7 @@ export function writeDraft(cluster: PainCluster): PainDraft {
     // list, and repeating the same four URLs in both lists trips the repo's
     // near-duplicate-paragraph audit (word-set Jaccard ≥ 0.82).
     ...findings.map(
-      (f) => `- ${f.agreementCount} agreement — ${escapeMdxProse(f.context)}.`,
+      (f) => `- Recorded interactions: ${f.agreementCount} — ${escapeMdxProse(f.context)}.`,
     ),
     "",
     "### Scorecard",
@@ -487,16 +403,13 @@ export function writeDraft(cluster: PainCluster): PainDraft {
       `Feasibility ${scorecard.feasibility}/10 (${scorecard.labels.feasibility}), ` +
       `Why Now ${scorecard.whyNow}/10 (${scorecard.labels.whyNow}). ${scorecard.rationale}`,
     "",
-    `${dateRange} Search-volume data usually lags 1–2 months and none was in the evidence, so no keyword trend is charted here.`,
+    dateRange,
     "",
     "## Competitive Landscape",
     "",
-    `The reports name the workaround, not a vendor price list. ` +
-      (statusQuoCompetitor
-        ? `One report names ${escapeMdxProse(statusQuoCompetitor)} as the tool people compare against, so that is the status quo to beat. `
-        : `What the reports show is that people are solving this today with manual work, spreadsheets, or a patchwork of tools — which means the competition for version one is the status quo, not a named rival. `) +
-      `${productName} should not compete by reproducing every capability of a broad platform. Its differentiation is workflow compression for a small, specific job: take the input as it already exists, do the manual step, and return a checkable result. ` +
-      `The landing experience should begin with the task itself, not an empty dashboard.`,
+    statusQuoCompetitor
+      ? `A source mentions ${escapeMdxProse(statusQuoCompetitor)}. Ask users to compare a recent task in that tool with the proposed workflow.`
+      : "Ask a prospective user to walk through their current alternative. Record the tools, time and cost involved before comparing the proposed product.",
     "",
     "**Your Opportunity**",
     "",
@@ -530,7 +443,7 @@ export function writeDraft(cluster: PainCluster): PainDraft {
     `- **Time to first revenue:** ${demands.timeToFirstRevenue}`,
     `- **Capital to start:** ${demands.capital}`,
     `- **Difficulty:** ${demands.difficulty} (${demands.difficultyScore}/10)`,
-    `- **Status quo to beat:** ${statusQuoCompetitor ? `${escapeMdxProse(statusQuoCompetitor)} — named in a source report as the tool people compare against.` : "Manual work — no status-quo tool was named in the evidence."}`,
+    `- **Status quo to beat:** ${statusQuoCompetitor ? `${escapeMdxProse(statusQuoCompetitor)} — mentioned in a source report.` : "Ask users which alternative they use today."}`,
     `- **Biggest risk:** ${biggestRisk}`,
     "",
     "**Unit Economics**",
@@ -631,7 +544,7 @@ export function writeDraft(cluster: PainCluster): PainDraft {
     "Where the pain was voiced, by platform — counts are reports found by this engine's listeners, not audience sizes:",
     "",
     ...communitySignals.map(
-      (s) => `- ${s.source}: ${s.reports} report${s.reports === 1 ? "" : "s"}, ${s.totalAgreement} total agreement.`,
+      (s) => `- ${s.source}: ${s.reports} report${s.reports === 1 ? "" : "s"}, ${s.totalAgreement} recorded interactions.`,
     ),
     "",
   ].join("\n");
@@ -663,7 +576,7 @@ export function writeDraft(cluster: PainCluster): PainDraft {
       accent: "mint",
       status: "draft",
     },
-    researchLevel: wordCount >= WRITER_WORD_TARGET ? "deep" : "standard",
+    researchLevel: "standard",
     provenance: {
       researchCalls: ["pain-engine:listen", "pain-engine:cluster", "pain-engine:write"],
       citations: sourceUrls.length,

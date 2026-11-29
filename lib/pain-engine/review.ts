@@ -4,8 +4,8 @@
  * Drafts land here as JSON files under `engine/pain/review/{slug}.json`
  * with status "pending" and wait for ONE human decision: approve or reject.
  * Approving marks the record approved; it does NOT publish anything —
- * publishing stays a separate, human-operated step (the existing compile /
- * manifest flow), so nothing in this PR can make an idea public on its own.
+ * the bridge prepares the approved draft for private editorial import.
+ * Public release is a separate decision on an editorial revision.
  */
 import fs from "node:fs";
 import path from "node:path";

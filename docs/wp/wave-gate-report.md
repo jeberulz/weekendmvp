@@ -211,3 +211,12 @@ Evidence and exact limitations: `docs/reviews/2026-09-26-dashboard-implementatio
 ## 2026-09-26 — WP44-R9 review polish gate
 
 **PASS.** Latest Claude review confirmed prior findings resolved; optional empty-drafts screen-reader noise removed without changing explicit pagination feedback. 1,134 tests (221 Node + 913 Vitest), typecheck, lint (0 errors/35 baseline warnings), 428-page build and trace checks passed. Production normalization is documented as a release-runbook step, not executed. Earlier WP44-S13 external-provider/accessibility/rollout limitations remain.
+
+## 2026-11-29 — Owned idea discovery and evidence repair
+
+Audit base `0a2f9e92`. Code through `63d09c92`. Independent manifest review passed. Both skill entry points resolve to the same owned workflow. Confirmed the normal npm CLI on macOS Bash 3, an empty live review queue after fixture replay, skipped optional sources, negative provenance tests, shared-URL and pricing receipt round trips. The private live smoke used public-source reads and a disposable queue. Its results and the remaining delivery gates are in `docs/reviews/pain-engine-ownership.md`.
+
+- Typecheck passed. Lint completed with 44 warnings and zero errors. Build produced 506 static outputs. All 231 catalogue rows passed the tag contract.
+- Across all 16 standard test groups, 7,487 tests passed across runs. The single uninterrupted command exceeded a five-second timeout in a crew launch test. The full Convex group passed with two workers and a 20-second timeout; that launch file also passed all 40 tests in isolation at the original timeout. The remaining script groups passed. The focused engine, private validator and ingest run passed 102 tests.
+- The initial server-trace gate found editorial thumbnails in the sitemap bundle. The route-specific packaging repair passed a fresh build, 19 sitemap tests and all three server trace checks. The sitemap now includes the 231 canonical idea documents and manifest with zero thumbnail PNGs. Listing and detail traces retain their 187 thumbnails.
+- Feature scope remains private discovery and preparation. Production editorial activation, unattended scheduling and the held backlog were not exercised. The subsequent staging gate requires a signed-in editor to prove the full journey.

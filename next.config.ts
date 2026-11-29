@@ -10,6 +10,11 @@ const nextConfig: NextConfig = {
   // clean in one hop (WP13). Without this, Next emits a same-host relative
   // slash redirect before our apex→www logic can run.
   skipTrailingSlashRedirect: true,
+  outputFileTracingExcludes: {
+    // Sitemap imports hub definitions for their slugs. Only the rendering
+    // routes use their editorial card artwork.
+    "/sitemap.xml": ["./public/image/og/idea/*.png"],
+  },
   outputFileTracingIncludes: {
     // The homepage reads idea MDX + the manifest when its hourly cache
     // regenerates (WP42 weekly picks), so trace them into the `/` function.

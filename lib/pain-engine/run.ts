@@ -11,7 +11,7 @@
  * (no LLM, no paid API anywhere in Phase 1).
  */
 import { createFetcher } from "./fetch.ts";
-import { createIdeaRequestsListener, PHASE1_LISTENERS } from "./listeners.ts";
+import { createIdeaRequestsListener, ListenerSkipped, PHASE1_LISTENERS } from "./listeners.ts";
 import { clusterFindings } from "./cluster.ts";
 import {
   decideReview,
@@ -63,7 +63,7 @@ export async function runPainEngine(options: RunOptions): Promise<PainRunReport>
   }
 
   const settled = await Promise.allSettled(
-    listeners.map(async (listener) => {
+    listeners.map(async (listener): Promise<ListenerReport> => {
       try {
         const findings = await listener.listen({ fetchJson, fetchText, env, log });
         return { source: listener.source, status: "ok" as const, findings };
@@ -71,7 +71,7 @@ export async function runPainEngine(options: RunOptions): Promise<PainRunReport>
         const reason = error instanceof Error ? error.message : String(error);
         return {
           source: listener.source,
-          status: "failed" as const,
+          status: error instanceof ListenerSkipped ? "skipped" : "failed",
           findings: [],
           reason,
         };
@@ -104,6 +104,7 @@ export async function runPainEngine(options: RunOptions): Promise<PainRunReport>
         `(${draft.scorecard.composite}/10) — ${draft.scorecard.rationale}`,
     );
     const record: ReviewRecord = {
+      mode: "live",
       slug: draft.slug,
       status: "pending",
       createdAt: new Date().toISOString(),

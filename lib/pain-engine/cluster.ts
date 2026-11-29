@@ -291,9 +291,9 @@ export function scorecardForCluster(members: PainFinding[], score: ClusterScore)
       `${verdict} — ${composite}/10 composite from ${members.length} report${members.length === 1 ? "" : "s"}; ` +
       `strongest dial is ${strongest[0]} (${strongest[1]}/10), weakest is ${weakest[0]} (${weakest[1]}/10). ` +
       (verdict === "BUILD"
-        ? "The pain is shared, specific, and quotable — worth a build."
+        ? "This cluster meets the ranking threshold for a build proposal. Validate the workflow with prospective users."
         : verdict === "PASS"
           ? "The evidence is too thin or too weak to build on — pass, or find more reports first."
-          : "Real pain, but the evidence does not yet support a straight build — pivot the angle or gather more proof."),
+          : "Review the proposed angle or gather more evidence before building."),
   };
 }

@@ -73,6 +73,7 @@ describe("listener isolation", () => {
       rootDir: root,
       cacheDir: path.join(root, "cache"),
       topN: 1,
+      env: { NODE_ENV: "test" },
       extraListeners: [
         {
           source: "boom",
@@ -100,7 +101,13 @@ describe("listener isolation", () => {
     });
     expect(report.sourceReports.find((r) => r.source === "boom")?.status).toBe("failed");
     expect(report.sourceReports.find((r) => r.source === "boom")?.reason).toContain("403");
-    expect(report.drafts.length).toBeGreaterThanOrEqual(0);
+    expect(report.sourceReports).toEqual(expect.arrayContaining([
+      expect.objectContaining({ source: "product-hunt", status: "skipped", reason: "PRODUCT_HUNT_TOKEN is unset" }),
+      expect.objectContaining({ source: "app-store", status: "skipped", reason: "No App Store IDs are configured" }),
+      expect.objectContaining({ source: "github-issues", status: "ok", findings: [] }),
+    ]));
+    expect(report.drafts).toHaveLength(1);
+    expect(report.drafts[0].mode).toBe("live");
     expect(report.costUsd).toBe(0);
   });
 });

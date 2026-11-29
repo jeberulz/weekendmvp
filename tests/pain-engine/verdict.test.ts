@@ -1,3 +1,4 @@
+import { extractPrices } from "../../lib/pain-engine/extract";
 import { describe, expect, it } from "vitest";
 
 import { clusterFindings, scorecardForCluster } from "../../lib/pain-engine/cluster";
@@ -146,7 +147,7 @@ describe("writer — ideabrowser-inspired sections", () => {
     // no prices — no "no evidence-backed ladder to show" line in the copy.
     expect(draft.mdx).not.toContain("### Value ladder");
     expect(draft.mdx).not.toContain("No real prices were found in the reports");
-    expect(draft.mdx).toContain("Manual work — no status-quo tool was named");
+    expect(draft.mdx).toContain("Ask users which alternative they use today.");
     expect(draft.gaps.join(" ")).toContain("value ladder");
   });
 
@@ -165,7 +166,7 @@ describe("writer — ideabrowser-inspired sections", () => {
     );
     expect(pricedDraft.statusQuoCompetitor).toBe("Notion");
     expect(pricedDraft.mdx).toContain("$79 per month");
-    expect(pricedDraft.mdx).toContain("status quo to beat");
+    expect(pricedDraft.mdx).toContain("A source mentions Notion.");
     expect(pricedDraft.mdx).toContain("Notion");
   });
 
@@ -175,9 +176,27 @@ describe("writer — ideabrowser-inspired sections", () => {
     expect(scores.opportunity).toBe(draft.scorecard.opportunity);
   });
 
-  it("still meets the 2,200-word deep target with the new sections", () => {
-    const words = draft.mdx.split(/\s+/).filter(Boolean).length;
-    expect(words).toBeGreaterThanOrEqual(2200);
-    expect(draft.manifestRow.researchLevel).toBe("deep");
+});
+
+describe("price extraction", () => {
+  const extract = (text: string) => extractPrices(text, "https://example.org", "review");
+
+  it.each([
+    "I lost $1200 this week.", "We make $500/month.", "A $19/month budget.",
+    "I would pay $79/month for that.", "It would be priced at $1200.",
+    "Do I pay $79/month for this?", "Imagine a tool that costs $50/month.",
+    "Downtime costs $60 per month in lost sales.", "I pay $79/month only if I sign up.",
+    "I paid $1200 in taxes.", "This never costs $50.", "The plan costs $19–29 per month.", "The plan costs $1.2 million.",
+  ])("keeps a non-price or ambiguous amount out of the value ladder: %s", (text) => {
+    expect(extract(text)).toEqual([]);
+  });
+
+  it("preserves complete amounts and leaves an unstated cadence unknown", () => {
+    expect(extract("The annual migration fee is high. We paid $1200 for the migration.")).toMatchObject([
+      { amount: "$1200", cadence: "cadence unspecified" },
+    ]);
+    expect(extract("The plan costs $1,200.50/year.")).toMatchObject([
+      { amount: "$1,200.50", cadence: "per year" },
+    ]);
   });
 });

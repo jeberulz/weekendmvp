@@ -31,7 +31,19 @@ function buildArtifacts(record: ReturnType<typeof buildApprovedFixtureRecord>) {
 }
 
 describe("validatePainEngineSubmission", () => {
-  test("accepts a valid approved fixture record", () => {
+  test.each(["fixture", undefined] as const)("refuses %s provenance at both submission boundaries", (mode) => {
+    const record = buildApprovedFixtureRecord();
+    const artifacts = buildArtifacts(record);
+    if (mode === undefined) delete record.mode;
+    else record.mode = mode;
+    expect(() => buildSubmission(record)).toThrow(/requires a live Pain Engine run/);
+    expect(() => validatePainEngineSubmission({
+      ...artifacts,
+      recordJson: canonicalJson(record),
+    })).toThrow(/requires a live Pain Engine run/);
+  });
+
+  test("accepts a valid approved live record", () => {
     const artifacts = buildArtifacts(buildApprovedFixtureRecord());
     const validated = validatePainEngineSubmission(artifacts);
     expect(validated.envelope.producer).toBe("pain-engine");
@@ -53,6 +65,45 @@ describe("validatePainEngineSubmission", () => {
     for (const claim of validated.envelope.claims) {
       expect(claim.verification.status).toBe("unverified");
     }
+  });
+
+  test("keeps distinct reports at one URL traceable through the server round trip", () => {
+    const record = buildApprovedFixtureRecord();
+    const [first, second] = record.draft.evidence;
+    record.draft.evidence = [first, { ...second, url: first.url }];
+    const artifacts = buildArtifacts(record);
+    const { sources, claims } = validatePainEngineSubmission(artifacts).envelope;
+    expect(sources).toHaveLength(1);
+    expect(sources[0].excerpt).toContain(first.quote);
+    expect(sources[0].excerpt).toContain(second.quote);
+    expect(claims.map((claim) => [claim.text, ...claim.sourceIds])).toEqual([
+      [first.quote, sources[0].id], [second.quote, sources[0].id],
+    ]);
+
+    const { seal: _seal, ...review } = artifacts.submission.sourceReview;
+    void _seal;
+    review.items = review.items.slice(0, 1);
+    const sourceReviewJson = canonicalJson({ ...review, seal: sha256Hex(canonicalJson(review)) });
+    expect(() => validatePainEngineSubmission({ ...artifacts, sourceReviewJson })).toThrow(/coverage/);
+  });
+
+  test("routes a supported price to its own review claim", () => {
+    const record = buildApprovedFixtureRecord();
+    const finding = { ...record.draft.evidence[0], text: "I paid $1200 for this tool." };
+    record.draft.evidence = [finding, ...record.draft.evidence.slice(1)];
+    record.draft.prices = [{ url: finding.url, context: finding.context, amount: "$1200", cadence: "cadence unspecified" }];
+    record.draft.mdx = record.draft.mdx.replace("A small per-slot fee", "$1200 cadence unspecified. A small per-slot fee");
+    const { sources, claims } = validatePainEngineSubmission(buildArtifacts(record)).envelope;
+    expect(sources[0].excerpt).toContain(finding.text);
+    expect(claims.filter((claim) => claim.topic === "pricing")).toMatchObject([
+      { text: finding.text, anchorText: "$1200 cadence unspecified", sourceIds: ["src_1"], verification: { status: "unverified" } },
+    ]);
+  });
+
+  test("requires fresh review of historical prices without matching evidence", () => {
+    const record = buildApprovedFixtureRecord();
+    record.draft.prices = [{ url: record.draft.evidence[0].url, context: "review", amount: "$120", cadence: "one-off" }];
+    expect(() => buildArtifacts(record)).toThrow(/unsupported price or cadence/);
   });
 
   test("accepts a submission whose metadata carries the four research scores (WP112-S1)", () => {

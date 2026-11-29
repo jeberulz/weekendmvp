@@ -149,6 +149,7 @@ export function buildApprovedFixtureRecord(overrides: FixtureOverrides = {}): Re
     highlights: { problemQuote: finding1.quote },
   };
   const record: ReviewRecord = {
+    mode: "live", // Models a submitted live record for validator tests.
     slug,
     status: overrides.status ?? "approved",
     createdAt: "2026-11-24T00:00:00.000Z",

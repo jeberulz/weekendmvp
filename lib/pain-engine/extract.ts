@@ -6,7 +6,7 @@
  * matches a pain phrase or carries strong agreement, and it is normalised
  * into the shared PainFinding shape every listener must produce.
  */
-import type { PainFinding } from "./types.ts";
+import type { PainFinding, PricePoint } from "./types.ts";
 
 /** Phrases that mark a complaint, a workaround, or a wish for a tool. */
 export const PAIN_PHRASES = [
@@ -112,36 +112,56 @@ export function pickQuote(text: string): string {
  * Real prices found in the evidence, for the value ladder. Only prices
  * actually written in a source text are returned — the writer must show
  * an empty ladder (and a gap) when this returns [], never invent one.
- * Matches "$79/mo", "$500 one-time setup", "$19 per month" and the like.
+ * A quoted price needs a local payment or price statement.
  */
-export function extractPrices(
-  text: string,
-  url: string,
-  context: string,
-): { amount: string; cadence: string; context: string; url: string }[] {
-  const found: { amount: string; cadence: string; context: string; url: string }[] = [];
+function priceObservations(text: string, url: string, context: string) {
+  const found: { price: PricePoint; excerpt: string }[] = [];
   const seen = new Set<string>();
-  const re =
-    /\$(\d{1,3}(?:,\d{3})*(?:\.\d{2})?)\s*(\/mo|\/month|per month|\/yr|\/year|per year|one-time|once|setup)?/gi;
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(text)) !== null) {
+  // Accept a price statement only when the words immediately before the
+  // amount describe a price or an actual payment. A loss, salary, budget or
+  // hypothetical offer may use identical dollar and cadence notation.
+  const re = /\$((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)(?!\w|[,.]\d)(?:\s*(\/month|\/mo|per month|\/year|\/yr|per year|one-time|once)\b)?/gi;
+  for (const match of text.matchAll(re)) {
+    const before = text.slice(0, match.index).split(/[.!?;\n]/).at(-1) ?? "";
+    const after = text.slice(match.index + match[0].length);
+    // Match complete declarative subjects. A phrase like "downtime costs"
+    // is an economic loss, and "imagine a tool that costs" is hypothetical.
+    const statedPrice = /^(?:(?:I|we) (?:pay|paid)|(?:the|my|our|this) (?:tool|app|service|subscription|plan|licen[cs]e|software) (?:costs|charges|is priced at)|(?:the|its) (?:monthly |annual )?(?:fee|price) is)$/i;
+    if (!statedPrice.test(before.trim())) continue;
+    const remainder = after.match(/^[\s\S]*?(?:[!?;\n]|\.(?!\d)|$)/)?.[0] ?? "";
+    if (/\?|\b(?:if|unless|would|might|could|hypothetically|lost sales|lost revenue|downtime|damages|penalties)\b/i.test(remainder)) continue;
+    // Exclude ranges and multipliers rather than reporting their first number.
+    if (/^\s*(?:[-–—]|to\s+\$?\d|(?:million|billion|thousand)\b)/i.test(after)) continue;
+    if (/^\s+(?:in|for)\s+(?:tax(?:es)?|wages?|salary|damages|penalties|losses)\b/i.test(after)) continue;
     const amount = `$${match[1]}`;
-    const raw = (match[2] ?? "").toLowerCase();
-    const cadence =
-      raw === "/mo" || raw === "/month" || raw === "per month"
-        ? "per month"
-        : raw === "/yr" || raw === "/year" || raw === "per year"
-          ? "per year"
-          : raw === "one-time" || raw === "once" || raw === "setup"
-            ? "one-time"
-            : "one-off";
+    const raw = match[2]?.toLowerCase();
+    const cadence = !raw ? "cadence unspecified"
+      : ["/month", "/mo", "per month"].includes(raw) ? "per month"
+      : ["/year", "/yr", "per year"].includes(raw) ? "per year"
+      : "one-time";
     const key = `${amount}|${cadence}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    found.push({ amount, cadence, context, url });
+    found.push({ price: { amount, cadence, context, url }, excerpt: (before + match[0] + remainder).trim() });
     if (found.length >= 5) break;
   }
   return found;
+}
+
+export function extractPrices(text: string, url: string, context: string): PricePoint[] {
+  return priceObservations(text, url, context).map((item) => item.price);
+}
+
+/** Keep the original source sentence beside each distinct price. */
+export function findingPriceObservations(finding: PainFinding) {
+  const observations = new Map<string, { price: PricePoint; excerpt: string }>();
+  for (const field of [finding.text, finding.title]) {
+    for (const item of priceObservations(field, finding.url, finding.context)) {
+      const key = `${item.price.amount}|${item.price.cadence}`;
+      if (!observations.has(key)) observations.set(key, item);
+    }
+  }
+  return [...observations.values()].slice(0, 5);
 }
 
 const COMPETITOR_PATTERNS = [

@@ -96,14 +96,16 @@ engine_node_collect_candidates() {
     [[ -e "$p" ]] && out+=("$p")
   done
 
-  # Deduplicate while preserving order.
-  local -A seen=()
+  # macOS ships Bash 3.2, which has indexed arrays only. Preserve candidate
+  # order, including executable paths with whitespace or glob characters.
+  local previous
   ENGINE_NODE_CANDIDATES=()
-  for p in "${out[@]}"; do
-    if [[ -n "$p" && -z "${seen[$p]:-}" ]]; then
-      seen["$p"]=1
-      ENGINE_NODE_CANDIDATES+=("$p")
-    fi
+  for p in "${out[@]:-}"; do
+    [[ -n "$p" ]] || continue
+    for previous in "${ENGINE_NODE_CANDIDATES[@]:-}"; do
+      [[ "$p" != "$previous" ]] || continue 2
+    done
+    ENGINE_NODE_CANDIDATES+=("$p")
   done
 }
 
