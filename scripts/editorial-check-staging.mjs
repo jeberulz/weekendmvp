@@ -1,4 +1,5 @@
 // Usage is in docs/wp/wp115-progress.md. Never send editor cookies to the reader.
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
 import sharp from "sharp";
@@ -10,7 +11,7 @@ import { slugSchema } from "../lib/editorial/contracts/primitives.ts";
 async function run() {
   const { values } = parseArgs({ options: {
     origin: { type: "string" }, backend: { type: "string" }, commit: { type: "string" },
-    slug: { type: "string" }, phase: { type: "string" }, hash: { type: "string" },
+    slug: { type: "string" }, phase: { type: "string" }, hash: { type: "string" }, thumbnail: { type: "string" },
   } });
   const slug = slugSchema.parse(values.slug);
   const released = values.phase === "released";
@@ -40,7 +41,7 @@ async function run() {
   const path = "/ideas/" + slug;
   const detail = await get(path);
   assert.equal(detail.status, released ? 200 : 404, "Unexpected idea status.");
-  let imagePath = path + "/opengraph-image";
+  const imagePath = `/image/og/idea/${slug}.png`;
   if (released) {
     const html = load(await detail.text());
     assert.equal(html("main[data-editorial-artifact-hash]").attr("data-editorial-artifact-hash"), values.hash, "Reader artifact mismatch.");
@@ -48,8 +49,7 @@ async function run() {
     assert(social && social === html('meta[name="twitter:image"]').attr("content"), "Missing or inconsistent social thumbnail.");
     const image = new URL(social, site);
     assert([site.origin, "https://www.weekendmvp.app"].includes(image.origin) &&
-      [imagePath, `/image/og/idea/${slug}.png`].includes(image.pathname), "Unexpected social thumbnail.");
-    imagePath = image.pathname;
+      image.pathname === imagePath, "Unexpected social thumbnail.");
   } else await detail.body?.cancel();
   console.log("PASS anonymous detail");
   const listing = await new ConvexHttpClient(backend, {
@@ -68,11 +68,18 @@ async function run() {
   if (released) {
     assert.equal(art.headers.get("content-type")?.split(";")[0], "image/png", "Expected PNG.");
     const bytes = Buffer.from(await art.arrayBuffer());
+    const reviewed = await readFile(values.thumbnail ?? `public${imagePath}`);
+    assert(bytes.equals(reviewed), "Staged thumbnail differs from the reviewed PNG.");
     const png = sharp(bytes);
     const metadata = await png.metadata();
     assert(metadata.format === "png" && metadata.width === 1200 && metadata.height === 630, "Expected a 1200 × 630 PNG.");
     await png.stats(); // Decode the pixel data as well as the header.
-  } else await art.body?.cancel();
+  } else {
+    await art.body?.cancel();
+    const fallback = await get(path + "/opengraph-image");
+    assert.equal(fallback.status, 404, "Private dynamic thumbnail is visible.");
+    await fallback.body?.cancel();
+  }
   console.log("PASS generated social image");
 }
 

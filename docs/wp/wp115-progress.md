@@ -1,6 +1,6 @@
 # WP115 progress
 
-Program lane. Existing discovery and approved-record imports are compatibility requirements. Research artifacts are private. No production release, customer messaging, schedule or charge authorized.
+Program lane. Existing discovery and approved-record imports are compatibility requirements. Research artifacts are private. Production release, customer messaging and scheduling require separate authorization. The owner authorizes Recraft credits for the editorial thumbnail as recorded below.
 
 ## Interactive pilot
 
@@ -66,3 +66,11 @@ The thumbnail repair at `f5082b37` ran against the same two staged revisions. Ch
 The reference uses checked-in illustrated art. The staged idea used a generated title card. The original listing crop clipped the generated card’s branding. The shared card component now fits the full graphic while preserving the illustrated crop. The signed-in library loaded the decoded 1200 × 630 card at both widths. Open Graph and Twitter metadata on the final detail page selected the same idea-specific image. A local preview also rendered the unpublished pilot’s title and category through the same image handler using its private draft metadata. Screenshots and pilot art are held outside version control.
 
 The full test command, root and Convex typechecks, build and all three server trace checks passed on the thumbnail repair. The build generated 506 static pages. ESLint reported zero errors and 44 warnings. The hosted rehearsal covers managed release mechanics; production activation still belongs to the owner. The interactive workflow can prepare the next private idea now. The owner’s runtime hold still applies to panel jobs, selected file imports and recurring runs.
+
+### Catalogue artwork correction
+
+The earlier hosted rehearsal verified the fallback image and release mechanics. The owner identified the catalogue thumbnail as a separate acceptance requirement and authorized Recraft API spend for editorial thumbnails. The skill now generates the cover when it prepares a draft, using the configured style ID with Recraft v3, the brand prompt and the existing idea compositor. Discovery remains free.
+
+The generator made one live Recraft request for the retained pilot and saved the resulting 1200 × 630 PNG in private storage. A repeat invocation reused the file. Side-by-side inspection against the production posture-tracking cover confirmed the same illustrated treatment, wordmark, title placement and accent rule. Release verification now checks both social tags, the static image path, the decoded image dimensions and byte equality with the reviewed PNG. A provider error or missing style ID stops editorial generation.
+
+An isolated loopback reader loaded a disposable copy of the kept revision and the private Recraft PNG. The detail returned the kept artifact hash, both social metadata tags selected its static path, and the served bytes matched the generated file. The first signed-in library check found a 404 from the Next image optimizer. The shared card now loads release-gated editorial PNGs directly with the existing illustrated crop. The repeat loaded and decoded the actual library image, then withdrew the staging copy. Detail, static image and dynamic image returned 404 and the listing and sitemap excluded the slug. The rehearsal release switch was disabled. The original private draft and production stayed untouched.
