@@ -1,5 +1,7 @@
 /** Shapes shared by the WP42 homepage data layer and its sections. */
 
+import type { RatingContext } from "../ideas/rating-context";
+
 export type IdeaScores = {
   opportunity?: number;
   pain?: number;
@@ -68,7 +70,8 @@ export type SpotlightIdea = {
   buildTime: number;
   revenueGoal: string;
   how: string[];
-  scores: Required<IdeaScores>;
+  scores: Required<IdeaScores> | null;
+  ratingContext?: RatingContext;
   sources: number;
   art: string;
   prompts: Prompt[];

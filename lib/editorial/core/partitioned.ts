@@ -43,7 +43,7 @@ import { collectChanges, isEmptyChange, snapshotState, type StateChanges } from 
 import { principalView } from "./derive";
 import { ideaMatchesFilter, pageIdeaItems, queueBucketFor } from "./listing";
 import { LiveEditorialCore, type LiveSettingsContext } from "./live";
-import { IDEMPOTENCY_SCOPES, idempotencyStoreKey, type IdempotencyScope } from "./repository";
+import { IDEMPOTENCY_SCOPES, idempotencyStoreKey, type IdempotencyScope, type SuppliedRevisionTarget } from "./repository";
 import {
   appendAudit,
   createEditorialState,
@@ -379,6 +379,7 @@ export class PartitionedEditorialRepository implements EditorialRepository {
     ingestion: IngestionPrincipal | null,
     envelope: unknown,
     authority: VerificationAuthority,
+    replacement?: SuppliedRevisionTarget,
   ): Promise<CommandResult<ImportAck>> {
     return this.store.transaction(async () => {
       const state = await this.newState();
@@ -389,12 +390,13 @@ export class PartitionedEditorialRepository implements EditorialRepository {
         await this.store.loadSubmission(state, submissionKey);
         await this.store.loadSlug(state, submission.proposedSlug);
         const existing = state.submissions.get(submissionKey);
-        if (existing) await this.store.loadIdea(state, existing.ideaId);
+        const fullIdea = existing?.ideaId ?? replacement?.ideaId;
+        if (fullIdea) await this.store.loadIdea(state, fullIdea);
         const owner = state.slugs.get(submission.proposedSlug);
-        if (owner && owner !== existing?.ideaId) await this.store.loadIdea(state, owner, { headerOnly: true });
+        if (owner && owner !== fullIdea) await this.store.loadIdea(state, owner, { headerOnly: true });
       }
       const snapshot = snapshotState(state);
-      const result = await this.core(state, null).importTrusted(ingestion, envelope, authority);
+      const result = await this.core(state, null).importTrusted(ingestion, envelope, authority, replacement);
       await this.commit(state, collectChanges(state, snapshot));
       return result;
     });

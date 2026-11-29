@@ -5,6 +5,7 @@ import { toolName } from "@/components/ideas/idea-meta";
 import { GOAL_LABEL } from "@/lib/home/labels";
 import { clamp } from "@/lib/home/text";
 import type { SpotlightIdea } from "@/lib/home/types";
+import { UnscoredRating } from "@/components/ideas/RatingDisclosure";
 import { ScoreMeters } from "@/components/platform/explore/ScoreMeters";
 import { SaveIdeaButton } from "./SaveIdeaButton";
 
@@ -40,7 +41,7 @@ export function WeeklyPick({ idea, weekLabel }: { idea: SpotlightIdea; weekLabel
             {idea.title}
           </h3>
           <p className="max-w-[640px] text-[15px] leading-[1.55] text-home-ink-2">{clamp(idea.description, 220)}</p>
-          <ScoreMeters scores={idea.scores} />
+          {idea.scores ? <ScoreMeters scores={idea.scores} context={idea.ratingContext} /> : <UnscoredRating context={idea.ratingContext} />}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-home-ink-2">
             <span className="font-mono text-[11px] tracking-[0.08em] text-home-ink">{idea.buildTime} HRS</span>
             {goal && <span>{goal} goal</span>}

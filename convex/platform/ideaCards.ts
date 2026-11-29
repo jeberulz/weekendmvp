@@ -1,5 +1,7 @@
 import { v } from "convex/values";
 import { EDITORIAL_COVER_SLUGS } from "../../lib/og/editorial-cover-slugs.generated";
+import { cardRatingContext } from "../../lib/ideas/rating-context";
+import { ratingContextValidator } from "../ratingContext";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import type { PickReason } from "./setupOptions";
@@ -19,6 +21,7 @@ export const ideaCardValidator = v.object({
   buildTime: v.number(),
   revenueGoal: v.string(),
   tools: v.array(v.string()),
+  ratingContext: v.optional(ratingContextValidator),
   scores: v.union(
     v.object({
       opportunity: v.number(),
@@ -60,6 +63,7 @@ export function toIdeaCard(
   reason?: PickReason | null,
   building = false,
 ) {
+  const ratingContext = idea.editorialVisibility === "removed" ? undefined : cardRatingContext(idea);
   return {
     ...(reason ? { reason } : {}),
     ...(building ? { building: true } : {}),
@@ -71,6 +75,7 @@ export function toIdeaCard(
     buildTime: hoursOf(idea),
     revenueGoal: idea.revenueGoal,
     tools: idea.tools.slice(0, MAX_CARD_TOOLS),
+    ...(ratingContext && { ratingContext }),
     scores: idea.scores ?? null,
     score: meanScore(idea),
     hasArt: idea.editorialVisibility !== "removed" && (

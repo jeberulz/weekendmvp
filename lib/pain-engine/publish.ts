@@ -790,6 +790,9 @@ export function buildSubmission(
   if (record.mode !== "live") {
     throw new Error("Editorial submission requires a live Pain Engine run. Fixture and legacy records cannot be submitted. Run live discovery for fresh evidence.");
   }
+  if (record.requiresComposition) {
+    throw new Error(`Prepare this discovery brief with pain-engine:supplied -- from-review --slug ${record.slug}, then use its reviewed composition for editorial intake.`);
+  }
   // Resolve the effective overrides: freshly passed flags win; otherwise a
   // previously recorded override from an earlier bridge run still applies
   // (the draft's raw title must not resurface just because --title was not

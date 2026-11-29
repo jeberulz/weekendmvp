@@ -16,6 +16,7 @@ import { ResearchTitle, RetiredTag, isResearchWithheld } from "@/components/plat
 import { ogArtPath } from "@/lib/home/library";
 import type { DashboardSource } from "@/lib/track";
 import { ReasonLine } from "./ReasonLine";
+import { UnscoredRating } from "@/components/ideas/RatingDisclosure";
 import { ScoreMeters } from "./ScoreMeters";
 
 export type IdeaCardData = FunctionReturnType<typeof api.platform.ideas.library>["items"][number];
@@ -84,9 +85,9 @@ export function IdeaCard({ idea, source }: { idea: IdeaCardData; source: Dashboa
         </h3>
         <p className="line-clamp-2 text-sm leading-[1.5] text-home-ink-2">{idea.description}</p>
         {idea.scores ? (
-          <ScoreMeters scores={idea.scores} size="sm" />
+          <ScoreMeters scores={idea.scores} context={idea.ratingContext} size="sm" />
         ) : (
-          <p className="text-[12px] text-home-ink-3">Not scored yet</p>
+          <UnscoredRating context={idea.ratingContext} />
         )}
         <div className="mt-auto flex items-center justify-between gap-2 border-t border-home-rule pt-2">
           <p className="min-w-0 truncate text-[12px] text-home-ink-2">

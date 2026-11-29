@@ -219,6 +219,10 @@ describe("submission gate — status", () => {
 });
 
 describe("buildSubmission — happy path", () => {
+  it("routes newly discovered briefs through the reviewed composer", () => {
+    const discovered = approvedRecord(r => { r.requiresComposition = true; });
+    expect(() => buildSubmission(discovered)).toThrow(/from-review --slug/);
+  });
   it("builds the envelope, drops highlights, and leaves OG as draft", () => {
     const record = approvedRecord();
     expect(record.draft.manifestRow.highlights).toBeDefined();

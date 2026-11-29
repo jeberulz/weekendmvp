@@ -22,7 +22,15 @@ test("staging CLI checks identity before fetching the idea, then distinguishes p
   const expectation = join(dir, "card.json");
   const title = "Reader Fixture";
   const scores = { opportunity: 5, pain: 7, timing: 4, builder_confidence: 6 };
-  await writeFile(expectation, JSON.stringify({ slug, title, scores }));
+  const ratingContext = { method: "editorial", ratings: Object.keys(scores).map(dimension => ({
+    dimension, rationale: "The fixture records the evidence for " + dimension + ".", sources: ["https://fixture.example/evidence"],
+    confidence: dimension === "timing" ? "low" : "moderate",
+  })) };
+  const updatedAt = "2026-11-30T10:00:00Z";
+  const releasedAt = Date.parse(updatedAt);
+  const servedContext = { ...ratingContext, releasedAt };
+  let includeContext = false;
+  await writeFile(expectation, JSON.stringify({ slug, title, scores, ratingContext }));
   let hasArt = false;
   let servedScores: typeof scores | null = scores;
   let released = false;
@@ -41,11 +49,11 @@ test("staging CLI checks identity before fetching the idea, then distinguishes p
             response.writeHead(401).end();
             return;
           }
-          const items = released ? [{ slug, title, scores: servedScores, hasArt }] : [];
+          const items = released ? [{ slug, title, scores: servedScores, hasArt, ratingContext: includeContext ? servedContext : undefined }] : [];
           response.end(JSON.stringify({ status: "success", value: { items } }));
           return;
         }
-        response.end(JSON.stringify({ status: "success", value: released ? [{ slug, state: "released" }] : [] }));
+        response.end(JSON.stringify({ status: "success", value: released ? [{ slug, state: "released", updatedAt }] : [] }));
         return;
       }
       case "/sitemap.xml":
@@ -75,7 +83,12 @@ test("staging CLI checks identity before fetching the idea, then distinguishes p
   try {
     await expect(probe("--commit", "0".repeat(40), "--phase", "private")).rejects.toThrow(/identity|mismatch/);
     expect(ideaRequests).toBe(0);
-    await probe("--commit", commit, "--phase", "private", "--card", expectation);
+    const oldExpectation = join(dir, "legacy-card.json");
+    await writeFile(oldExpectation, JSON.stringify({ slug, title, scores }));
+    await probe("--commit", commit, "--phase", "private", "--card", oldExpectation);
+    await expect(probe("--commit", commit, "--phase", "private", "--card", oldExpectation, "--require-rating-context"))
+      .rejects.toThrow(/reviewed editorial rating context/);
+    await probe("--commit", commit, "--phase", "private", "--card", expectation, "--require-rating-context");
     released = true;
     const withCard = () => probe("--commit", commit, "--phase", "released", "--hash", hash, "--card", expectation);
     await expect(withCard()).rejects.toThrow(/display the placeholder/);
@@ -83,6 +96,11 @@ test("staging CLI checks identity before fetching the idea, then distinguishes p
     servedScores = null;
     await expect(withCard()).rejects.toThrow(/scores differ/);
     servedScores = scores;
+    await expect(withCard()).rejects.toThrow(/rating context differs/);
+    includeContext = true;
+    servedContext.ratings = ratingContext.ratings.map(rating => ({ ...rating, confidence: "high" }));
+    await expect(withCard()).rejects.toThrow(/rating context differs/);
+    servedContext.ratings = ratingContext.ratings;
     await withCard();
     await expect(probe("--commit", commit, "--phase", "released", "--hash", "c".repeat(64))).rejects.toThrow(/artifact mismatch/);
     await writeFile(file, "different art");

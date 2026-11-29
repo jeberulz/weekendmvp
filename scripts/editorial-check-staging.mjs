@@ -12,8 +12,10 @@ import { slugSchema } from "../lib/editorial/contracts/primitives.ts";
 async function run() {
   const { values } = parseArgs({ options: {
     origin: { type: "string" }, backend: { type: "string" }, commit: { type: "string" },
+    "require-rating-context": { type: "boolean" },
     card: { type: "string" }, slug: { type: "string" }, phase: { type: "string" }, hash: { type: "string" }, thumbnail: { type: "string" },
   } });
+  assert(!values["require-rating-context"] || values.card, "--require-rating-context needs a reviewed --card expectation.");
   const slug = slugSchema.parse(values.slug);
   const released = values.phase === "released";
   assert(released || values.phase === "private", "Use --phase private or released.");
@@ -88,6 +90,22 @@ async function run() {
     assert.equal(expected.slug, slug, "Card expectation belongs to another idea.");
     assert(typeof expected.title === "string" && expected.title.trim(), "Missing approved card title.");
     const scores = scoresSchema.nullable().parse(expected.scores);
+    const basis = expected.ratingContext;
+    if (values["require-rating-context"] || basis !== undefined) {
+      assert.equal(basis?.method, "editorial", "Supply the reviewed editorial rating context for this card.");
+    }
+    if (basis && scores) {
+      assert.deepEqual(basis.ratings?.map(rating => rating.dimension), Object.keys(scores),
+        "Supply all four reviewed dimensions in card order.");
+      for (const rating of basis.ratings) {
+        assert(typeof rating.rationale === "string" && rating.rationale.trim() &&
+          Array.isArray(rating.sources) && rating.sources.length > 0 &&
+          rating.sources.every(url => typeof url === "string" && /^https?:\/\//.test(url)),
+          "Each rating needs its reviewed rationale and sources.");
+      }
+    } else if (basis) {
+      assert(typeof basis.withheldReason === "string" && basis.withheldReason.trim(), "Supply the reviewed unscored reason.");
+    }
     const token = process.env.EDITORIAL_STAGING_MEMBER_TOKEN;
     assert(token, "Checking the library card requires a staging member session.");
     client.setAuth(token);
@@ -97,6 +115,13 @@ async function run() {
       assert(card && card.title === expected.title, "Missing approved member library card.");
       assert.equal(card.hasArt, true, "Member card would display the placeholder.");
       assert.deepEqual(card.scores, scores, "Member card scores differ from the reviewed revision.");
+      if (basis) {
+        const { releasedAt, ...servedContext } = card.ratingContext ?? {};
+        assert.deepEqual(servedContext, basis, "Member card rating context differs from the reviewed revision.");
+        const published = listing.find(row => row.slug === slug && row.state === "released");
+        assert(Number.isFinite(releasedAt) && releasedAt === Date.parse(published.updatedAt),
+          "Member card is missing the matching revision publication date.");
+      }
     } else {
       assert(!card, "Private idea appeared in the member library.");
     }

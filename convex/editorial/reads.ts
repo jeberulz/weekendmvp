@@ -2,7 +2,8 @@ import { v } from "convex/values";
 import { suppliedReceipts } from "../../lib/editorial/domain/supplied-receipts";
 
 import { hasFreshStrongAuth } from "../../lib/editorial/contracts/principal";
-import { query } from "../_generated/server";
+import { suppliedArchive } from "./suppliedArchive";
+import { query, type QueryCtx } from "../_generated/server";
 import { activityFilterArgs, ideaFilterArgs, releaseFilterArgs } from "./args";
 import { editorialSession, readRepository, requestTime } from "./session";
 import { nullableString } from "./validators";
@@ -83,18 +84,23 @@ export const listIdeas = query({
   handler: async (ctx, args) => (await readRepository(ctx, args.nowMs)).listIdeas(args.filter, args.cursor, args.pageSize),
 });
 
+async function researchForRevision(ctx: QueryCtx, ideaId: string, revisionId: string) {
+  const revision = await ctx.db.query("editorial_revisions").withIndex("by_key", q => q.eq("key", revisionId)).unique();
+  if (!revision || revision.ideaId !== ideaId) return undefined;
+  const archive = await suppliedArchive(ctx, revision);
+  if (!archive) return undefined;
+  return {
+    ...archive.summary, ...suppliedReceipts(archive.recordJson),
+    revisionId: archive.revisionId, artifactHash: archive.artifactHash,
+  };
+}
+
 export const getIdea = query({
   args: { ideaId: v.string(), ...at },
   handler: async (ctx, args) => {
     const result = await (await readRepository(ctx, args.nowMs)).getIdea(args.ideaId);
-    if (!result.ok) return result;
-    const record = await ctx.db.query("editorial_supplied_research")
-      .withIndex("by_ideaId", (q) => q.eq("ideaId", args.ideaId)).unique();
-    if (record) {
-      result.value.suppliedResearch = {
-        ...record.summary, ...suppliedReceipts(record.recordJson),
-        revisionId: record.revisionId, artifactHash: record.artifactHash,
-      };
+    if (result.ok && result.value.idea.workingRevision) {
+      result.value.suppliedResearch = await researchForRevision(ctx, args.ideaId, result.value.idea.workingRevision.id);
     }
     return result;
   },
@@ -102,7 +108,11 @@ export const getIdea = query({
 
 export const getRevision = query({
   args: { ideaId: v.string(), revisionId: v.string(), ...at },
-  handler: async (ctx, args) => (await readRepository(ctx, args.nowMs)).getRevision(args.ideaId, args.revisionId),
+  handler: async (ctx, args) => {
+    const result = await (await readRepository(ctx, args.nowMs)).getRevision(args.ideaId, args.revisionId);
+    if (result.ok) result.value.suppliedResearch = await researchForRevision(ctx, args.ideaId, args.revisionId);
+    return result;
+  },
 });
 
 /** Exact staged bytes for the protected release preview; never an anonymous API. */

@@ -17,3 +17,7 @@ The final supplied-idea thumbnail must use the catalogue Recraft style ID, brand
 - Show deployed editorial artwork in member library cards for existing and future releases. Cover the missing legacy readiness flag with a regression test.
 - Carry evidence-linked editorial ratings into supplied articles and card metadata when defensible. Preserve prior revisions and explicitly disclose missing evidence.
 - Strengthen the writer, critic and repository skill instructions for useful depth and end-to-end card checks.
+
+### Reviewed revisions and rating explanations
+
+Stage an explicitly reviewed replacement supplied article on its existing idea with its own evidence and audit trail. Display the origin, date, evidence and confidence available for each idea's ratings. Make the rich-article review standard apply across skill entry points.

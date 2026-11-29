@@ -1,5 +1,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { ratingAnnotationValidator } from "./editorial/ratingAnnotations";
+import { ratingContextValidator } from "./ratingContext";
 import { authTables } from "@convex-dev/auth/server";
 import {
   approvalRecordValidator,
@@ -78,6 +80,7 @@ export default defineSchema({
     tools: v.array(v.string()),
     audiences: v.array(v.string()),
     source: v.optional(v.string()),
+    ratingContext: v.optional(ratingContextValidator),
     scores: v.optional(
       v.object({
         opportunity: v.number(),
@@ -951,6 +954,7 @@ export default defineSchema({
     artifactHash: v.string(),
     recordHash: v.string(),
     recordJson: v.string(),
+    ratingAnnotation: v.optional(ratingAnnotationValidator),
     summary: v.object({
       originalText: v.string(),
       assumptions: v.array(v.string()),
@@ -958,7 +962,7 @@ export default defineSchema({
       contraryEvidence: v.array(v.string()),
       critique: v.array(v.string()),
     }),
-  }).index("by_submissionId", ["submissionId"]).index("by_ideaId", ["ideaId"]),
+  }).index("by_submissionId", ["submissionId"]).index("by_ideaId", ["ideaId"]).index("by_revisionId", ["revisionId"]),
 
   editorial_pain_engine_records: defineTable(
     v.object({

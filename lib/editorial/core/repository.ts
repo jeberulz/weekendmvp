@@ -107,6 +107,13 @@ import {
   type RevisionRecord,
 } from "./state";
 
+/** Exact working revision the deployment operator intends to supersede privately. */
+export type SuppliedRevisionTarget = {
+  ideaId: string;
+  baseRevisionId: string;
+  baseArtifactHash: string;
+};
+
 type Denied = { ok: false; error: { code: "UNAUTHENTICATED" | "FORBIDDEN" | "SERVICE_NOT_PERMITTED"; message: string } };
 
 const GENERIC_DENIAL = "You do not have access to the editorial workspace.";
@@ -547,6 +554,7 @@ export abstract class EditorialCore implements EditorialRepository {
     ingestion: IngestionPrincipal | null,
     envelope: unknown,
     authority: VerificationAuthority,
+    replacement?: SuppliedRevisionTarget,
   ): Promise<CommandResult<ImportAck>> {
     const serviceActor = actorRef(ingestion, this.state.env);
     const reject = (result: CommandResult<ImportAck>): CommandResult<ImportAck> => {
@@ -602,6 +610,10 @@ export abstract class EditorialCore implements EditorialRepository {
     const submissionKey = `${submission.producer}:${submission.submissionId}`;
     const existing = this.state.submissions.get(submissionKey);
     if (existing) {
+      if (replacement && (existing.ideaId !== replacement.ideaId ||
+          this.state.revisions.get(existing.revisionId)?.parentRevisionId !== replacement.baseRevisionId)) {
+        return reject(fail("SUBMISSION_ID_REUSED", "This replacement belongs to a different base revision."));
+      }
       if (existing.artifactHash !== hashes.artifact) {
         return reject(fail("SUBMISSION_ID_REUSED", "That submission id was already used for different content."));
       }
@@ -616,11 +628,28 @@ export abstract class EditorialCore implements EditorialRepository {
 
     const legacy = submission.producer === "legacy-import";
     const now = nowIso(this.state);
-    const ideaId = nextId(this.state, "idea");
-    const revisionId = nextId(this.state, "rev");
     const owner = this.state.slugs.get(submission.proposedSlug) ?? null;
-    const slugConflict = owner !== null;
-    if (!slugConflict) this.state.slugs.set(submission.proposedSlug, ideaId);
+    const target = replacement ? this.state.ideas.get(replacement.ideaId) : undefined;
+    const base = replacement ? this.state.revisions.get(replacement.baseRevisionId) : undefined;
+    if (replacement) {
+      if (ingestion.id !== "ingestion-supplied-research" || submission.producer !== "manual" || authority !== "none" ||
+          !target || !base || base.ideaId !== target.id || target.slugConflict || owner !== target.id ||
+          !base.submissionKey?.startsWith("manual:supplied_")) {
+        return reject(fail("PRECONDITION_FAILED", "The target must own this slug and its supplied research."));
+      }
+      if (target.lifecycle === "trashed" || base.discarded || target.workingRevisionId !== base.id ||
+          (await computeRevisionHashes(base)).artifact !== replacement.baseArtifactHash ||
+          inFlightReleaseFor(this.state, target.id)) {
+        return reject(fail("PRECONDITION_FAILED", "The base revision changed or the idea is unavailable for revision."));
+      }
+      if (replacement.baseArtifactHash === hashes.artifact) {
+        return reject(fail("PRECONDITION_FAILED", "The reviewed artifact is already the working revision."));
+      }
+    }
+    const ideaId = target?.id ?? nextId(this.state, "idea");
+    const revisionId = nextId(this.state, "rev");
+    const slugConflict = !target && owner !== null;
+    const siblings = target ? [...this.state.revisions.values()].filter(r => r.ideaId === target.id) : [];
 
     // Verification authority is established here, never read from the envelope.
     // Without an authority the envelope's verification results are not trusted.
@@ -654,10 +683,10 @@ export abstract class EditorialCore implements EditorialRepository {
     const revision: RevisionRecord = {
       id: revisionId,
       ideaId,
-      number: 1,
+      number: base ? Math.max(...siblings.map(r => r.number)) + 1 : 1,
       kind: legacy ? "legacy_snapshot" : "submitted",
       origin: legacy ? "legacy" : submission.producer === "engine" ? "engine" : "manual",
-      parentRevisionId: null,
+      parentRevisionId: base?.id ?? null,
       createdAt: now,
       createdBy: serviceActor,
       updatedAt: now,
@@ -681,7 +710,21 @@ export abstract class EditorialCore implements EditorialRepository {
       submissionKey,
     };
 
-    const idea: IdeaRecord = {
+    if (target && (siblings.length >= EDITORIAL_LIMITS.revisionsPerIdea ||
+        siblings.reduce((size, r) => size + storedBytes(r), storedBytes(revision)) > REVISION_BYTES_PER_IDEA)) {
+      return reject(fail("PRECONDITION_FAILED", "This idea has reached its revision storage limit."));
+    }
+    if (!owner) this.state.slugs.set(submission.proposedSlug, ideaId);
+    const idea: IdeaRecord = target ? {
+      ...target,
+      title: submission.title,
+      buyer: submission.buyer,
+      job: submission.job,
+      wedge: submission.wedge,
+      workingRevisionId: revisionId,
+      version: target.version + 1,
+      updatedAt: now,
+    } : {
       id: ideaId,
       slug: submission.proposedSlug,
       slugConflict,
@@ -777,7 +820,7 @@ export abstract class EditorialCore implements EditorialRepository {
       revisionId,
       releaseId: null,
       reason: null,
-      detail: `${legacy ? "Legacy live idea" : "Candidate"} imported as v1${slugConflict ? " (slug already in use)" : ""}`,
+      detail: base ? `Supplied research imported as v${revision.number} from v${base.number}` : `${legacy ? "Legacy live idea" : "Candidate"} imported as v1${slugConflict ? " (slug already in use)" : ""}`,
       code: null,
     });
     touch(this.state);

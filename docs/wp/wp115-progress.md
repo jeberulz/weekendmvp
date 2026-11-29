@@ -82,3 +82,13 @@ Work Package lane. Production served the approved cover bytes and social tags wh
 The generator now indexes deployed editorial PNGs for the member library. A fresh PNG without the matching inventory fails the existing pre-deploy check. Supplied draft v2 requires either four source-linked editorial estimates with reasoning or an explicit reason to withhold the ratings. New writer and critic prompts evaluate the worked case, competitive alternatives, economics and pilot. Earlier approved drafts retain their artifact identity. The staging probe can compare the signed-in Explore query with the reviewed card alongside the PNG byte check.
 
 Focused member, artwork, composition, intake and staging tests passed. The regression fixture serves a correct PNG while returning a member card with no artwork and confirms the card check fails. The same probe detects missing ratings. The next-idea simulation added a new PNG and verified the inventory check caught the stale backend list. The revised barber article and its independent critique remain in private workspace storage.
+
+### Reviewed revisions and rating explanations
+
+Work Package lane. The owner-approved attachment matches the private second article byte for byte. The prior importer returns the first revision for a repeated brief. Preserve that protection for ordinary intake and provide an explicit, fenced revision operation for an approved replacement.
+
+The replacement command verifies the original supplied brief, idea, current working revision, base hash and reviewed replacement hash. Its archive binds the independent review and any supplemental confidence to the replacement. Ordinary retries reuse the new receipt. The editor can still open the evidence for the earlier revision.
+
+New supplied articles and selected discoveries use one writer and critic contract. The critic identifies passages for the buyer's workaround, worked example, recovery, competitive tradeoff, owner economics, pilot decision and weekend scope. Every rated axis includes evidence and confidence. The card discloses its method, cited rationale and publication date. Historical ideas display their recorded provenance and retain missing values.
+
+A private rehearsal used an integrity-checked production export of the original live idea. The exact owner-approved attachment created a second revision without changing the live pointer. Rendering the member card with the release projection produced the existing Recraft PNG, four correct score bars, six evidence links across the four axes, and low confidence on Timing. The receipt, attachment and operator backup are outside version control. Separate Convex coverage exercises stale targets, duplicate retries, score editing and revision-specific evidence.

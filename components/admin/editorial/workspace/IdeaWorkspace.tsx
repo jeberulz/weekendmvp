@@ -506,7 +506,7 @@ export function IdeaWorkspace({
         onShowConflict={() => focusSoon("#conflict-panel")}
       />
 
-      {detail.suppliedResearch && <SuppliedResearchPanel research={detail.suppliedResearch} artifactHash={view.hashes.artifact} />}
+      {view.suppliedResearch && <SuppliedResearchPanel research={view.suppliedResearch} artifactHash={view.hashes.artifact} />}
       <WorkspaceBanners detail={detail} view={view} notice={notice} commandError={state.conflict ? null : commandError} />
       {detail.releases.some((release) => release.simulated && WORKER_STATES.has(release.state)) ? (
         <div className="px-4 pt-4 sm:px-6">

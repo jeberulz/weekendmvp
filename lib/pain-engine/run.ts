@@ -104,6 +104,7 @@ export async function runPainEngine(options: RunOptions): Promise<PainRunReport>
         `(${draft.scorecard.composite}/10) — ${draft.scorecard.rationale}`,
     );
     const record: ReviewRecord = {
+      requiresComposition: true,
       mode: "live",
       slug: draft.slug,
       status: "pending",

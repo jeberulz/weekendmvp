@@ -2,6 +2,9 @@ import { ConvexError } from "convex/values";
 
 import { computeRevisionHashes } from "../../lib/editorial/domain/artifact";
 import { editorialMetadataSchema } from "../../lib/editorial/contracts/metadata";
+import { projectRatingContext } from "../../lib/editorial/domain/public-ratings";
+import type { RatingConfidence, RatingDimension } from "../../lib/ideas/rating-context";
+import { ratingAnnotationForRevision } from "./ratingAnnotations";
 import { internal } from "../_generated/api";
 import type { MutationCtx } from "../_generated/server";
 import { clearIdeaFacets, syncIdeaFacets } from "../ideaFacets";
@@ -83,8 +86,12 @@ export function projectPublicIdeaRow(input: {
   audiences: string[];
   scores?: { opportunity: number; pain: number; timing: number; builder_confidence: number };
   markdown: string;
+  releasedAt?: number;
+  confidenceByDimension?: Partial<Record<RatingDimension, RatingConfidence>>;
 }) {
+  const ratingContext = projectRatingContext(input);
   return {
+    ...(ratingContext && { ratingContext }),
     slug: input.slug,
     title: input.title,
     description: input.description,
@@ -139,7 +146,10 @@ export async function activatePublicRelease(ctx: MutationCtx, releaseId: string)
   // Replace, preserving the document id used by saved member references. Old
   // sources, provenance and OG data must not be presented as evidence for a
   // newly approved revision that did not contain those fields.
+  const annotation = metadata.scores ? await ratingAnnotationForRevision(ctx, version.revisionId, version.artifactHash) : null;
   const projected = projectPublicIdeaRow({
+    confidenceByDimension: annotation?.confidenceByDimension,
+    releasedAt: Date.parse(value.updatedAt),
     slug: idea.slug,
     title: version.title,
     description: metadata.description,
@@ -184,7 +194,7 @@ export async function removePublicIdea(ctx: MutationCtx, ideaId: string): Promis
   else await ctx.db.insert("editorial_public_pointers", value);
   const row = await ctx.db.query("ideas").withIndex("by_slug", (q) => q.eq("slug", idea.slug)).unique();
   if (row) {
-    await ctx.db.patch("ideas", row._id, { editorialVisibility: "removed", body: "" });
+    await ctx.db.patch("ideas", row._id, { editorialVisibility: "removed", body: "", ratingContext: undefined });
     await clearIdeaFacets(ctx, row._id);
   }
   await revalidatePublicIdea(ctx, idea.slug);
