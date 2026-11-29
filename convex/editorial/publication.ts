@@ -7,6 +7,7 @@ import type { RatingConfidence, RatingDimension } from "../../lib/ideas/rating-c
 import { ratingAnnotationForRevision } from "./ratingAnnotations";
 import { internal } from "../_generated/api";
 import type { MutationCtx } from "../_generated/server";
+import { carryCatalogueScores } from "../catalogueScorecards";
 import { clearIdeaFacets, syncIdeaFacets } from "../ideaFacets";
 
 /**
@@ -163,8 +164,11 @@ export async function activatePublicRelease(ctx: MutationCtx, releaseId: string)
     scores: metadata.scores,
     markdown: version.markdown,
   });
+  const carried = row?.ratingContext?.method === "catalogue" && projected.ratingContext?.method !== "editorial"
+    ? await carryCatalogueScores(ctx, row, { ...projected, _id: row._id, _creationTime: row._creationTime }, releaseId)
+    : {};
   const ideaId = row
-    ? (await ctx.db.replace("ideas", row._id, projected), row._id)
+    ? (await ctx.db.replace("ideas", row._id, { ...projected, ...carried }), row._id)
     : await ctx.db.insert("ideas", projected);
   const stored = await ctx.db.get("ideas", ideaId);
   if (stored) await syncIdeaFacets(ctx, stored);

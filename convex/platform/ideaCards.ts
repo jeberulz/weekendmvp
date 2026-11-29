@@ -1,3 +1,4 @@
+import { withCurrentRatings, type ScoreInput } from "../currentRatings";
 import { v } from "convex/values";
 import { EDITORIAL_COVER_SLUGS } from "../../lib/og/editorial-cover-slugs.generated";
 import { cardRatingContext } from "../../lib/ideas/rating-context";
@@ -51,7 +52,8 @@ export function hoursOf(idea: Pick<Doc<"ideas">, "buildTime">): number {
 }
 
 /** Same formula Explore used for its canonical score. */
-export function meanScore(idea: Pick<Doc<"ideas">, "scores">): number | null {
+export function meanScore(row: ScoreInput): number | null {
+  const idea = withCurrentRatings(row);
   if (idea.scores === undefined) return null;
   const { opportunity, pain, timing, builder_confidence } = idea.scores;
   return Math.round(((opportunity + pain + timing + builder_confidence) / 4) * 10) / 10;
@@ -63,6 +65,7 @@ export function toIdeaCard(
   reason?: PickReason | null,
   building = false,
 ) {
+  idea = withCurrentRatings(idea);
   const ratingContext = idea.editorialVisibility === "removed" ? undefined : cardRatingContext(idea);
   return {
     ...(reason ? { reason } : {}),

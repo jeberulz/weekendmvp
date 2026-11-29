@@ -128,3 +128,7 @@ Reserved 2026-11-05 by owner ruling D14 (`docs/wp/RULINGS.md`). Manifest: `docs/
 ### Supplied idea publishing
 
 WP115 implements the dependency-ordered slices in docs/plans/idea-engine/publish-idea-build-design.md. See docs/wp/wp115-stories.md and docs/wp/wp115-progress.md.
+
+### WP116 · Catalogue research scorecards
+
+The catalogue migration preserves reviewed editorial ratings and evaluates published legacy ideas against research evidence. Scope and gates are recorded in the program manifest and WP116 progress log.

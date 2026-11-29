@@ -33,7 +33,6 @@ const CONTENT_KEYS = new Set(["documentId", "landingSpec", "storageId", "siteCon
 /** `file:function` keys reviewed as not touching `site_versions`. */
 const ALLOWLIST = new Map([
   ["convex/articles.ts:upsertBySlug", "articles upsert, whole-row patch of the articles table"],
-  ["convex/ideas.ts:upsertBySlug", "ideas upsert, whole-row patch of the ideas table"],
   ["convex/newsletter.ts:upsertBySlug", "newsletter upsert, whole-row patch of the newsletter table"],
   ["convex/seed.ts:upsertBySlug", "content seed upsert into content tables"],
 ]);

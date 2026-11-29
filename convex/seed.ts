@@ -1,5 +1,7 @@
 import { v } from "convex/values";
 import { internalMutation, type MutationCtx } from "./_generated/server";
+import { carryCatalogueScores } from "./catalogueScorecards";
+import type { Doc } from "./_generated/dataModel";
 import { syncIdeaFacets } from "./ideaFacets";
 import schema from "./schema";
 
@@ -31,7 +33,6 @@ const toolFields = schema.tables.tools.validator.fields;
 const problemFields = schema.tables.problems.validator.fields;
 
 type SluggedTable =
-  | "ideas"
   | "articles"
   | "newsletter_issues"
   | "categories"
@@ -69,21 +70,35 @@ async function upsertBySlug(
       await ctx.db.insert(table, item as any);
       inserted += 1;
     }
-    if (table === "ideas") {
-      const row = await ctx.db
-        .query("ideas")
-        .withIndex("by_slug", (q) => q.eq("slug", item.slug))
-        .unique();
-      if (row) await syncIdeaFacets(ctx, row);
-    }
+
   }
   return { inserted, updated };
+}
+
+/** A legacy seed cannot replace or revive a managed publication. */
+export async function upsertLegacyIdea(ctx: MutationCtx, item: Omit<Doc<"ideas">, "_creationTime" | "_id">) {
+  const row = await ctx.db.query("ideas").withIndex("by_slug", q => q.eq("slug", item.slug)).unique();
+  if (row?.editorialVisibility) return { id: row._id, inserted: false };
+  if (row) {
+    const patch = await carryCatalogueScores(ctx, row, { ...row, ...item }, null);
+    await ctx.db.patch("ideas", row._id, { ...item, ...patch });
+    await syncIdeaFacets(ctx, { ...row, ...item, ...patch });
+    return { id: row._id, inserted: false };
+  }
+  const id = await ctx.db.insert("ideas", item);
+  await syncIdeaFacets(ctx, { ...item, _id: id });
+  return { id, inserted: true };
 }
 
 export const seedIdeas = internalMutation({
   args: { items: v.array(v.object(ideaFields)) },
   returns: counts,
-  handler: (ctx, { items }) => upsertBySlug(ctx, "ideas", items),
+  handler: async (ctx, { items }) => {
+    if (items.length > MAX_BATCH) throw Error("Too many ideas in one seed batch.");
+    let inserted = 0;
+    for (const item of items) if ((await upsertLegacyIdea(ctx, item)).inserted) inserted++;
+    return { inserted, updated: items.length - inserted };
+  },
 });
 
 export const seedArticles = internalMutation({
