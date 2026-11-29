@@ -218,7 +218,9 @@ describe("WP44-S4 accessibility contracts", () => {
   });
 
   test("scores are text, bars are decoration", () => {
-    expect(weeklySource).toContain("<ScoreMeters scores={idea.scores} />");
+    const meter = weeklySource.match(/<ScoreMeters\b[^>]*>/)?.[0];
+    expect(meter).toContain("scores={idea.scores}");
+    expect(meter).toContain("context={idea.ratingContext}");
     expect(scoreMetersSource).toContain("<dt");
     expect(scoreMetersSource).toContain('<span className="sr-only"> out of 10</span>');
     expect(scoreMetersSource).toContain("<dd aria-hidden");
