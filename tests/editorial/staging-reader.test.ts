@@ -19,16 +19,35 @@ test("staging CLI checks identity before fetching the idea, then distinguishes p
   const dir = await mkdtemp(join(tmpdir(), "editorial-thumbnail-"));
   const file = join(dir, "reviewed.png");
   await writeFile(file, thumbnail);
+  const expectation = join(dir, "card.json");
+  const title = "Reader Fixture";
+  const scores = { opportunity: 5, pain: 7, timing: 4, builder_confidence: 6 };
+  await writeFile(expectation, JSON.stringify({ slug, title, scores }));
+  let hasArt = false;
+  let servedScores: typeof scores | null = scores;
   let released = false;
   let ideaRequests = 0;
-  const server = createServer((request, response) => {
+  const server = createServer(async (request, response) => {
     switch (request.url) {
       case "/api/editorial/reader-health":
         response.end(JSON.stringify({ protocol: 1, commit, backend: origin }));
         return;
-      case "/api/query":
+      case "/api/query": {
+        const chunks = [];
+        for await (const chunk of request) chunks.push(chunk);
+        const { path } = JSON.parse(Buffer.concat(chunks).toString());
+        if (path === "platform/ideas:library") {
+          if (request.headers.authorization !== "Bearer member-test-token") {
+            response.writeHead(401).end();
+            return;
+          }
+          const items = released ? [{ slug, title, scores: servedScores, hasArt }] : [];
+          response.end(JSON.stringify({ status: "success", value: { items } }));
+          return;
+        }
         response.end(JSON.stringify({ status: "success", value: released ? [{ slug, state: "released" }] : [] }));
         return;
+      }
       case "/sitemap.xml":
         response.end(`<urlset><url><loc>${origin}/</loc></url>${released ? `<url><loc>${origin}/ideas/${slug}</loc></url>` : ""}</urlset>`);
         return;
@@ -52,13 +71,19 @@ test("staging CLI checks identity before fetching the idea, then distinguishes p
   const probe = (...args: string[]) => promisify(execFile)(process.execPath, [
     "--experimental-strip-types", "scripts/editorial-check-staging.mjs",
     "--slug", slug, "--origin", origin, "--backend", origin, "--thumbnail", file, ...args,
-  ]);
+  ], { env: { ...process.env, EDITORIAL_STAGING_MEMBER_TOKEN: "member-test-token" } });
   try {
     await expect(probe("--commit", "0".repeat(40), "--phase", "private")).rejects.toThrow(/identity|mismatch/);
     expect(ideaRequests).toBe(0);
-    await probe("--commit", commit, "--phase", "private");
+    await probe("--commit", commit, "--phase", "private", "--card", expectation);
     released = true;
-    await probe("--commit", commit, "--phase", "released", "--hash", hash);
+    const withCard = () => probe("--commit", commit, "--phase", "released", "--hash", hash, "--card", expectation);
+    await expect(withCard()).rejects.toThrow(/display the placeholder/);
+    hasArt = true;
+    servedScores = null;
+    await expect(withCard()).rejects.toThrow(/scores differ/);
+    servedScores = scores;
+    await withCard();
     await expect(probe("--commit", commit, "--phase", "released", "--hash", "c".repeat(64))).rejects.toThrow(/artifact mismatch/);
     await writeFile(file, "different art");
     await expect(probe("--commit", commit, "--phase", "released", "--hash", hash)).rejects.toThrow(/differs from the reviewed PNG/);

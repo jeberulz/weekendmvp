@@ -6,12 +6,13 @@ import sharp from "sharp";
 import { load } from "cheerio";
 import { ConvexHttpClient } from "convex/browser";
 import { matchesReaderHealth, readerTarget } from "../convex/editorial/readerTarget.ts";
+import { scoresSchema } from "../lib/editorial/contracts/metadata.ts";
 import { slugSchema } from "../lib/editorial/contracts/primitives.ts";
 
 async function run() {
   const { values } = parseArgs({ options: {
     origin: { type: "string" }, backend: { type: "string" }, commit: { type: "string" },
-    slug: { type: "string" }, phase: { type: "string" }, hash: { type: "string" }, thumbnail: { type: "string" },
+    card: { type: "string" }, slug: { type: "string" }, phase: { type: "string" }, hash: { type: "string" }, thumbnail: { type: "string" },
   } });
   const slug = slugSchema.parse(values.slug);
   const released = values.phase === "released";
@@ -52,9 +53,10 @@ async function run() {
       image.pathname === imagePath, "Unexpected social thumbnail.");
   } else await detail.body?.cancel();
   console.log("PASS anonymous detail");
-  const listing = await new ConvexHttpClient(backend, {
+  const client = new ConvexHttpClient(backend, {
     fetch: (url, init) => fetch(url, { ...init, redirect: "error", signal: AbortSignal.timeout(30000) }),
-  }).query("editorial/public:listing", {});
+  });
+  const listing = await client.query("editorial/public:listing", {});
   assert.equal(listing.some(row => row.slug === slug && row.state === "released"), released, "Public listing mismatch.");
   const sitemap = await get("/sitemap.xml");
   assert.equal(sitemap.status, 200, "Sitemap unavailable.");
@@ -81,6 +83,25 @@ async function run() {
     await fallback.body?.cancel();
   }
   console.log("PASS generated social image");
+  if (values.card) {
+    const expected = JSON.parse(await readFile(values.card, "utf8"));
+    assert.equal(expected.slug, slug, "Card expectation belongs to another idea.");
+    assert(typeof expected.title === "string" && expected.title.trim(), "Missing approved card title.");
+    const scores = scoresSchema.nullable().parse(expected.scores);
+    const token = process.env.EDITORIAL_STAGING_MEMBER_TOKEN;
+    assert(token, "Checking the library card requires a staging member session.");
+    client.setAuth(token);
+    const result = await client.query("platform/ideas:library", { view: "all", search: expected.title, limit: 100 });
+    const card = result.items.find(item => item.slug === slug);
+    if (released) {
+      assert(card && card.title === expected.title, "Missing approved member library card.");
+      assert.equal(card.hasArt, true, "Member card would display the placeholder.");
+      assert.deepEqual(card.scores, scores, "Member card scores differ from the reviewed revision.");
+    } else {
+      assert(!card, "Private idea appeared in the member library.");
+    }
+    console.log("PASS signed-in member library card");
+  }
 }
 
 run().catch(error => { console.error(error.message); process.exitCode = 1; });

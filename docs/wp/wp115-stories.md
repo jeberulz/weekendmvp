@@ -11,3 +11,9 @@ Use the frozen program manifest and the approved build design for story acceptan
 E follow-up: gate the direct and optimized generated social card on a released editorial revision. Exercise a read-only staging reader check before release, after activation and against a previous hash after rollback.
 
 The final supplied-idea thumbnail must use the catalogue Recraft style ID, brand prompt and idea compositor. Prepare unpublished art privately and check the selected PNG against the reviewed image on staging.
+
+### Supplied idea follow-up
+
+- Show deployed editorial artwork in member library cards for existing and future releases. Cover the missing legacy readiness flag with a regression test.
+- Carry evidence-linked editorial ratings into supplied articles and card metadata when defensible. Preserve prior revisions and explicitly disclose missing evidence.
+- Strengthen the writer, critic and repository skill instructions for useful depth and end-to-end card checks.

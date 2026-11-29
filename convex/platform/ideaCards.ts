@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { EDITORIAL_COVER_SLUGS } from "../../lib/og/editorial-cover-slugs.generated";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import type { PickReason } from "./setupOptions";
@@ -72,7 +73,11 @@ export function toIdeaCard(
     tools: idea.tools.slice(0, MAX_CARD_TOOLS),
     scores: idea.scores ?? null,
     score: meanScore(idea),
-    hasArt: idea.og?.status === "ready",
+    hasArt: idea.editorialVisibility !== "removed" && (
+      idea.bodyMode === "convex" && idea.editorialVisibility === "live"
+        ? EDITORIAL_COVER_SLUGS.has(idea.slug)
+        : idea.og?.status === "ready"
+    ),
     publishedAt: idea.publishedAt,
     saved,
   };

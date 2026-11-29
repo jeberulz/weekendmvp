@@ -4,7 +4,10 @@ import {
   canonicalJson,
   type Canonicalizable,
 } from "../editorial/domain/hash.ts";
-import { editorialMetadataSchema } from "../editorial/contracts/metadata.ts";
+import {
+  editorialMetadataSchema,
+  scoresSchema,
+} from "../editorial/contracts/metadata.ts";
 import {
   editorialIdSchema,
   publicHttpUrlSchema,
@@ -24,6 +27,7 @@ import {
 import { assess, digest, independentPainPair } from "./supplied.ts";
 
 export const COMPOSITION_VERSION = "supplied-buyer-first-v1";
+export const CURRENT_COMPOSITION_VERSION = "supplied-buyer-first-v2";
 const line = singleLineText;
 const plain = line(560).refine(
   (s) => !/[<>\[\]`]|(?:https?:\/\/)|^\s*(?:[#>*~-]|\d+\.)\s/.test(s),
@@ -74,7 +78,7 @@ const block = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("assumption"), text: plain }),
 ]);
 const blocks = z.array(block).min(1).max(16);
-export const draftSchema = z.strictObject({
+const legacyDraftSchema = z.strictObject({
   version: z.literal(1),
   packetHash: z.hash("sha256"),
   model: line(100).nullable(),
@@ -117,6 +121,42 @@ export const draftSchema = z.strictObject({
     .length(4),
   gaps: z.array(plain).min(1).max(15),
 });
+const rating = z.strictObject({
+  score: z.int().min(0).max(10),
+  rationale: plain,
+  findingIds: z
+    .array(id)
+    .min(1)
+    .max(4)
+    .refine(
+      (ids) => new Set(ids).size === ids.length,
+      "Use distinct findings for each rating.",
+    ),
+});
+const scorecard = z.discriminatedUnion("status", [
+  z.strictObject({
+    status: z.literal("rated"),
+    opportunity: rating,
+    pain: rating,
+    timing: rating,
+    builder_confidence: rating,
+  }),
+  z.strictObject({ status: z.literal("unscored"), reason: plain }),
+]);
+export const currentDraftSchema = legacyDraftSchema.extend({
+  version: z.literal(2),
+  scorecard,
+});
+export const draftSchema = z.discriminatedUnion("version", [
+  legacyDraftSchema,
+  currentDraftSchema,
+]);
+const ratingLabels = {
+  opportunity: "Opportunity",
+  pain: "Pain",
+  timing: "Timing",
+  builder_confidence: "Builder confidence",
+} as const;
 const scores = z
   .object({
     buyer: z.int().min(0).max(2),
@@ -198,7 +238,9 @@ export function renderComposition(raw: unknown, candidate: unknown) {
   if (draft.packetHash !== packet.packetHash)
     throw Error("Draft belongs to a different packet.");
   if (draft.metadata.highlights || draft.metadata.scores)
-    throw Error("Unmeasured card highlights and scores must be omitted.");
+    throw Error(
+      "Omit raw metadata scores and highlights. Card ratings come from the evidence-linked scorecard.",
+    );
   if (
     !/\b(auth(?:entication)?|login|log in|sign[ -]?in|passkeys?|magic link)\b/i.test(
       draft.prompts[0].text
@@ -334,8 +376,11 @@ export function renderComposition(raw: unknown, candidate: unknown) {
       .map((b) =>
         b.kind === "observation"
           ? quote(b.findingId, section)
-          : (b.kind === "assumption" ? "Assumption: " : "Proposed workflow: ") +
-            b.text,
+          : (b.kind === "assumption"
+              ? "Assumption: "
+              : draft.version === 1
+                ? "Proposed workflow: "
+                : "") + b.text,
       )
       .join("\n\n");
   const problem = renderBlocks(draft.problem, "problem");
@@ -411,13 +456,56 @@ export function renderComposition(raw: unknown, candidate: unknown) {
     contradictingSourceIds: [],
     verification: { status: "not_applicable", reason: null },
   });
+  let ratingsText = "";
+  let metadata = draft.metadata;
+  if (draft.version === 2) {
+    const card = draft.scorecard;
+    if (card.status === "unscored") {
+      ratingsText = "\n\n**Research ratings withheld.** " + card.reason;
+    } else {
+      const entries = Object.entries(ratingLabels).map(([key, label]) => {
+        const rating = card[key as keyof typeof ratingLabels];
+        const refs = rating.findingIds.map(get);
+        for (const f of refs) cited.add(f.id);
+        const sourceIds = [...new Set(refs.map((f) => f.sourceId))];
+        const links = [...new Set(refs.map((f) => citation(f.url)))];
+        const text = label + " " + rating.score + "/10. " + rating.rationale;
+        claims.push({
+          id: "rating-" + key,
+          section: "competition",
+          kind: "assumed",
+          topic: "other",
+          text,
+          anchorText: text,
+          material: true,
+          sourceIds,
+          contradictingSourceIds: [],
+          verification: { status: "not_applicable", reason: null },
+        });
+        return {
+          key,
+          score: rating.score,
+          line: "- " + text + " " + links.join(" "),
+        };
+      });
+      metadata = {
+        ...metadata,
+        scores: scoresSchema.parse(
+          Object.fromEntries(entries.map((e) => [e.key, e.score])),
+        ),
+      };
+      ratingsText =
+        "\n\n### Research ratings\n\nEditorial estimates on a ten-point scale.\n\n" +
+        entries.map((e) => e.line).join("\n");
+    }
+  }
   const bodies = {
     problem,
     solution:
       renderBlocks(draft.solution, "solution") +
       "\n\n**How it works:**\n\n" +
       draft.steps.map((s, i) => i + 1 + ". " + s).join("\n"),
-    competition,
+    competition: competition + ratingsText,
     "business-model":
       priceLine + "\n\n" + price.rationale + "\n\n" + price.test,
     "tech-stack": draft.stack.map((s) => "- " + s).join("\n"),
@@ -446,7 +534,11 @@ export function renderComposition(raw: unknown, candidate: unknown) {
   return {
     version: 1 as const,
     packetHash: packet.packetHash,
-    artifactHash: compositionDigest({ policy: COMPOSITION_VERSION, draft }),
+    artifactHash: compositionDigest({
+      policy:
+        draft.version === 1 ? COMPOSITION_VERSION : CURRENT_COMPOSITION_VERSION,
+      draft,
+    }),
     markdown,
     title: draft.title,
     slug: draft.slug,
@@ -455,7 +547,7 @@ export function renderComposition(raw: unknown, candidate: unknown) {
     buyer: focalPair[0].buyer,
     job: focalPair[0].job,
     wedge: draft.wedge,
-    metadata: draft.metadata,
+    metadata,
     claims,
     sources,
     originalText: packet.originalText,
@@ -463,6 +555,9 @@ export function renderComposition(raw: unknown, candidate: unknown) {
     gaps: draft.gaps,
     assumptions: [
       priceLine,
+      ...claims
+        .filter((claim) => claim.id.startsWith("rating-"))
+        .map((claim) => claim.text),
       ...[...draft.problem, ...draft.solution].flatMap((b) =>
         b.kind === "assumption" ? [b.text] : [],
       ),
