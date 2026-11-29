@@ -10,6 +10,14 @@
  *   node scripts/generate-og-cards.mjs --dry-run         # log only
  *   node scripts/generate-og-cards.mjs --raw             # also write {slug}-raw.png
  *   node scripts/generate-og-cards.mjs --non-blocking    # exit 0 even on failures
+ *   node scripts/generate-og-cards.mjs --editorial-file tmp/editorial-og.json --slug X
+ *                                                         # one editorial (Convex) idea,
+ *                                                         # not in ideas/manifest.json
+ *
+ * Editorial ideas (WP114): the generator cannot discover them from the
+ * manifest. Pass a JSON file (an array of {slug, title, subject, accent})
+ * via --editorial-file; the og inputs come from the Convex publication
+ * metadata. The manifest status write is a no-op for an editorial slug.
  *
  * Env (loaded from .env.local or process env):
  *   RECRAFT_API_KEY=
@@ -20,7 +28,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { listIdeas } from '../lib/og/sources/ideas.mjs';
+import { listIdeas, listEditorialItems } from '../lib/og/sources/ideas.mjs';
 import { listArticles } from '../lib/og/sources/articles.mjs';
 import { listNewsletter } from '../lib/og/sources/newsletter.mjs';
 import { listEmailNewsletter } from '../lib/og/sources/email-newsletter.mjs';
@@ -93,7 +101,10 @@ export function parseArgs(argv) {
     nonBlocking: args.includes('--non-blocking'),
     raw: args.includes('--raw'),
     slug: args.includes('--slug') ? args[args.indexOf('--slug') + 1] : null,
-    surface: args.includes('--surface') ? args[args.indexOf('--surface') + 1] : null
+    surface: args.includes('--surface') ? args[args.indexOf('--surface') + 1] : null,
+    editorialFile: args.includes('--editorial-file')
+      ? args[args.indexOf('--editorial-file') + 1]
+      : null
   };
 }
 
@@ -152,6 +163,13 @@ async function main() {
   const opts = parseArgs(process.argv.slice(2));
 
   let items = await loadAllItems();
+  if (opts.editorialFile) {
+    // Editorial (Convex) ideas are not in any manifest. An explicit
+    // --editorial-file is an operator request, so a missing/unreadable
+    // file is a hard error, not a silent skip.
+    const editorial = await listEditorialItems({ filePath: opts.editorialFile });
+    items.push(...editorial);
+  }
   if (opts.surface) items = items.filter((i) => i.surface === opts.surface);
   if (opts.slug) items = items.filter((i) => i.slug === opts.slug);
 
