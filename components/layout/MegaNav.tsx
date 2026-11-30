@@ -320,6 +320,19 @@ export function MegaNav({
               </div>
             );
           })}
+          <Link
+            href="/resources"
+            aria-current={isActive("/resources") ? "page" : undefined}
+            className={cn(
+              "rounded transition-colors focus-visible:outline-2 focus-visible:outline-offset-4",
+              starterFocus,
+              starterMotion,
+              t.link,
+              (isActive("/resources") || pathname?.startsWith("/resources/")) && t.linkActive
+            )}
+          >
+            Resources
+          </Link>
         </div>
 
         <div className="flex items-center gap-2">

@@ -167,6 +167,9 @@ export function SiteFooter() {
                 <Link href="/guides/5-to-9-builder" className={FOOTER_LINK}>5-to-9 Builder</Link>
               </li>
               <li>
+                <Link href="/resources" className={FOOTER_LINK}>Resources</Link>
+              </li>
+              <li>
                 <Link
                   href="/articles"
                   className={FOOTER_LINK}

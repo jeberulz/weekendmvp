@@ -132,3 +132,7 @@ WP115 implements the dependency-ordered slices in docs/plans/idea-engine/publish
 ### WP116 · Catalogue research scorecards
 
 The catalogue migration preserves reviewed editorial ratings and evaluates published legacy ideas against research evidence. Scope and gates are recorded in the program manifest and WP116 progress log.
+
+### WP117 · Public resource library
+
+`codex/wp117-resources-library` builds the approved `/resources` hub and first-party reading routes. [Stories](wp/wp117-stories.md) and [progress](wp/wp117-progress.md) track the work. The [resource plan](plans/2026-11-30-resources-library-plan.md) covers the next-phase editorial skills.
