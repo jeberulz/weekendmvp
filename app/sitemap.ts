@@ -8,6 +8,8 @@ import { BUILDER_DATE_MODIFIED } from "@/app/(marketing)/guides/5-to-9-builder/d
 import { AUDIENCE_SLUGS } from "@/app/ideas-for/[audience]/page";
 import { COLLECTION_SLUGS } from "@/app/ideas/[slug]/collection";
 import { PROBLEM_SLUGS } from "@/app/solve/[problem]/page";
+import { resourcePath, resources } from "@/content/resources/catalog";
+import { resourceCollectionKeys } from "@/content/resources/taxonomy";
 import { LEGAL_DOCS } from "@/lib/legal/content";
 import { MEMBERSHIP_LEGAL_APPROVED } from "@/lib/legal/status";
 import {
@@ -70,6 +72,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     entry("/", { priority: 1.0, changeFrequency: "weekly" }),
     entry("/startup-ideas", { priority: 0.95, changeFrequency: "daily" }),
     entry("/articles", { priority: 0.9, changeFrequency: "weekly" }),
+    entry("/resources", { priority: 0.85, changeFrequency: "weekly" }),
+    ...resourceCollectionKeys.map((collection) => entry(`/resources/${collection}`)),
+    ...resources.filter((resource) => !("canonicalPath" in resource)).map((resource) =>
+      entry(resourcePath(resource), { changeFrequency: "monthly" }),
+    ),
     entry("/newsletter", { priority: 0.9, changeFrequency: "daily" }),
     entry("/starter-kit", { priority: 0.85, changeFrequency: "monthly" }),
     entry("/5-to-9-starter", {

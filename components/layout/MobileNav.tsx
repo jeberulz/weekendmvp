@@ -21,6 +21,7 @@ import { newsreaderEditorial } from "@/lib/fonts";
 
 type MobileLink = { label: string; href: string };
 const BOTTOM_LINKS: MobileLink[] = [
+  { label: "Resources", href: "/resources" },
   { label: "Articles", href: "/articles" },
   { label: "Newsletter", href: "/newsletter" },
   { label: "Starter Kit", href: "/starter-kit" },

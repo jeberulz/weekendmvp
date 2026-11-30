@@ -205,7 +205,10 @@ async function CachedArticlesPage() {
           <KeepBrowsing
             id="articles-priority-links"
             heading="Start building"
-            links={SEO_PRIORITY_LINKS}
+            links={[
+              ...SEO_PRIORITY_LINKS,
+              { href: "/resources", label: "Browse the resource library", blurb: "Find AI tools, MCPs, guides and skills for your next build session." },
+            ]}
           />
         }
       />
