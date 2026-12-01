@@ -38,7 +38,7 @@ export function ResourceBrowser({
   const search = useRef<HTMLInputElement>(null);
   const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const visibleCards = cards.filter((card) => {
-    const text = [card.title, card.description, card.note, card.stage, resourceCollections[card.collection].singular].join(" ").toLowerCase();
+    const text = [card.title, card.description, card.note, card.stage, resourceCollections[card.collection].singular, resourceCollections[card.collection].label].join(" ").toLowerCase();
     return (!stage || card.stage === stage) && terms.every((term) => text.includes(term));
   });
 
