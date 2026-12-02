@@ -21,7 +21,7 @@ import {
 import { inboxCategoryValidator } from "./tables";
 
 /**
- * WP119-S1. The member's inbox. Identity always comes from the session; no
+ * WP120-S1. The member's inbox. Identity always comes from the session; no
  * function here takes a user from the client. Every read is bounded.
  */
 

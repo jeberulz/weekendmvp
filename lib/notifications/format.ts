@@ -1,5 +1,5 @@
 /**
- * WP119. Dates and grouping for the inbox UI. Browser-only callers (behind
+ * WP120. Dates and grouping for the inbox UI. Browser-only callers (behind
  * `WhenConvexReady`), so local time is safe to read; `now` is passed in so
  * the functions stay pure and testable.
  */

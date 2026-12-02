@@ -167,7 +167,7 @@ export const OWNER_DRAINS: readonly OwnerDrain[] = [
     .withIndex("by_ownerId", (q) => q.eq("ownerId", ownerId)).take(limit), limit),
   async (ctx, ownerId, limit) => removeRows(ctx, "account_beehiiv_sync", await ctx.db.query("account_beehiiv_sync")
     .withIndex("by_user", (q) => q.eq("userId", ownerId)).take(limit), limit),
-  // WP119: the member's inbox read state and their personal messages. Broadcasts stay.
+  // WP120: the member's inbox read state and their personal messages. Broadcasts stay.
   async (ctx, ownerId, limit) => removeRows(ctx, "inbox_reads", await ctx.db.query("inbox_reads")
     .withIndex("by_userId_and_messageId", (q) => q.eq("userId", ownerId)).take(limit), limit),
   async (ctx, ownerId, limit) => removeRows(ctx, "inbox_state", await ctx.db.query("inbox_state")

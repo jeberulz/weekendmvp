@@ -6,7 +6,7 @@ import type { InboxItem } from "../../lib/notifications/contracts";
 import { inboxCategoryValidator } from "./tables";
 
 /**
- * WP119. Shared reads for the member inbox. Every function here takes a user
+ * WP120. Shared reads for the member inbox. Every function here takes a user
  * the caller already resolved from the session; none takes one from a client.
  */
 

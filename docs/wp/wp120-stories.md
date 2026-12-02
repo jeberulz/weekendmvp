@@ -1,13 +1,13 @@
-# WP119 Stories - Member notifications inbox
+# WP120 Stories - Member notifications inbox
 
-Branch: `codex/wp119-notifications-inbox` (worktree `.worktrees/wp119-notifications`, from `origin/main` at `ea061178`)
+Branch: `codex/wp120-notifications-inbox` (worktree `.worktrees/wp119-notifications`, from `origin/main` at `ea061178`, rebased onto `e20feb1b`)
 Lane: Work Package (additive schema tables, member UI, owner-only admin writes)
 Registry: `docs/PROJECT_STRATEGY.md`
 Definition of done: a signed-in member sees a bell in the workspace header with an unread count, opens an "Updates" panel with the newest unread items, and reads everything on an inbox page with Unread and All views and "Mark all as read". The owner writes, previews, publishes and withdraws broadcasts from `/admin/notifications`. Account deletion removes the member's inbox rows. Standard checks pass.
 
 ## Stories
 
-- [x] `WP119-S1` - Inbox store and member functions
+- [x] `WP120-S1` - Inbox store and member functions
   - Scope: `convex/notifications/tables.ts`, `convex/notifications/inbox.ts`, `convex/notifications/model.ts`, `convex/schema.ts` (one import, one spread), `convex/account/purge.ts` (one drain), `lib/notifications/contracts.ts`, `convex/notifications/inbox.test.ts`.
   - Acceptance criteria:
     - `inbox_messages` holds broadcasts (`audience: "everyone"`) and personal messages (`audience: "member"` plus `recipientId`). Each has a category (`announcement`, `update`, `whats_new`, `account`), a plain-text title and body, an optional internal or `https` link, a status and a publish time.
@@ -20,7 +20,7 @@ Definition of done: a signed-in member sees a bell in the workspace header with 
   - Verification:
     - `npx vitest run convex/notifications convex/account`
 
-- [x] `WP119-S2` - Owner broadcast console
+- [x] `WP120-S2` - Owner broadcast console
   - Scope: `convex/notifications/admin.ts`, `convex/notifications/admin.test.ts`, `lib/notifications/admin-server.ts`, `app/admin/notifications/**`, `components/admin/notifications/*`, `app/admin/navigation.tsx`.
   - Acceptance criteria:
     - Every admin query and mutation starts with `requireSuperAdmin`; mutations also enforce the session expiry. The page resolves the backend on the server, so the `/admin/*` middleware gate is never the only check.
@@ -30,7 +30,7 @@ Definition of done: a signed-in member sees a bell in the workspace header with 
   - Verification:
     - `npx vitest run convex/notifications`
 
-- [x] `WP119-S3` - Bell, Updates panel and inbox page
+- [x] `WP120-S3` - Bell, Updates panel and inbox page
   - Scope: `components/platform/notifications/*`, `components/platform/shell/WorkspaceShell.tsx` (header slot), `app/dashboard/notifications/page.tsx`, `lib/notifications/format.ts`.
   - Acceptance criteria:
     - The header bell shows on desktop and phone. Its accessible name includes the unread count; the visual badge reads "99+" past the cap. While loading, on error or signed out it shows the plain bell, never a broken state.
@@ -51,5 +51,6 @@ Definition of done: a signed-in member sees a bell in the workspace header with 
 
 ## Notes
 
-- `convex/schema.ts` is also touched by WP118 (profile avatar, in progress on `codex/wp118-profile-avatar`). This package keeps its schema change to one import and one spread so the two merge cleanly; merge them one at a time per the one-writer guardrail.
+- `convex/schema.ts` is also touched by WP118 (profile avatar, merged as #401). This package keeps its schema change to one import and one spread so the two merge cleanly; merge them one at a time per the one-writer guardrail.
+- This package was opened as WP119. The member site menu (#402) merged first under that number, so this one is WP120. The worktree folder keeps its first name.
 - Product defaults chosen in this package are recorded in `docs/wp/RULINGS.md` for owner review.

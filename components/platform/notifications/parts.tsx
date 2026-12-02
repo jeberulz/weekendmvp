@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { INBOX_CATEGORY_LABELS, isExternalInboxHref, type InboxCategory } from "@/lib/notifications/contracts";
 import { cn } from "@/lib/utils";
 
-/** WP119-S3. Pieces shared by the header Updates panel and the inbox page. */
+/** WP120-S3. Pieces shared by the header Updates panel and the inbox page. */
 
 export const INBOX_PATH = "/dashboard/notifications";
 

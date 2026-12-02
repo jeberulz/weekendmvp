@@ -68,7 +68,7 @@ export default defineSchema({
   ...aiTables,
   ...growthTables,
   ...feedbackTables,
-  // WP119: the member notifications inbox. Additive.
+  // WP120: the member notifications inbox. Additive.
   ...notificationTables,
   ideas: defineTable({
     slug: v.string(),

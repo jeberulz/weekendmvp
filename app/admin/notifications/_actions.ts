@@ -8,7 +8,7 @@ import { broadcastFailure, resolveBroadcastBackend, type BroadcastResult } from 
 import { BODY_MAX, BROADCAST_CATEGORIES, HREF_MAX, LINK_LABEL_MAX, TITLE_MAX } from "@/lib/notifications/contracts";
 
 /*
- * WP119-S2. The broadcast console's writes. Each action checks the shape of
+ * WP120-S2. The broadcast console's writes. Each action checks the shape of
  * its input, resolves the backend for this request (refusing anyone the
  * server cannot vouch for) and passes the call on. Convex re-checks the super
  * admin and every content rule; nothing here decides access.

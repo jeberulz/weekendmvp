@@ -1,5 +1,5 @@
 /**
- * WP119. The member inbox contract, shared by Convex, the owner console and
+ * WP120. The member inbox contract, shared by Convex, the owner console and
  * the workspace UI. Pure values and checks only: no React, no Convex imports.
  */
 

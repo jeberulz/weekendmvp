@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { CategoryMark, INBOX_PATH, InboxLink, categoryLabel, focusRing } from "./parts";
 
 /**
- * WP119-S3. The member's inbox: Unread and All views, newest first, grouped
+ * WP120-S3. The member's inbox: Unread and All views, newest first, grouped
  * by month. Items are marked read one by one or all at once; a link marks
  * its item read as it opens.
  */

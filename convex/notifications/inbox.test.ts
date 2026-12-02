@@ -72,7 +72,7 @@ async function broadcast(ctx: Ctx, overrides: Partial<typeof DRAFT> = {}): Promi
   return saved.messageId;
 }
 
-describe("WP119 member inbox", () => {
+describe("WP120 member inbox", () => {
   test("a published broadcast is unread for every member, drafts and withdrawn ones are never seen", async () => {
     const ctx = await seed();
     const draft = await ctx.admin.mutation(api.notifications.admin.saveDraft, { ...DRAFT, title: "Still a draft" });
@@ -237,7 +237,7 @@ describe("WP119 member inbox", () => {
   });
 });
 
-describe("WP119 owner broadcast console", () => {
+describe("WP120 owner broadcast console", () => {
   test("members and signed-out callers cannot read or write broadcasts", async () => {
     const ctx = await seed();
     const saved = await ctx.admin.mutation(api.notifications.admin.saveDraft, DRAFT);
@@ -313,7 +313,7 @@ describe("WP119 owner broadcast console", () => {
   });
 });
 
-describe("WP119 account deletion", () => {
+describe("WP120 account deletion", () => {
   test("drains the member's read rows, watermark and personal messages, and keeps broadcasts", async () => {
     const ctx = await seed();
     await broadcast(ctx, { title: "Everyone sees this" });

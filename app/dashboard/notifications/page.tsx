@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { NotificationsInbox, type InboxView } from "@/components/platform/notifications/NotificationsInbox";
 
-/** WP119-S3. The member's inbox. `noindex` comes from the dashboard layout. */
+/** WP120-S3. The member's inbox. `noindex` comes from the dashboard layout. */
 export const metadata: Metadata = {
   title: "Notifications",
 };

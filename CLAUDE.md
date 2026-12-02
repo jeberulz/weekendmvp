@@ -177,7 +177,7 @@ read the response as text before parsing JSON.
   `CurrentAvatar` shows it in the workspace account controls; account deletion
   drains the row and file
 - `convex/notifications/*` + `components/platform/notifications/*` +
-  `lib/notifications/*` — the member inbox (WP119). The workspace header bell
+  `lib/notifications/*` — the member inbox (WP120). The workspace header bell
   shows the unread count and an Updates panel; `/dashboard/notifications` has
   Unread and All views. Broadcasts (`audience: "everyone"`) are written once,
   never copied per member; read state is a per-member watermark

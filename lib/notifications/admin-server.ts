@@ -19,7 +19,7 @@ import {
 } from "./contracts";
 
 /**
- * WP119-S2. The owner's broadcast console data layer, live or on local
+ * WP120-S2. The owner's broadcast console data layer, live or on local
  * fixtures. Every page and action resolves it, so the `/admin/*` middleware
  * gate is never the only check.
  *

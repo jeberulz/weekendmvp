@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { CategoryMark, INBOX_PATH, InboxLink, categoryLabel, focusRing } from "./parts";
 
 /**
- * WP119-S3. The workspace header bell. With unread items it shows a count
+ * WP120-S3. The workspace header bell. With unread items it shows a count
  * badge and opens the Updates panel: the newest unread items and a way into
  * the inbox. Before Convex is ready, or if the count cannot load, it is a
  * plain link to the inbox, so it never shows a broken state.

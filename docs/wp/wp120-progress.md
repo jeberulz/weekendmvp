@@ -1,4 +1,4 @@
-# WP119 · Member notifications inbox progress
+# WP120 · Member notifications inbox progress
 
 The owner asked for a notification bell where signed-in members receive broadcast messages, latest updates and what's new, with an inbox view, and shared reference screenshots of a bell, an "Updates" panel and a notifications page with Unread and All tabs. The work starts from `origin/main` at `ea061178` in `.worktrees/wp119-notifications`, because the root checkout holds WP118 (profile avatar) in progress.
 
@@ -18,7 +18,7 @@ Recorded in `docs/wp/RULINGS.md` (2026-12-02):
 ## Verification
 
 - `npx vitest run convex/notifications`: 13 Convex tests (visibility, drafts and withdrawn never shown, personal isolation, history before signup, idempotent mark read, mark all read, the 99 cap and limits, signed-out refusal, owner-only console, stale publish, audit rows, content rules, account deletion).
-- `npx vitest run tests/platform/wp119-notifications.test.tsx`: 12 UI and contract tests (link rules, trimming, dates, month groups, bell label, plain-link fallback, panel contents and mark read, caps, empty states, inbox actions).
+- `npx vitest run tests/platform/wp120-notifications.test.tsx`: 12 UI and contract tests (link rules, trimming, dates, month groups, bell label, plain-link fallback, panel contents and mark read, caps, empty states, inbox actions).
 - `npm run typecheck` passed. `npm run lint`: 0 errors, 44 warnings, all pre-existing. `git diff --check` passed.
 - `VITEST_MAX_WORKERS=2 npm test` passed end to end (exit 0, 7,199 Vitest tests including 1,587 Convex and 3,092 platform). Two small follow-up edits (newest-first read scan, the inbox keeping its list while "Show more" loads) were re-checked with the notifications, account, shell and UI tests (66 passing).
 - `npm run build` passed. `/admin/notifications` builds like `/admin/feedback` (static shell, owner-checked dynamic content); `/dashboard/notifications` is dynamic. The worktree needs a real `node_modules` (an APFS clone of the root's), because Turbopack does not follow a symlink outside the project root.
@@ -33,3 +33,5 @@ Recorded in `docs/wp/RULINGS.md` (2026-12-02):
 ## Merge note
 
 WP118 (profile avatar) merged to `main` as #401 while this package was open. Both touch `convex/schema.ts`, `convex/account/purge.ts` and `WorkspaceShell.tsx`; this branch was rebased onto it (only the `CLAUDE.md` and registry entries conflicted, resolved by keeping both), and typecheck, lint, the Convex and platform suites and the build were run again on the rebased branch.
+
+The member site menu then merged as #402 under the number WP119, so this package became WP120: its stories, progress, test file, registry entry, rulings rows and code comments were renumbered, and the branch is now `codex/wp120-notifications-inbox`. The branch was rebased onto `e20feb1b`. #402 also added a control to the right of the workspace header, so the two now share one right-hand group: the bell, then the site menu button (phones and tablets only). On the renumbered branch, typecheck, lint (0 errors, 44 pre-existing warnings), the Convex and platform suites (246 files, 4,703 tests, including the #402 site-menu tests) and `npm run build` passed.

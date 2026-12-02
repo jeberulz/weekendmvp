@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import type { FunctionReference } from "convex/server";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-// WP119. The member inbox: shared content rules, date helpers, the header
+// WP120. The member inbox: shared content rules, date helpers, the header
 // bell and the inbox page, with Convex answers stubbed per function name.
 
 const convex = vi.hoisted(() => ({
@@ -70,7 +70,7 @@ function item(overrides: Partial<InboxItem> = {}): InboxItem {
   };
 }
 
-describe("WP119 content rules", () => {
+describe("WP120 content rules", () => {
   test("links are site paths or https addresses only", () => {
     for (const ok of ["/dashboard", "/ideas/some-idea?x=1#top", "https://example.com/docs"]) expect(isAllowedInboxHref(ok)).toBe(true);
     for (const bad of ["", "//evil.example", "/\\evil.example", "javascript:alert(1)", "http://plain.example", "data:text/html,hi", "https://user:pw@example.com", "/has space"]) {
@@ -86,7 +86,7 @@ describe("WP119 content rules", () => {
   });
 });
 
-describe("WP119 dates and labels", () => {
+describe("WP120 dates and labels", () => {
   test("item dates read Today, Yesterday, day and month, then the year", () => {
     expect(itemDate(new Date(2026, 11, 1, 8).getTime(), NOW)).toBe("Today");
     expect(itemDate(new Date(2026, 10, 30, 23).getTime(), NOW)).toBe("Yesterday");
@@ -110,7 +110,7 @@ describe("WP119 dates and labels", () => {
   });
 });
 
-describe("WP119 header bell", () => {
+describe("WP120 header bell", () => {
   test("is a plain link to the inbox while loading or when the count fails", () => {
     render(<NotificationBell />);
     expect(screen.getByRole("link", { name: "Notifications" }).getAttribute("href")).toBe("/dashboard/notifications");
@@ -169,7 +169,7 @@ describe("WP119 header bell", () => {
   });
 });
 
-describe("WP119 inbox page", () => {
+describe("WP120 inbox page", () => {
   test("lists items by month with unread cues and per-item actions", async () => {
     const user = userEvent.setup();
     const unread = item({ publishedAt: new Date(2026, 5, 15).getTime() });

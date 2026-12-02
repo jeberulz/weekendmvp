@@ -4,7 +4,7 @@ import { v } from "convex/values";
 import { INBOX_AUDIENCES, INBOX_CATEGORIES, INBOX_STATUSES } from "../../lib/notifications/contracts";
 
 /**
- * WP119 tables. Spread into `defineSchema` as `...notificationTables`. Additive.
+ * WP120 tables. Spread into `defineSchema` as `...notificationTables`. Additive.
  *
  * - `inbox_messages`: broadcasts (`audience: "everyone"`, written by the owner)
  *   and personal messages (`audience: "member"` with `recipientId`, written

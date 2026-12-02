@@ -24,7 +24,7 @@ import {
 import { cn } from "@/lib/utils";
 
 /**
- * WP119-S2. Compose, preview, publish and withdraw broadcasts. Every write is
+ * WP120-S2. Compose, preview, publish and withdraw broadcasts. Every write is
  * a server action that Convex re-checks; this component only shapes input
  * and reports what happened.
  */

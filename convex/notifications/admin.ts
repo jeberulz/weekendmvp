@@ -7,7 +7,7 @@ import { BROADCAST_CATEGORIES, normalizeInboxDraft } from "../../lib/notificatio
 import { inboxStatusValidator } from "./tables";
 
 /**
- * WP119-S2. The owner's broadcast console behind `/admin/notifications`.
+ * WP120-S2. The owner's broadcast console behind `/admin/notifications`.
  *
  * - Every function starts with `requireSuperAdmin` (one generic `FORBIDDEN`);
  *   writes also enforce the session's stored expiry.
