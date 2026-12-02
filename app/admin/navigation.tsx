@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 
 const areas = [
   ["/admin", "Overview"], ["/admin/editorial", "Editorial"], ["/admin/pages", "Pages"],
-  ["/admin/ai", "AI costs"], ["/admin/feedback", "Feedback"],
+  ["/admin/ai", "AI costs"], ["/admin/feedback", "Feedback"], ["/admin/notifications", "Notifications"],
 ] as const;
 
 export function AdminNavigation() {

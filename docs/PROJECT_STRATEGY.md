@@ -140,3 +140,7 @@ The catalogue migration preserves reviewed editorial ratings and evaluates publi
 ### WP118 · Profile avatar
 
 `codex/wp118-profile-avatar` lets a signed-in member upload a profile photo, use their Google photo, or show a blank placeholder from Settings, and shows it in the workspace account controls. [Stories](wp/wp118-stories.md) and [progress](wp/wp118-progress.md) track the work.
+
+### WP119 · Member notifications inbox
+
+`codex/wp119-notifications-inbox` adds a bell to the signed-in workspace header, an Updates panel, the `/dashboard/notifications` inbox, and an owner-only broadcast console at `/admin/notifications`. [Stories](wp/wp119-stories.md) and [progress](wp/wp119-progress.md) track the work.

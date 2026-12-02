@@ -52,6 +52,7 @@ import {
 } from "./workspace-current";
 import { WorkspaceSearch } from "./WorkspaceSearch";
 import { IdeaRequestWidget } from "@/components/idea-requests/IdeaRequestWidget";
+import { NotificationBell } from "@/components/platform/notifications/NotificationBell";
 
 const NAV_ICONS: Record<WorkspaceNavId, LucideIcon> = {
   home: House,
@@ -385,6 +386,10 @@ export function WorkspaceShell({
             <BrandMark />
           </Link>
           <WorkspaceSearch ideaCount={ideaCount} />
+          {/* WP119: the member inbox, on desktop and phone. */}
+          <div className="ml-auto flex shrink-0 items-center">
+            <NotificationBell />
+          </div>
         </header>
         <main id="workspace-main" tabIndex={-1} className="outline-none">
           {/* WP44-S6: finishes a save started on a public idea page before sign-up. */}
