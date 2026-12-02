@@ -167,6 +167,13 @@ export const OWNER_DRAINS: readonly OwnerDrain[] = [
     .withIndex("by_ownerId", (q) => q.eq("ownerId", ownerId)).take(limit), limit),
   async (ctx, ownerId, limit) => removeRows(ctx, "account_beehiiv_sync", await ctx.db.query("account_beehiiv_sync")
     .withIndex("by_user", (q) => q.eq("userId", ownerId)).take(limit), limit),
+  // WP119: the member's inbox read state and their personal messages. Broadcasts stay.
+  async (ctx, ownerId, limit) => removeRows(ctx, "inbox_reads", await ctx.db.query("inbox_reads")
+    .withIndex("by_userId_and_messageId", (q) => q.eq("userId", ownerId)).take(limit), limit),
+  async (ctx, ownerId, limit) => removeRows(ctx, "inbox_state", await ctx.db.query("inbox_state")
+    .withIndex("by_userId", (q) => q.eq("userId", ownerId)).take(limit), limit),
+  async (ctx, ownerId, limit) => removeRows(ctx, "inbox_messages", await ctx.db.query("inbox_messages")
+    .withIndex("by_recipientId_and_status_and_publishedAt", (q) => q.eq("recipientId", ownerId)).take(limit), limit),
   async (ctx, ownerId, limit) => {
     const cap = Math.min(limit, HEAVY_ROW_CAP);
     return removeRows(ctx, "preview_capabilities", await ctx.db.query("preview_capabilities")

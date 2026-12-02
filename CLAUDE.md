@@ -176,6 +176,17 @@ read the response as text before parsing JSON.
   `none`. No row means the Google photo if there is one, else the placeholder.
   `CurrentAvatar` shows it in the workspace account controls; account deletion
   drains the row and file
+- `convex/notifications/*` + `components/platform/notifications/*` +
+  `lib/notifications/*` — the member inbox (WP119). The workspace header bell
+  shows the unread count and an Updates panel; `/dashboard/notifications` has
+  Unread and All views. Broadcasts (`audience: "everyone"`) are written once,
+  never copied per member; read state is a per-member watermark
+  (`inbox_state.clearedThrough`, moved by "Mark all as read") plus one
+  `inbox_reads` row per item opened after it. Broadcasts from before an account
+  existed count as read. The owner composes, previews, publishes and withdraws
+  at `/admin/notifications` (`requireSuperAdmin`, audited). System events post
+  personal messages with `internal.notifications.inbox.deliverToMember`; links
+  are site paths or `https` only, bodies are plain text
 - `components/home/motion/*` — homepage motion (WP43). The hero intro is CSS in
   `app/globals.css`; sections 02–10 load GSAP after idle and read `data-scene` /
   `data-m` markers. Keep new homepage content visible without it
