@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { MobileNav } from "@/components/layout/MobileNav";
 import { Logo } from "@/components/primitives/Logo";
 import {
   PRIMARY_NAV,
@@ -27,9 +28,16 @@ export function IdeaMemberNav() {
         <Link
           href="/dashboard"
           aria-label="Weekend MVP home"
-          className="shrink-0 rounded focus:outline-none focus:ring-2 focus:ring-black/30"
+          className="flex shrink-0 items-center rounded focus:outline-none focus:ring-2 focus:ring-black/30"
         >
-          <Logo className="h-4 w-24 text-black sm:w-32" />
+          {/* WP119-S2: the W mark on phones leaves room for the site menu button.
+              The wrappers own display: both logo utilities set inline-block. */}
+          <span className="flex sm:hidden">
+            <Logo variant="mark" className="h-4 w-8 text-black" />
+          </span>
+          <span className="hidden sm:flex">
+            <Logo className="h-4 w-32 text-black" />
+          </span>
         </Link>
 
         {/* No justify-end on the scroller: it pushes the first links out of
@@ -64,6 +72,11 @@ export function IdeaMemberNav() {
         <div className="shrink-0">
           <IdeaAccountMenu />
         </div>
+        {/* WP119-S2: the public site menu, where MegaNav would show its own. */}
+        <MobileNav
+          workspace
+          triggerClassName="flex size-10 shrink-0 items-center justify-center rounded-full text-neutral-800 transition-colors hover:bg-neutral-100 hover:text-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black md:hidden"
+        />
       </div>
     </header>
   );

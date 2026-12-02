@@ -119,7 +119,9 @@ read the response as text before parsing JSON.
   only an italic `<Em>` tail may be appended (`scripts/seo-snapshot.mjs diff`
   enforces it). Anonymous idea detail pages use the same cream MegaNav;
   verified members keep their workspace menu. Desktop and mobile discovery
-  links share `components/layout/site-navigation.ts` (WP63).
+  links share `components/layout/site-navigation.ts` (WP63). On phones,
+  signed-in members open the same drawer from the workspace header and the
+  idea member header (`<MobileNav workspace />`, WP119). It has no auth block.
   Anonymous mobile idea pages place the single account card after the title
   and description, before the long public summary/teasers/prompts; desktop
   keeps the sticky account rail beside the reader column (WP63-S4).

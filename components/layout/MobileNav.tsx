@@ -34,13 +34,20 @@ const BOTTOM_LINKS: MobileLink[] = [
  *
  * The panel is the research-desk paper on every page (WP56): serif section
  * names, mono group labels, ink pills for the auth links.
+ *
+ * Signed-in member chrome (the workspace header and the idea reader's member
+ * header) passes `workspace` (WP119). Members keep every discovery link, and the
+ * auth block is left out because the member chrome already has its own
+ * workspace and account links.
  */
 export function MobileNav({
   triggerClassName,
   starter = false,
+  workspace = false,
 }: {
   triggerClassName?: string;
   starter?: boolean;
+  workspace?: boolean;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = React.useState(false);
@@ -69,10 +76,13 @@ export function MobileNav({
         side="right"
         showCloseButton={false}
         aria-describedby={undefined}
+        // The workspace's own sheets stay still under reduced motion (WP44-S2).
+        overlayClassName={workspace ? "motion-reduce:animate-none" : undefined}
         className={cn(
           newsreaderEditorial.variable,
           "w-80 max-w-none gap-0 overflow-y-auto border-l border-home-rule bg-home-paper p-0 font-sans text-home-ink",
-          starter && "motion-reduce:animate-none motion-reduce:transition-none motion-reduce:[&_*]:transition-none"
+          (starter || workspace) &&
+            "motion-reduce:animate-none motion-reduce:transition-none motion-reduce:[&_*]:transition-none"
         )}
       >
         <SheetTitle className="sr-only">Navigation menu</SheetTitle>
@@ -198,9 +208,11 @@ export function MobileNav({
             </Link>
           ))}
 
-          <div className="mt-3 space-y-2 border-t border-home-rule pt-5">
-            <NavAuthLinks variant="mobile" onNavigate={closeMenu} starter={starter} />
-          </div>
+          {workspace ? null : (
+            <div className="mt-3 space-y-2 border-t border-home-rule pt-5">
+              <NavAuthLinks variant="mobile" onNavigate={closeMenu} starter={starter} />
+            </div>
+          )}
         </nav>
       </SheetContent>
     </Sheet>
