@@ -37,6 +37,7 @@ import { workspaceTables } from "./schema/workspace";
 import { aiTables } from "./schema/ai";
 import { growthTables } from "./schema/growth";
 import { feedbackTables } from "./feedback/tables";
+import { notificationTables } from "./notifications/tables";
 import {
   auditActorValidator,
   briefStatusValidator,
@@ -67,6 +68,8 @@ export default defineSchema({
   ...aiTables,
   ...growthTables,
   ...feedbackTables,
+  // WP120: the member notifications inbox. Additive.
+  ...notificationTables,
   ideas: defineTable({
     slug: v.string(),
     title: v.string(),

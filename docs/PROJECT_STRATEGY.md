@@ -144,3 +144,7 @@ The catalogue migration preserves reviewed editorial ratings and evaluates publi
 ### WP119 · Member site menu on phones
 
 `t3/mobile-dashboard-navigation` gives signed-in members the landing page's site menu on phones, in the workspace header and the idea reader's member header. [Stories](wp/wp119-stories.md) and [progress](wp/wp119-progress.md) track the work.
+
+### WP120 · Member notifications inbox
+
+`codex/wp120-notifications-inbox` adds a bell to the signed-in workspace header, an Updates panel, the `/dashboard/notifications` inbox, and an owner-only broadcast console at `/admin/notifications`. [Stories](wp/wp120-stories.md) and [progress](wp/wp120-progress.md) track the work.
