@@ -502,6 +502,17 @@ export default defineSchema({
     updatedAt: v.number(),
   }).index("by_ownerId", ["ownerId"]),
 
+  // WP118: the member's chosen profile avatar, one row per account. Additive.
+  // No row means the default: the Google photo when one is on file, else none.
+  // `storageId` is set only while `source` is "upload"; a source change deletes
+  // the earlier file, so an account holds at most one avatar file.
+  profile_avatars: defineTable({
+    userId: v.id("users"),
+    source: v.union(v.literal("upload"), v.literal("google"), v.literal("none")),
+    storageId: v.optional(v.id("_storage")),
+    updatedAt: v.number(),
+  }).index("by_userId", ["userId"]),
+
   // WP44-S9: one row per weekend plan. Additive. `steps` lists checked
   // steps only, bounded by the fixed step list in platform/weekendSteps.ts.
   weekend_plans: defineTable({

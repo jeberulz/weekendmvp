@@ -4,6 +4,7 @@ import { ChevronsUpDown, CreditCard, LogOut, Settings2, UserRound } from "lucide
 import Link from "next/link";
 import { DropdownMenu } from "radix-ui";
 import { useSignOut } from "@/app/dashboard/SignOutButton";
+import { CurrentAvatar } from "@/components/platform/account/ProfileAvatar";
 import { PlanName } from "@/components/platform/plan/PlanCard";
 import { cn } from "@/lib/utils";
 import { BILLING_NAV, SETTINGS_NAV } from "./workspace-current";
@@ -29,12 +30,17 @@ export function AccountMenu({ collapsed }: { collapsed: boolean }) {
             collapsed && "justify-center px-0",
           )}
         >
-          <span
-            aria-hidden
-            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-home-ochre text-home-ochre-ink"
-          >
-            <UserRound className="size-4" />
-          </span>
+          <CurrentAvatar
+            className="size-8"
+            placeholder={
+              <span
+                aria-hidden
+                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-home-ochre text-home-ochre-ink"
+              >
+                <UserRound className="size-4" />
+              </span>
+            }
+          />
           {!collapsed && (
             <>
               <span className="flex-1 font-medium text-home-ink">

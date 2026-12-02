@@ -31,12 +31,6 @@ export default function RootLayout({
       lang="en"
       className={`${GeistSans.variable} ${GeistMono.variable}`}
     >
-      <head>
-        {/* Lovable Impact affiliate — sitewide head; transformLinks rewrites Lovable URLs */}
-        <Script id="lovable-impact" strategy="beforeInteractive">
-          {LOVABLE_IMPACT_SNIPPET}
-        </Script>
-      </head>
       <body className="font-sans antialiased">
         <ConvexClientProvider>
           <ConsentProvider>
@@ -47,6 +41,10 @@ export default function RootLayout({
           </ConsentProvider>
         </ConvexClientProvider>
         <Toaster />
+        {/* Lovable Impact affiliate — sitewide; transformLinks rewrites Lovable URLs */}
+        <Script id="lovable-impact" strategy="afterInteractive">
+          {LOVABLE_IMPACT_SNIPPET}
+        </Script>
       </body>
     </html>
   );

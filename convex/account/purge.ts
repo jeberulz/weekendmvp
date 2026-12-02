@@ -145,6 +145,10 @@ export const OWNER_DRAINS: readonly OwnerDrain[] = [
     .withIndex("by_ownerId_and_ideaId", (q) => q.eq("ownerId", ownerId)).take(limit), limit),
   async (ctx, ownerId, limit) => removeRows(ctx, "user_preferences", await ctx.db.query("user_preferences")
     .withIndex("by_ownerId", (q) => q.eq("ownerId", ownerId)).take(limit), limit),
+  // WP118: the avatar choice and its uploaded photo.
+  async (ctx, ownerId, limit) => removeRows(ctx, "profile_avatars", await ctx.db.query("profile_avatars")
+    .withIndex("by_userId", (q) => q.eq("userId", ownerId)).take(limit), limit,
+  (row) => removeStoredFile(ctx, (row as Doc<"profile_avatars">).storageId)),
   async (ctx, ownerId, limit) => removeRows(ctx, "weekend_plans", await ctx.db.query("weekend_plans")
     .withIndex("by_ownerId_and_status_and_updatedAt", (q) => q.eq("ownerId", ownerId)).take(limit), limit),
   async (ctx, ownerId, limit) => removeRows(ctx, "collection_items", await ctx.db.query("collection_items")
