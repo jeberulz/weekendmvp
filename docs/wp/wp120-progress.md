@@ -32,4 +32,4 @@ Recorded in `docs/wp/RULINGS.md` (2026-12-02):
 
 ## Merge note
 
-`convex/schema.ts` and `convex/account/purge.ts` are also touched by WP118 on `codex/wp118-profile-avatar`. Both changes are additive and sit in different places, but the one-writer guardrail applies: merge one, then rebase the other.
+WP118 (profile avatar) merged to `main` as #401 while this package was open. Both touch `convex/schema.ts`, `convex/account/purge.ts` and `WorkspaceShell.tsx`; this branch was rebased onto it (only the `CLAUDE.md` and registry entries conflicted, resolved by keeping both), and typecheck, lint, the Convex and platform suites and the build were run again on the rebased branch.
