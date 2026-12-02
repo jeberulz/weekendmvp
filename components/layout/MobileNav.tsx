@@ -36,7 +36,7 @@ const BOTTOM_LINKS: MobileLink[] = [
  * names, mono group labels, ink pills for the auth links.
  *
  * Signed-in member chrome (the workspace header and the idea reader's member
- * header) passes `workspace` (WP118). Members keep every discovery link, and the
+ * header) passes `workspace` (WP119). Members keep every discovery link, and the
  * auth block is left out because the member chrome already has its own
  * workspace and account links.
  */

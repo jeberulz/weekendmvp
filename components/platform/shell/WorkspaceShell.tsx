@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { SignOutButton } from "@/app/dashboard/SignOutButton";
+import { CurrentAvatar } from "@/components/platform/account/ProfileAvatar";
 import { AccountMenu } from "./AccountMenu";
 import { BuildsCount } from "./BuildsCount";
 import { BusinessWorkspaceLinks } from "./BusinessWorkspaceLinks";
@@ -158,7 +159,7 @@ function AccountSheet() {
             focusRing,
           )}
         >
-          <UserRound className="size-5" aria-hidden />
+          <CurrentAvatar className="size-5" placeholder={<UserRound className="size-5" aria-hidden />} />
           <span>Account</span>
         </button>
       </SheetTrigger>
@@ -385,7 +386,7 @@ export function WorkspaceShell({
             <BrandMark />
           </Link>
           <WorkspaceSearch ideaCount={ideaCount} />
-          {/* WP118-S1: the public site menu (Browse Ideas, Articles, Starter Kit…)
+          {/* WP119-S1: the public site menu (Browse Ideas, Articles, Starter Kit…)
               below lg, where the tab bar replaces the sidebar. */}
           <MobileNav
             workspace

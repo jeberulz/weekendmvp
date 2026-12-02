@@ -32,7 +32,7 @@ export default function SettingsPage() {
             Account
           </h2>
           <p className="text-[15px] text-home-ink-2">
-            Your signed-in email, plan and billing, and sign out.
+            Your profile photo, signed-in email, plan and billing, and sign out.
           </p>
         </div>
         <SettingsAccount />

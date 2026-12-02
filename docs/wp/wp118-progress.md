@@ -1,38 +1,35 @@
-# WP118 · Member site menu progress
+# WP118 Progress - Profile avatar
 
-The owner reported that signed-in members lose the hamburger menu once they reach the dashboard. On phones the
-workspace tab bar and the Account sheet were the only navigation, so Browse Ideas, Build With, Ideas For, Resources,
-Articles and Newsletter could not be reached. The owner asked for the landing page's menu on phones after sign-in. The
-work starts from `main` at `ea061178`.
+Append-only progress log. Do not rely on chat history for project state.
 
-## Implementation
+## 2026-12-01 - Setup
 
-- `MobileNav` takes a `workspace` flag. With it, the drawer keeps every discovery link from `site-navigation.ts` and
-  leaves out the Login, Sign up and Dashboard block. The member chrome owns workspace and account links. With the flag,
-  the drawer and its overlay also stay still under reduced motion, like the workspace Account sheet.
-- `WorkspaceShell` shows the menu button at the right of the sticky header below `lg`, where the tab bar replaces the
-  sidebar. The search input drops its right padding below `sm`, where its `/` hint is hidden, so "Search 232 ideas"
-  still fits at 320 pixels.
-- `IdeaMemberNav` (signed-in `/ideas/{slug}`) shows the same button below `md`, which matches `MegaNav`. Below `sm` the
-  wordmark becomes the W mark (WP67-S6). The Home, Ideas, Saved and Builds row gains room even with the button there.
-- The desktop sidebar is unchanged. Its Resources group still lists Starter Kit only. If desktop members need the
-  other public pages, that is a separate decision.
+- Branch/worktree: `codex/wp118-profile-avatar` in the root checkout, from `main` at `ea061178`. An unrelated, uncommitted change to `app/layout.tsx` was already in the working tree; it is not part of this package and was left alone.
+- Assignment: the owner asked, with a screenshot of mobile Settings, for a signed-in profile avatar: upload a picture or sync the Google (Gmail) profile picture, then delete, update or replace it with a blank placeholder.
+- File boundaries: see `wp118-stories.md`. One additive Convex table (`profile_avatars`); no change to the Convex Auth `users` table or to sign-in.
+- Required checks: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
+- Initial risks: a Google sign-in rewrites `users.image` each time, so the choice has to live outside it. A client-chosen storage id could expose another feature's file. Account deletion (WP96) must remove the photo.
 
-## Verification
+## 2026-12-01 - WP118-S1
 
-- `tests/platform/wp118-member-site-menu.test.tsx` renders the workspace shell and the idea member header. It opens
-  the menu from the header and checks every `SITE_NAV_SECTIONS` link, the four flat links and the absence of the
-  auth block. It also checks focus return on close, the breakpoint classes and reduced motion. The public drawer keeps
-  Login and Sign up.
-- `npm run typecheck` passed. `npm run lint` reported 0 errors and 44 warnings, the same count as the WP117 baseline.
-  The only warning in a changed file is the existing `react-hooks/set-state-in-effect` in `MobileNav`.
-  `npm run build` passed. `VITEST_MAX_WORKERS=2 npm test` passed, with every Vitest and `node:test` suite green and 5
-  existing skips. That includes 3,086 platform tests and 1,574 Convex tests.
-- A scratch harness rendered the real components in jsdom with the compiled project CSS and photographed them in
-  headless Chrome. The header was checked at 320, 390 and 820 pixels, the open and expanded drawer at 390 pixels and
-  the idea header at 320 and 375 pixels. In the harness, jsdom reports a 1,024-pixel scrollbar, which narrowed the
-  page behind the open drawer. Real browsers do not do this.
-- The `a11y-check` skill named in `CLAUDE.md` is not in this repository or the session, so the review was manual. The
-  menu buttons are named with "Open menu". Radix exposes the dialog state. The drawer is titled and closes with Escape
-  or its close button, and focus returns to the trigger. The buttons are 44 pixels in the workspace and 40 pixels on
-  idea pages, with the existing focus rings.
+- Actions taken: added `profile_avatars` (`userId`, `source`, optional `storageId`, `updatedAt`, `by_userId`). `convex/account/avatar.ts` exposes `current` (query), `chooseGoogle` and `removePhoto` (mutations) and `upload` (action), with internal `startUpload` (session check and hourly limit) and `commitUpload`. Shared rules live in `lib/account/avatar.ts`. Added the WP96 owner drain, which deletes the row and its file. `convex/_generated/api.d.ts` was updated by hand to the codegen shape, so no command ran against a deployment.
+- Decisions made: recorded in `RULINGS.md` (2026-12-01, for owner review). The upload goes through an action that stores the bytes and binds the file in the same server flow, so the client never names a storage id. The type comes from the bytes (JPEG, PNG, WebP), never the client; SVG is refused. A dedicated limiter (`avatarUpload`, 20 an hour) leaves the AI feature switches out of it. A source change deletes the earlier upload.
+- Checks run: `npx vitest run convex/account` (32 tests). The deletion test now seeds an avatar for both founders and checks that only the deleted founder's row and file go.
+- Result: pass.
+
+## 2026-12-01 - WP118-S2
+
+- Actions taken: `SettingsAvatar` sits at the top of the Settings Account card, with a polite status region and an alert for refusals. It has its own error boundary, so email and Sign out still render if the photo read fails. `CurrentAvatar` replaces the placeholder icon in the desktop sidebar account button and the mobile Account tab, falling back to that icon while loading, on error, or when a photo fails to load. `lib/account/avatar-resize.ts` crops the picked image in the browser to a centred square of at most 512 px and re-encodes it as JPEG.
+- Decisions made: the file picker accepts any image the browser can decode (including HEIC in Safari), because the output is always JPEG. The public idea-page member menu keeps its icon; it mounts no Convex client.
+- Checks run: `tests/platform/profile-avatar.test.tsx` (7 tests, including axe with no violations). I bundled the resize module and ran it in headless Chrome. A 4032 x 3024 PNG and a 900 x 1600 WebP came out as centred 512 x 512 JPEGs of about 7 KB. A 300 x 200 image became 200 x 200, so images are not upscaled. Unreadable bytes and a 21 MB file were refused with their reasons. Static renders of the four states, using the built CSS, were screenshotted at 390 px: there was no horizontal overflow, the buttons wrapped, and the targets were 44 px.
+- Accessibility: the repository has no `a11y-check` skill, so the review was manual. Controls are native buttons with 44 px targets and visible focus. The file input is hidden and opened from a labelled button that describes the crop. Pictures are decorative where nearby text names the state. The status region is always mounted, and errors use `role="alert"`. After a change, focus returns to the upload button once saving ends. The text tokens meet AA on the card colour.
+- Gotchas: `convex-test` does not record a stored file's content type, so the test reads the stored blob's type instead. Headless Chrome enforces a minimum window width, so a 390 px screenshot needs a fixed-width wrapper.
+- Docs: `CLAUDE.md` key paths, `docs/PROJECT_STRATEGY.md`, `docs/wp/RULINGS.md`, `docs/wp/wp96-data-map.md`.
+- Not verified: a signed-in end-to-end run against a live Convex backend. That needs a backend with these functions deployed, and this session did not deploy one. The production Vercel build deploys Convex before Next, so the frontend never meets a backend without these functions.
+- Next: owner review of the defaults in `RULINGS.md`; commit and PR when asked.
+
+## 2026-12-02 - Package gate
+
+- `npm run typecheck` passed. `npm run lint` showed 0 errors and the same 44 warnings as `main`. `git diff --check` passed.
+- `VITEST_MAX_WORKERS=2 npm test` exited 0. That covers 1,585 Convex tests and 3,087 platform tests (5 skipped in another suite), plus the Ideabrowser guards.
+- `npm run build` exited 0, and `/dashboard/settings` stays dynamic.

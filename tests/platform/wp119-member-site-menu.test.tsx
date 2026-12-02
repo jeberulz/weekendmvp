@@ -4,7 +4,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-// WP118. Signed-in members keep the landing page's site menu on phones: the
+// WP119. Signed-in members keep the landing page's site menu on phones: the
 // workspace header and the idea reader's member header open the same drawer as
 // public pages, without the Login, Sign up and Dashboard block.
 
@@ -79,7 +79,7 @@ function expectNoAuthBlock(menu: HTMLElement) {
   }
 }
 
-describe("WP118-S1 workspace site menu", () => {
+describe("WP119-S1 workspace site menu", () => {
   test("the phone header opens the landing page's menu, hidden where the sidebar shows", async () => {
     const user = userEvent.setup();
     render(<WorkspaceShell>Page</WorkspaceShell>);
@@ -114,7 +114,7 @@ describe("WP118-S1 workspace site menu", () => {
   });
 });
 
-describe("WP118-S2 idea reader member header", () => {
+describe("WP119-S2 idea reader member header", () => {
   test("signed-in idea pages get the same menu below md", async () => {
     nav.pathname = "/ideas/example-idea";
     const user = userEvent.setup();
@@ -136,7 +136,7 @@ describe("WP118-S2 idea reader member header", () => {
   });
 });
 
-describe("WP118 public menu is unchanged", () => {
+describe("WP119 public menu is unchanged", () => {
   test("anonymous visitors still get Login and Sign up", async () => {
     nav.pathname = "/";
     const user = userEvent.setup();
