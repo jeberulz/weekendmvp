@@ -136,3 +136,7 @@ The catalogue migration preserves reviewed editorial ratings and evaluates publi
 ### WP117 · Public resource library
 
 `codex/wp117-resources-library` builds the approved `/resources` hub and first-party reading routes. [Stories](wp/wp117-stories.md) and [progress](wp/wp117-progress.md) track the work. The [resource plan](plans/2026-11-30-resources-library-plan.md) covers the next-phase editorial skills.
+
+### WP118 · Member site menu on phones
+
+`t3/mobile-dashboard-navigation` gives signed-in members the landing page's site menu on phones, in the workspace header and the idea reader's member header. [Stories](wp/wp118-stories.md) and [progress](wp/wp118-progress.md) track the work.

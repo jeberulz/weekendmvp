@@ -18,6 +18,7 @@ import {
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useRef, type ReactNode } from "react";
+import { MobileNav } from "@/components/layout/MobileNav";
 import { Logo } from "@/components/primitives/Logo";
 import {
   Sheet,
@@ -384,6 +385,15 @@ export function WorkspaceShell({
             <BrandMark />
           </Link>
           <WorkspaceSearch ideaCount={ideaCount} />
+          {/* WP118-S1: the public site menu (Browse Ideas, Articles, Starter Kit…)
+              below lg, where the tab bar replaces the sidebar. */}
+          <MobileNav
+            workspace
+            triggerClassName={cn(
+              "ml-auto flex size-11 shrink-0 items-center justify-center rounded-lg text-home-ink transition-colors hover:bg-home-card lg:hidden",
+              focusRing,
+            )}
+          />
         </header>
         <main id="workspace-main" tabIndex={-1} className="outline-none">
           {/* WP44-S6: finishes a save started on a public idea page before sign-up. */}
