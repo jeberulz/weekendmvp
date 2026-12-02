@@ -167,6 +167,13 @@ read the response as text before parsing JSON.
   the copy traces to a claim. `recheck` fetches every cited page again on a cadence (30 days for a tool guide) and reports
   drift with the old excerpt and the page's own wording now. `--write` saves `guides/records/{slug}.recheck.json`.
   Plan: `docs/plans/publish-guide/PLAN.md`
+- `convex/account/avatar.ts` + `components/platform/settings/SettingsAvatar.tsx` —
+  member profile avatar (WP118). One `profile_avatars` row per account:
+  `upload` (one Convex file, stored and bound by the `upload` action, never a
+  client storage id), `google` (the photo from the last Google sign-in) or
+  `none`. No row means the Google photo if there is one, else the placeholder.
+  `CurrentAvatar` shows it in the workspace account controls; account deletion
+  drains the row and file
 - `components/home/motion/*` — homepage motion (WP43). The hero intro is CSS in
   `app/globals.css`; sections 02–10 load GSAP after idle and read `data-scene` /
   `data-m` markers. Keep new homepage content visible without it

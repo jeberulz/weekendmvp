@@ -21,7 +21,7 @@ function asUser(t: T, userId: Id<"users">, sessionId: Id<"authSessions">) {
   return t.withIdentity({ subject: `${userId}|${sessionId}`, issuer: "https://local.test" });
 }
 
-type Seeded = { userId: Id<"users">; sessionId: Id<"authSessions">; projectId: Id<"projects">; ideaId: Id<"ideas"> };
+type Seeded = { userId: Id<"users">; sessionId: Id<"authSessions">; projectId: Id<"projects">; ideaId: Id<"ideas">; avatarFile: Id<"_storage"> };
 
 /** One founder with a business and rows in every kind of table WP96 touches. */
 async function seedFounder(t: T, input: { email: string; name: string; title: string; chat: string; ideaId?: Id<"ideas"> }): Promise<Seeded> {
@@ -61,6 +61,8 @@ async function seedFounder(t: T, input: { email: string; name: string; title: st
     await ctx.db.insert("saved_ideas", { userId, ideaId, savedAt: now });
     await ctx.db.insert("idea_notes", { ownerId: userId, ideaId, body: input.chat, updatedAt: now });
     await ctx.db.insert("user_preferences", { ownerId: userId, tools: ["cursor"], updatedAt: now });
+    const avatarFile = await ctx.storage.store(new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: "image/jpeg" }));
+    await ctx.db.insert("profile_avatars", { userId, source: "upload", storageId: avatarFile, updatedAt: now });
     await ctx.db.insert("authRateLimits", { identifier: input.email, lastAttemptTime: now, attemptsLeft: 3 });
     await ctx.db.insert("subscriptions", { email: input.email, normalizedEmail: input.email, source: "test", automationIds: [], createdAt: now });
     await ctx.db.insert("account_beehiiv_sync", { userId, email: input.email, state: "synced", attempts: 1, updatedAt: now });
@@ -76,7 +78,7 @@ async function seedFounder(t: T, input: { email: string; name: string; title: st
     const accountRowId = await ctx.db.insert("credit_accounts", { ownerId: userId, balance: 50n, createdAt: now, updatedAt: now });
     await ctx.db.insert("credit_ledger", { ownerId: userId, accountId: accountRowId, reason: "starter_grant", delta: 50n, balanceAfter: 50n, idempotencyKey: `starter:${userId}`, createdAt: now });
     await ctx.db.insert("audit_events", { ownerId: userId, projectId, actorType: "user", actorUserId: userId, action: "business.created", subjectType: "project", subjectId: projectId, metadata: JSON.stringify({ note: input.chat }), createdAt: now });
-    return { userId, sessionId, projectId, ideaId };
+    return { userId, sessionId, projectId, ideaId, avatarFile };
   });
 }
 
@@ -133,6 +135,12 @@ describe("WP96 account deletion", () => {
       expect(user?.accountClosureRequestedAt).toBeDefined();
       expect(await ctx.db.query("authSessions").withIndex("userId", (q) => q.eq("userId", a.userId)).collect()).toHaveLength(0);
       expect(await ctx.db.query("authAccounts").withIndex("userIdAndProvider", (q) => q.eq("userId", a.userId)).collect()).toHaveLength(0);
+      // WP118: the avatar row and its uploaded photo are gone; the other founder keeps theirs.
+      expect(await ctx.db.query("profile_avatars").withIndex("by_userId", (q) => q.eq("userId", a.userId)).collect()).toHaveLength(0);
+      const avatarsLeft = await ctx.db.query("profile_avatars").collect();
+      expect(avatarsLeft.map((row) => row.userId)).toEqual([b.userId]);
+      expect(await ctx.db.system.get("_storage", a.avatarFile)).toBeNull();
+      expect(await ctx.db.system.get("_storage", b.avatarFile)).not.toBeNull();
       // Financial rows stay.
       expect(await ctx.db.query("credit_ledger").withIndex("by_ownerId_and_idempotencyKey", (q) => q.eq("ownerId", a.userId)).collect()).toHaveLength(1);
       // Audit rows stay, without metadata, plus the two deletion events.
@@ -145,7 +153,7 @@ describe("WP96 account deletion", () => {
       const completed = audit.find((row) => row.action === "account.deletion_completed");
       expect(completed?.metadata).toMatch(/^\{"deletedRows":\d+\}$/);
       // Files are gone from storage.
-      expect(await ctx.db.system.query("_storage").collect()).toHaveLength(2); // only B's two files
+      expect(await ctx.db.system.query("_storage").collect()).toHaveLength(3); // only B's two business files and B's avatar
     });
   });
 
