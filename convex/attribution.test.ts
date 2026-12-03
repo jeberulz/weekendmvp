@@ -34,12 +34,45 @@ test("fresh Google account records sanitized fields once and keeps signupSrc", a
   await expect(caller.mutation(api.attribution.recordSignup, { attribution })).resolves.toEqual({ firstTime: true });
   const first = await row();
   expect(first).toMatchObject({
-    ...attribution, firstLandingPath: "/build-with/claude", firstReferrer: "https://www.google.co.uk/search",
+    ...attribution, firstLandingPath: "/build-with/claude", firstReferrer: "https://www.google.co.uk",
     firstSearchSource: "google", utmCampaign: "x".repeat(200), firstTouchRecordedAt: now, signupSrc: "live-buildalong",
   });
   await expect(caller.mutation(api.attribution.recordSignup, { attribution: { utmSource: "other" } }))
     .resolves.toEqual({ firstTime: false });
   expect(await row()).toEqual(first);
+});
+
+test("stores only a referrer origin and trims private dashboard paths", async () => {
+  const { caller, row } = await setup(0);
+  await expect(caller.mutation(api.attribution.recordSignup, { attribution: {
+    firstLandingPath: "/dashboard/b/private-id/landing-preview",
+    firstReferrer: "https://example.com/reset-password/TOKEN?email=private#fragment",
+  } })).resolves.toEqual({ firstTime: true });
+  expect(await row()).toMatchObject({ firstLandingPath: "/dashboard/b", firstReferrer: "https://example.com" });
+});
+
+test.each([
+  "/admin/editorial", "/api/private", "/email-signin/private", "/auth/callback", "/invite/private",
+])("discards %s when supplied directly to the mutation", async path => {
+  const { caller, row } = await setup(0);
+  await expect(caller.mutation(api.attribution.recordSignup, { attribution: {
+    firstLandingPath: `${path}?utm_source=private`,
+  } })).resolves.toEqual({ firstTime: true });
+  expect(await row()).not.toHaveProperty("firstLandingPath");
+});
+
+test("a fresh account with closure requested cannot claim signup", async () => {
+  const { caller, row } = await setup(0, { accountClosureRequestedAt: now });
+  const before = await row();
+  await expect(caller.mutation(api.attribution.recordSignup, { attribution: { utmSource: "new" } }))
+    .resolves.toEqual({ firstTime: false });
+  expect(await row()).toEqual(before);
+});
+
+test.each([[0, true], [1, false]] as const)("claims at 120 minutes plus %i ms only within the freshness window", async (offset, firstTime) => {
+  const { caller, row } = await setup(120 * 60_000 + offset);
+  await expect(caller.mutation(api.attribution.recordSignup, {})).resolves.toEqual({ firstTime });
+  expect((await row())?.firstTouchRecordedAt).toBe(firstTime ? now : undefined);
 });
 
 test("an old account remains ineligible when a returning sign-in refreshes verification", async () => {

@@ -55,3 +55,5 @@ Definition of done: the three missing lead-gen events fire on their success path
 - [x] Capture the first consented visit and its campaign parameters on the browser, and clear that record on withdrawal.
 - [x] Claim each fresh account once in a Convex mutation. Use the two-hour window from user creation, scrub the fields on deletion, and update the data map.
 - [x] Send the winning signup's landing path and campaign source to GA4. Cover authenticated return destinations and verify consent, account age, repeat visits and the Meta event payload.
+- [x] Claim as soon as Convex auth and analytics consent are available. Hold the winning GA4 event until analytics is ready and recheck consent before dispatch.
+- [x] Store external referrer origins, derive search source from recognized search hosts, and apply the same landing-path exclusions in the browser and Convex. Verify closed-account refusal and the exact two-hour claim boundary.
