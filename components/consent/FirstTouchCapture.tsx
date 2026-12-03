@@ -2,9 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { isSensitiveAuthPath } from "@/lib/auth-return";
-import { isOperatorPath } from "@/lib/private-paths";
-import { campaignParams, sanitizeFirstTouch, type FirstTouch } from "@/lib/signup-attribution";
+import { campaignParams, isExcludedLandingPath, sanitizeFirstTouch, type FirstTouch } from "@/lib/signup-attribution";
 import { isTenantHost } from "@/lib/tenant-host";
 import { useConsent } from "./ConsentProvider";
 
@@ -36,7 +34,7 @@ export function FirstTouchCapture() {
       }
       if (consent !== true || localStorage.getItem(FIRST_TOUCH_KEY) !== null) return;
       const url = new URL(window.location.href);
-      if (isSensitiveAuthPath(url.pathname) || isOperatorPath(url.pathname) || isTenantHost(url.host)) return;
+      if (isExcludedLandingPath(url.pathname) || isTenantHost(url.host)) return;
       const now = Date.now();
       const campaigns = Object.fromEntries(
         Object.entries(campaignParams).map(([field, param]) => [field, url.searchParams.get(param)]),
