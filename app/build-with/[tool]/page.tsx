@@ -46,7 +46,7 @@ import {
   type IdeaDoc,
 } from "@/components/hubs/hub-data";
 import { IdeaBrowser } from "@/components/public/IdeaBrowser";
-import { LiveBanner } from "@/components/live/LiveBanner";
+import { LiveBanner, type LiveBannerHeroCopy } from "@/components/live/LiveBanner";
 import { LiveHubLine, type LiveHubEndCopy } from "@/components/live/LiveHubLine";
 import { freeWebinarTitlePlain } from "@/lib/live/config";
 import { PageHeader } from "@/components/public/PageHeader";
@@ -102,7 +102,7 @@ type ToolEmailCapture = {
 
 /** Per-tool copy for the webinar banner and end line. Omit → generic banner only. */
 type ToolLiveCta = {
-  hero: { headline: string; body: string; cta: string };
+  hero: LiveBannerHeroCopy;
   end: LiveHubEndCopy;
 };
 
@@ -398,8 +398,9 @@ const TOOL_PAGES: Record<string, ToolPage> = {
     liveCta: {
       hero: {
         headline: "Picked a Claude project? Size it for one weekend first.",
-        body: "Free live hour, Sat 31 Oct, 16:00 GMT: the weekend test, one idea taken to its first screen, and the 48-hour plan.",
-        cta: "Save my free seat",
+        body: "The free 5-to-9 Starter gives you one short email and one 10-minute action each evening for five days, so you can decide by Friday if your idea is worth a weekend.",
+        cta: "Get the 5-to-9 Starter",
+        href: "/5-to-9-starter?utm_source=bw-claude&utm_medium=site&utm_campaign=5-to-9-starter&utm_content=hero",
       },
       end: {
         lead: "Not sure which Claude project to start? The free 5-to-9 Starter gives you one short email and one 10-minute action each evening for five days, so you can decide by Friday if your idea is worth a weekend.",
