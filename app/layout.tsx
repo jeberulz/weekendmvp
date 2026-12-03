@@ -3,6 +3,7 @@ import Script from "next/script";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { ConvexClientProvider } from "./ConvexClientProvider";
+import { FirstTouchCapture } from "@/components/consent/FirstTouchCapture";
 import { ConsentProvider } from "@/components/consent/ConsentProvider";
 import { ConsentBanner } from "@/components/consent/ConsentBanner";
 import { MemberActivity } from "@/components/consent/MemberActivity";
@@ -34,6 +35,7 @@ export default function RootLayout({
       <body className="font-sans antialiased">
         <ConvexClientProvider>
           <ConsentProvider>
+            <FirstTouchCapture />
             {children}
             <ConsentBanner />
             <AnalyticsScripts />

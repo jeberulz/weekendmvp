@@ -11,6 +11,18 @@ function stringLiteralUnion<const Values extends LiteralValues>(values: Values) 
   return v.union(...members);
 }
 
+export const firstTouchValidator = v.object({
+  firstLandingPath: v.optional(v.string()),
+  firstReferrer: v.optional(v.string()),
+  firstSearchSource: v.optional(v.string()),
+  utmSource: v.optional(v.string()),
+  utmMedium: v.optional(v.string()),
+  utmCampaign: v.optional(v.string()),
+  utmContent: v.optional(v.string()),
+  utmTerm: v.optional(v.string()),
+  firstSeenAt: v.optional(v.number()),
+});
+
 export const PROJECT_SOURCE_VALUES = ["repository_idea", "own_idea"] as const;
 export const projectSourceValidator = stringLiteralUnion(PROJECT_SOURCE_VALUES);
 export type ProjectSource = Infer<typeof projectSourceValidator>;

@@ -111,6 +111,12 @@ describe("WP96 account deletion", () => {
     const t = convexTest(schema, modules);
     const a = await seedFounder(t, { email: EMAIL_A, name: NAME_A, title: SECRET_TITLE, chat: SECRET_CHAT });
     const b = await seedFounder(t, { email: EMAIL_B, name: "Blake Founder", title: "Blake's business", chat: "blake chat", ideaId: a.ideaId });
+    const attribution = {
+      firstLandingPath: "/ideas/test", firstReferrer: "https://www.bing.com/search", firstSearchSource: "bing",
+      utmSource: "search", utmMedium: "referral", utmCampaign: "launch", utmContent: "banner", utmTerm: "ideas",
+      firstSeenAt: Date.now(), firstTouchRecordedAt: Date.now(),
+    };
+    await t.run(ctx => ctx.db.patch("users", a.userId, attribution));
     const before = await meterSnapshot(t);
 
     const result = await asUser(t, a.userId, a.sessionId).mutation(api.account.deletion.requestDeletion, { confirmation: "DELETE" });
@@ -132,6 +138,7 @@ describe("WP96 account deletion", () => {
       const user = await ctx.db.get("users", a.userId);
       expect(user?.email).toBeUndefined();
       expect(user?.name).toBeUndefined();
+      for (const field of Object.keys(attribution)) expect(user).not.toHaveProperty(field);
       expect(user?.accountClosureRequestedAt).toBeDefined();
       expect(await ctx.db.query("authSessions").withIndex("userId", (q) => q.eq("userId", a.userId)).collect()).toHaveLength(0);
       expect(await ctx.db.query("authAccounts").withIndex("userIdAndProvider", (q) => q.eq("userId", a.userId)).collect()).toHaveLength(0);

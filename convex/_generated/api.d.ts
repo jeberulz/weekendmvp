@@ -46,6 +46,7 @@ import type * as ai_providers_wrenFixtureReply from "../ai/providers/wrenFixture
 import type * as ai_registry from "../ai/registry.js";
 import type * as ai_router from "../ai/router.js";
 import type * as articles from "../articles.js";
+import type * as attribution from "../attribution.js";
 import type * as auth from "../auth.js";
 import type * as authEmail from "../authEmail.js";
 import type * as authUser from "../authUser.js";
@@ -268,6 +269,7 @@ declare const fullApi: ApiFromModules<{
   "ai/registry": typeof ai_registry;
   "ai/router": typeof ai_router;
   articles: typeof articles;
+  attribution: typeof attribution;
   auth: typeof auth;
   authEmail: typeof authEmail;
   authUser: typeof authUser;

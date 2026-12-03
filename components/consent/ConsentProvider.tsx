@@ -46,7 +46,7 @@ function readStoredConsent(): boolean | null {
 }
 
 /** Persist consent in the exact legacy format (localStorage + cookie). */
-function writeStoredConsent(value: boolean): void {
+function writeStoredConsent(value: boolean): boolean {
   try {
     window.localStorage.setItem(
       CONSENT_KEY,
@@ -54,8 +54,10 @@ function writeStoredConsent(value: boolean): void {
     );
     document.cookie = `member_activity_consent=${value}; max-age=${CONSENT_COOKIE_MAX_AGE_SECONDS}; path=/; SameSite=Lax`;
     document.cookie = `${CONSENT_KEY}=${value}; max-age=${CONSENT_COOKIE_MAX_AGE_SECONDS}; path=/; SameSite=Lax`;
+    return true;
   } catch (e) {
     console.error("Error saving consent:", e);
+    return false;
   }
 }
 
@@ -63,11 +65,14 @@ type ConsentContextValue = {
   /** `null` = not yet decided (or not yet read after mount). */
   consent: boolean | null;
   setConsent: (value: boolean) => void;
+  /** Check the live choice when async analytics work resumes. */
+  hasAnalyticsConsent: () => boolean;
 };
 
 const ConsentContext = React.createContext<ConsentContextValue>({
   consent: null,
   setConsent: () => {},
+  hasAnalyticsConsent: () => false,
 });
 
 export function useConsent(): ConsentContextValue {
@@ -82,12 +87,19 @@ export function ConsentProvider({
   // Always `null` during SSR/prerender; localStorage is read after mount.
   const [consent, setConsentState] = React.useState<boolean | null>(null);
 
+  // A visitor can still choose consent for this document when storage is blocked.
+  const memoryChoice = React.useRef<boolean | null>(null);
+  const hasAnalyticsConsent = React.useCallback(
+    () => (memoryChoice.current ?? readStoredConsent()) === true, [],
+  );
+
   React.useEffect(() => {
     setConsentState(readStoredConsent());
 
     // Cross-tab sync: another tab changing (or clearing) consent updates us.
     const onStorage = (event: StorageEvent) => {
       if (event.key === CONSENT_KEY || event.key === null) {
+        memoryChoice.current = null;
         setConsentState(readStoredConsent());
       }
     };
@@ -97,12 +109,12 @@ export function ConsentProvider({
 
   const setConsent = React.useCallback((value: boolean) => {
     setConsentState(value);
-    writeStoredConsent(value);
+    memoryChoice.current = writeStoredConsent(value) ? null : value;
   }, []);
 
   const contextValue = React.useMemo(
-    () => ({ consent, setConsent }),
-    [consent, setConsent],
+    () => ({ consent, setConsent, hasAnalyticsConsent }),
+    [consent, setConsent, hasAnalyticsConsent],
   );
 
   return (

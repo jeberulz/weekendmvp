@@ -40,3 +40,13 @@ Append-only progress log. Do not rely on chat history for project state.
 - Pushed via the GitHub connector snapshot-push (branch `marley/lead-gen-events` created from current main; head verified cf3d825; new-file absence confirmed on main). Sync record saved next to the worktree.
 - Draft PR: https://github.com/jeberulz/weekendmvp/pull/374 — open, draft, 14 files, +532/−3, 1 commit (92d389f). Awaiting Sir Rulz's merge.
 - Remaining after merge (not code): mark `sign_up`, `newsletter_opt_in` and `idea_request_submitted` as key events in GA4, alongside the existing `signup_form_success`, `dare_seat_saved` and `purchase`.
+
+## 2026-12-03 — Signup attribution follow-up
+
+Work Package on `cursor/signup-attribution`. The December brief supersedes S1's verification-time rule. Google and email redemption both refresh verification on returning sign-ins. The new mutation uses row creation time plus an atomic, write-once marker. The auth flow and redirect destinations are outside this change.
+
+First-touch capture runs independently of Convex. The signup tracker covers the main dashboard, admitted wizard, launch workspace and ready private landing preview. Direct catalogue, idea, request and Build-Along returns lack an authenticated client provider. The operator area excludes analytics. An email placeholder older than the two-hour window is missed, and another browser cannot claim an account already marked.
+
+Verification on the draft passed typecheck, lint (44 existing warnings) and all 39 focused tests. The requested Convex/platform/home/auth run passed 5,260 tests and skipped five. The same 22 subprocess cases failed as in the supplied baseline; a standalone Node spawn probe returned `EPERM`. The users row in the WP96 data map documents the fields and closure treatment.
+
+The separate full `npm test` wrapper stopped in three Open Graph test files. The default production build stalled at compilation and was interrupted. A webpack retry failed reading TypeScript subprocess output in the sandbox. Production build verification is open.
