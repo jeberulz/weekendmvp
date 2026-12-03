@@ -1,37 +1,17 @@
 "use client";
 
-import { useQuery } from "convex/react";
-import { useEffect } from "react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
+import { useEffect, useRef } from "react";
 import { api } from "@/convex/_generated/api";
-import { QuietErrorBoundary } from "@/components/platform/client-gates";
+import { useConsent } from "@/components/consent/ConsentProvider";
+import { readFirstTouch } from "@/components/consent/FirstTouchCapture";
+import { QuietErrorBoundary, WhenConvexReady } from "@/components/platform/client-gates";
 import { useAnalyticsReady } from "@/components/workspace/feedback/useAnalyticsReady";
 import {
   SIGNUP_METHOD_KEY,
   trackWorkspaceEventOnce,
   type SignupMethod,
 } from "@/lib/track";
-
-/**
- * WP109-S1. Fires the `sign_up` event once for a freshly verified account.
- *
- * Why here and not in AuthCard: AuthCard cannot tell a new account from a
- * returning sign-in — both just call `signIn`. The server-derived
- * `emailVerificationTime` can: it is set when the account becomes verified
- * (at OAuth callback, or when a magic link is redeemed). Creation time
- * would be wrong for the email flow, which creates an issuance placeholder
- * row at link-request time.
- *
- * - Fresh means verified within the last hour; older accounts never fire,
- *   so returning logins are excluded by construction.
- * - Once per account per browser (`trackWorkspaceEventOnce` scope key), and
- *   only after analytics consent — a visit before consent does not burn the
- *   shot, because the effect re-runs when `useAnalyticsReady` flips true.
- * - `method` comes from AuthCard's signup-mode stash; a magic link
- *   completed on another device fires without it.
- * - Draws nothing; any failure (expired session, anonymous caller) is
- *   swallowed by the boundary and never takes the page down.
- */
-const SIGNUP_FRESH_MS = 60 * 60 * 1000;
 
 function readSignupMethod(): SignupMethod | undefined {
   try {
@@ -51,28 +31,49 @@ function consumeSignupMethod(): void {
 }
 
 function Live() {
+  const { consent, hasAnalyticsConsent } = useConsent();
   const ready = useAnalyticsReady();
-  const user = useQuery(api.currentUser.requireCurrent, {});
+  const { isAuthenticated } = useConvexAuth();
+  const enabled = consent === true && ready && isAuthenticated;
+  const user = useQuery(api.currentUser.requireCurrent, enabled ? {} : "skip");
+  const userId = enabled ? user?.id : undefined;
+  const recordSignup = useMutation(api.attribution.recordSignup);
+  const attempted = useRef<typeof userId>(undefined);
+
   useEffect(() => {
-    if (!ready || user === undefined) return;
-    const verifiedAt = user.verifiedAt;
-    if (verifiedAt === undefined) return;
-    const now = Date.now();
-    if (verifiedAt > now || now - verifiedAt > SIGNUP_FRESH_MS) return;
+    if (!userId || attempted.current === userId) return;
+    attempted.current = userId;
     const method = readSignupMethod();
-    const sent = trackWorkspaceEventOnce(user.id, {
-      name: "sign_up",
-      props: method ? { method } : {},
+    async function record(scope: string) {
+      const attribution = await readFirstTouch();
+      if (!hasAnalyticsConsent()) {
+        attempted.current = undefined;
+        return;
+      }
+      const { firstTime } = await recordSignup(attribution ? { attribution } : {});
+      // A newsletter redirect can unmount this tracker during the mutation.
+      // Check the current choice again before sending the winning response.
+      if (!firstTime || !hasAnalyticsConsent()) return;
+      const sent = trackWorkspaceEventOnce(scope, {
+        name: "sign_up",
+        props: { method, first_landing_path: attribution?.firstLandingPath, utm_source: attribution?.utmSource },
+      });
+      if (sent) consumeSignupMethod();
+    }
+    void record(userId).catch(() => {
+      // Session expiry and transport failures must never interrupt sign-in.
+      if (attempted.current === userId) attempted.current = undefined;
     });
-    if (sent) consumeSignupMethod();
-  }, [ready, user]);
+  }, [userId, recordSignup, hasAnalyticsConsent]);
   return null;
 }
 
 export function SignupTracker() {
   return (
-    <QuietErrorBoundary>
-      <Live />
-    </QuietErrorBoundary>
+    <WhenConvexReady>
+      <QuietErrorBoundary>
+        <Live />
+      </QuietErrorBoundary>
+    </WhenConvexReady>
   );
 }

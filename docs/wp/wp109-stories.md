@@ -49,3 +49,9 @@ Definition of done: the three missing lead-gen events fire on their success path
 - `sign_up` maps to Meta Pixel `CompleteRegistration` and `newsletter_opt_in` to `Lead` in `lib/track.ts`, matching the existing map (`signup_form_success` → `CompleteRegistration`, `signup_form_submitted` → `Lead`). `idea_request_submitted` stays unmapped and falls through to `trackCustom`.
 - Known limitation: the `method` prop for `sign_up` is best-effort — it is stashed in localStorage by AuthCard in signup mode, so a magic link completed on another device fires the event without `method`. Cross-device double-fire is possible in principle (once-per-browser scope key) but the 1-hour freshness window makes it rare.
 - Promote unknown product decisions to `docs/wp/RULINGS.md`.
+
+## December follow-up on `cursor/signup-attribution`
+
+- [x] Capture the first consented visit and its campaign parameters on the browser, and clear that record on withdrawal.
+- [x] Claim each fresh account once in a Convex mutation. Use the two-hour window from user creation, scrub the fields on deletion, and update the data map.
+- [x] Send the winning signup's landing path and campaign source to GA4. Cover authenticated return destinations and verify consent, account age, repeat visits and the Meta event payload.
