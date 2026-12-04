@@ -130,9 +130,11 @@ test('newsletter composite places Recraft bg in top 60% (bottom 40% stays solid)
   const topRed = data[topIdx];
   assert.ok(topRed > 200, `top area should show red Recraft bg, got R=${topRed}`);
 
-  // Sample bottom-center pixel (x=600, y=500) — should be near-black.
+  // Sample a bottom-panel pixel (x=360, y=560) — should be near-black.
+  // Sits in the gutter between the left meta column and the title column, below
+  // all text, so title wrapping and glyph shaping cannot land on it.
   // Avoid the bottom 4px accent bar (y=626-630).
-  const bottomIdx = (500 * info.width + 600) * channels;
+  const bottomIdx = (560 * info.width + 360) * channels;
   const bottomRed = data[bottomIdx];
   assert.ok(bottomRed < 30, `bottom panel should be near-black, got R=${bottomRed}`);
 });
