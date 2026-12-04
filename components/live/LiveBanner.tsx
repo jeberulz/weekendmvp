@@ -18,6 +18,7 @@ import {
 } from "@/lib/live/schedule";
 
 const DISMISS_KEY = "wmvp-live-banner-dismissed";
+const STARTER_DISMISS_KEY = "wmvp-starter-banner-dismissed";
 const DISMISS_MS = 7 * 24 * 60 * 60 * 1000;
 
 const WEBINAR_DATETIME = "2026-10-31T16:00:00Z";
@@ -27,6 +28,7 @@ export type LiveBannerHeroCopy = {
   headline: string;
   body: string;
   cta: string;
+  href?: string;
 };
 
 type BannerContent = {
@@ -46,6 +48,17 @@ function contentAt(
   src: string,
   copy: LiveBannerHeroCopy | undefined,
 ): BannerContent | null {
+  if (copy?.href !== undefined) {
+    return {
+      eyebrow: "5-to-9 Starter",
+      line: copy.headline,
+      body: copy.body,
+      label: null,
+      ctaLabel: copy.cta,
+      ctaHref: copy.href,
+    };
+  }
+
   const phase = bannerPhase(now);
   if (phase === "hidden") return null;
 
@@ -121,9 +134,9 @@ function contentAt(
   };
 }
 
-function readDismissed(): boolean {
+function readDismissed(key: string): boolean {
   try {
-    const raw = localStorage.getItem(DISMISS_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) return false;
     const until = Number.parseInt(raw, 10);
     return Number.isFinite(until) && Date.now() < until;
@@ -162,8 +175,7 @@ function BannerText({
 
 /**
  * Dismissible banner after the header on /build-with/* and /ideas-for/non-technical.
- * Auto-hides after the build-along starts (14 Nov 15:00 GMT).
- * Pass `copy` for per-tool free_promo headlines on the top hubs.
+ * Scheduled banners auto-hide after the build-along starts (14 Nov 15:00 GMT).
  */
 export function LiveBanner({
   src = "hub",
@@ -171,9 +183,11 @@ export function LiveBanner({
 }: {
   /** utm_source, e.g. bw-claude */
   src?: string;
-  /** Per-tool free_promo copy. Omit → generic free line. */
+  /** Per-tool free_promo copy, or persistent Starter copy with an href. */
   copy?: LiveBannerHeroCopy;
 }) {
+  const isStarter = copy?.href !== undefined;
+  const dismissKey = isStarter ? STARTER_DISMISS_KEY : DISMISS_KEY;
   // Fresh Date.now() on mount + every minute so phase/auto-hide tracks wall
   // clock even when CachedToolHub HTML is still cached for days.
   const [now, setNow] = useState(() => Date.now());
@@ -182,18 +196,21 @@ export function LiveBanner({
   const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
-    setNow(Date.now());
-    if (readDismissed()) setDismissed(true);
-    const id = window.setInterval(() => setNow(Date.now()), 60_000);
+    setDismissed(readDismissed(dismissKey));
+    let id: number | undefined;
+    if (!isStarter) {
+      setNow(Date.now());
+      id = window.setInterval(() => setNow(Date.now()), 60_000);
+    }
     function onStorage() {
-      if (readDismissed()) setDismissed(true);
+      if (readDismissed(dismissKey)) setDismissed(true);
     }
     window.addEventListener("storage", onStorage);
     return () => {
       window.clearInterval(id);
       window.removeEventListener("storage", onStorage);
     };
-  }, []);
+  }, [dismissKey, isStarter]);
 
   if (dismissed) return null;
   const content = contentAt(now, src, copy);
@@ -201,7 +218,7 @@ export function LiveBanner({
 
   function dismiss() {
     try {
-      localStorage.setItem(DISMISS_KEY, String(Date.now() + DISMISS_MS));
+      localStorage.setItem(dismissKey, String(Date.now() + DISMISS_MS));
     } catch {
       /* ignore */
     }
@@ -252,7 +269,7 @@ export function LiveBanner({
     <div className="px-4 pb-0 pt-3 sm:px-6">
       <div
         role="region"
-        aria-label="Free live webinar"
+        aria-label={isStarter ? content.eyebrow : "Free live webinar"}
         className={`mx-auto flex max-w-[896px] flex-wrap items-center gap-x-4 gap-y-2 border border-home-rule bg-[#FCFAF7]/90 px-4 py-2.5 shadow-sm backdrop-blur-md sm:px-5 ${pillShape}`}
       >
         <div className="min-w-0 flex-1">
@@ -265,11 +282,15 @@ export function LiveBanner({
             ) : null}
           </div>
           <p className="text-sm text-home-ink">
-            <BannerText text={content.line} dateTime={content.dateTime} />
+            {isStarter ? content.line : (
+              <BannerText text={content.line} dateTime={content.dateTime} />
+            )}
           </p>
           {content.body ? (
             <p className="mt-0.5 hidden text-xs text-[#6B6457] sm:block">
-              <BannerText text={content.body} dateTime={WEBINAR_DATETIME} />
+              {isStarter ? content.body : (
+                <BannerText text={content.body} dateTime={WEBINAR_DATETIME} />
+              )}
             </p>
           ) : null}
         </div>
@@ -279,7 +300,9 @@ export function LiveBanner({
             type="button"
             onClick={dismiss}
             className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full p-1.5 text-[#6B6457] hover:bg-home-sunk hover:text-home-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-home-ink"
-            aria-label="Dismiss live banner for 7 days"
+            aria-label={
+              isStarter ? "Dismiss Starter banner for 7 days" : "Dismiss live banner for 7 days"
+            }
           >
             <span aria-hidden="true">✕</span>
           </button>
