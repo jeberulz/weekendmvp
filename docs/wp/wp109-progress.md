@@ -50,3 +50,11 @@ First-touch capture runs independently of Convex. The signup tracker covers the 
 Verification on the draft passed typecheck, lint (44 existing warnings) and all 39 focused tests. The requested Convex/platform/home/auth run passed 5,260 tests and skipped five. The same 22 subprocess cases failed as in the supplied baseline; a standalone Node spawn probe returned `EPERM`. The users row in the WP96 data map documents the fields and closure treatment.
 
 The separate full `npm test` wrapper stopped in three Open Graph test files. The default production build stalled at compilation and was interrupted. A webpack retry failed reading TypeScript subprocess output in the sandbox. Production build verification is open.
+
+## 2026-12-03 — PR #406 review follow-up
+
+Work Package on `cursor/signup-attribution`. Start the consented, authenticated claim before GA readiness. Store only the referrer origin, restrict search host matching and share the landing-path exclusions between capture and the Convex sanitizer.
+
+Both TypeScript checks passed. Lint reported 44 existing warnings and zero errors. All 72 focused tests passed. The four named Vitest suites passed 5,293 tests and skipped five, with the same 22 subprocess failures as the supplied baseline. The sandbox returned `EPERM` when spawning Node.
+
+The literal Vitest command with a trailing `.` also picked up repository-wide suites. It reported failures outside the four named suites and was stopped after output stalled. The `npm test` wrapper hit the same three Open Graph failures as the earlier run. The Turbopack build timed out at compilation, and the webpack retry hit the earlier TypeScript `--showConfig` subprocess error.

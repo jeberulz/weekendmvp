@@ -34,11 +34,21 @@ function Live() {
   const { consent, hasAnalyticsConsent } = useConsent();
   const ready = useAnalyticsReady();
   const { isAuthenticated } = useConvexAuth();
-  const enabled = consent === true && ready && isAuthenticated;
+  const enabled = consent === true && isAuthenticated;
   const user = useQuery(api.currentUser.requireCurrent, enabled ? {} : "skip");
   const userId = enabled ? user?.id : undefined;
   const recordSignup = useMutation(api.attribution.recordSignup);
   const attempted = useRef<typeof userId>(undefined);
+  const analyticsReady = useRef(false);
+  const pendingEvents = useRef<(() => void)[]>([]);
+
+  useEffect(() => {
+    analyticsReady.current = ready;
+    if (!ready && consent === true) return;
+    const events = pendingEvents.current;
+    pendingEvents.current = [];
+    if (consent === true) events.forEach(send => send());
+  }, [ready, consent]);
 
   useEffect(() => {
     if (!userId || attempted.current === userId) return;
@@ -51,14 +61,19 @@ function Live() {
         return;
       }
       const { firstTime } = await recordSignup(attribution ? { attribution } : {});
-      // A newsletter redirect can unmount this tracker during the mutation.
-      // Check the current choice again before sending the winning response.
       if (!firstTime || !hasAnalyticsConsent()) return;
-      const sent = trackWorkspaceEventOnce(scope, {
-        name: "sign_up",
-        props: { method, first_landing_path: attribution?.firstLandingPath, utm_source: attribution?.utmSource },
-      });
-      if (sent) consumeSignupMethod();
+      const send = () => {
+        if (!hasAnalyticsConsent()) return;
+        const sent = trackWorkspaceEventOnce(scope, {
+          name: "sign_up",
+          props: { method, first_landing_path: attribution?.firstLandingPath, utm_source: attribution?.utmSource },
+        });
+        if (sent) consumeSignupMethod();
+      };
+      // If analytics was already ready, a winning response can still send
+      // after the newsletter hop unmounts this tracker.
+      if (analyticsReady.current) send();
+      else pendingEvents.current.push(send);
     }
     void record(userId).catch(() => {
       // Session expiry and transport failures must never interrupt sign-in.
