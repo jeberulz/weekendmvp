@@ -872,6 +872,16 @@ const TOOL_PAGES: Record<string, ToolPage> = {
           label: "No-Code MVP: How to Build One in a Weekend →",
         },
       },
+      {
+        question: "Is there software that can spin up an MVP over a weekend?",
+        answer:
+          "Yes: Lovable and Bolt.new turn a plain-English description into a working app, and Bubble, Softr, and Glide let you start from a template. Define one job, pick one tool, and ship a shareable link to 10 users.",
+      },
+      {
+        question: "What's the best tool to build an MVP if I can't code?",
+        answer:
+          "Start with Lovable or Bolt.new, where you describe the app in plain English and get something working with no setup. If your data already lives in a spreadsheet or the app needs heavier logic, use Glide or Softr for a Google Sheet or Airtable base, and Bubble for logins and complex logic.",
+      },
     ],
   },
   replit: {

@@ -13,6 +13,10 @@
   "whatIs": {
     "title": "What is Weekend MVP?",
     "intro": "Weekend MVP is a library of researched startup ideas sized for one person and about one weekend. Each idea includes problem, market notes, stack, and copy-paste prompts for tools like Cursor, Claude, and Lovable so you can ship a live MVP without quitting your job.",
+    "answerFirst": {
+      "title": "What would you recommend to spin up an MVP over a weekend?",
+      "answer": "Pick one idea sized for one person, build it on Saturday, and show someone on Sunday. Weekend MVP gives you researched ideas with the problem, market notes, stack, and copy-paste prompts for Cursor, Claude, and Lovable, so you spend the weekend building instead of planning."
+    },
     "navigation": "Start here",
     "startHere": {
       "browse": "Browse startup ideas",
