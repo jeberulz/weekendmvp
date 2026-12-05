@@ -65,6 +65,7 @@ function WaitlistForm({ placement }: { placement: "hero" | "final" }) {
   return (
     <div className="grid w-full max-w-[520px] gap-2 text-left">
       <BeehiivSubscribeForm
+        noAutomation
         tags={[GROK_BOT_MASTERCLASS_WAITLIST_TAG]}
         utmCampaign="grok-bot-masterclass"
         utmSource={`grok-bot-masterclass-${placement}`}

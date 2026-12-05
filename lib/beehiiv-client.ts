@@ -80,9 +80,11 @@ export async function subscribeViaApi({
       body: JSON.stringify({
         email,
         ...(firstName ? { first_name: firstName } : {}),
-        ...(automationIds && automationIds.length > 0
-          ? { automation_ids: automationIds }
-          : {}),
+        // Send the key whenever the caller explicitly passed a list —
+        // including an explicitly empty one ("no automation", used by
+        // tag-only waitlists). Only `undefined` (caller said nothing)
+        // omits it, which keeps the route's default welcome automation.
+        ...(automationIds !== undefined ? { automation_ids: automationIds } : {}),
         ...(utmCampaign ? { utm_campaign: utmCampaign } : {}),
         ...(utmSource ? { utm_source: utmSource } : {}),
         ...(tags && tags.length > 0 ? { tags } : {}),

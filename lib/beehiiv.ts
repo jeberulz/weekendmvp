@@ -84,11 +84,15 @@ export async function beehiivSubscribe(
     email: params.email,
     reactivate_existing: true,
     send_welcome_email: false,
-    automation_ids: params.automationIds,
     custom_fields: params.firstName
       ? [{ name: "first_name", value: params.firstName }]
       : [],
   };
+  // automation_ids is optional in the Beehiiv v2 create body. Omit the key
+  // entirely for tag-only enrollments (empty list) rather than sending an
+  // empty array — no automation is requested either way, and an empty
+  // array is untested against the live API.
+  if (params.automationIds.length > 0) body.automation_ids = params.automationIds;
   if (params.formId) body.form_id = params.formId;
   if (params.utmSource) body.utm_source = params.utmSource;
   if (params.utmMedium) body.utm_medium = params.utmMedium;

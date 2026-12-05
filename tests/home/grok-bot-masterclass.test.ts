@@ -156,6 +156,32 @@ describe("Grok Bot masterclass waitlist page", () => {
     }));
   });
 
+  test("sends an explicit empty automation list for the tag-only waitlist", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ success: true, tags_applied: true })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(subscribeViaApi({
+      email: "test@example.com",
+      automationIds: [],
+      tags: [GROK_BOT_MASTERCLASS_WAITLIST_TAG],
+      utmCampaign: "grok-bot-masterclass",
+      utmSource: "grok-bot-masterclass-hero",
+    })).resolves.toMatchObject({ ok: true, tagsApplied: true });
+
+    expect(fetchMock).toHaveBeenCalledWith("/api/subscribe", expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({
+        email: "test@example.com",
+        automation_ids: [],
+        utm_campaign: "grok-bot-masterclass",
+        utm_source: "grok-bot-masterclass-hero",
+        tags: ["grok-bot-masterclass-waitlist"],
+      }),
+    }));
+  });
+
   test("reports a failed tag application even when the subscribe succeeds", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ success: true, tags_applied: false })),
