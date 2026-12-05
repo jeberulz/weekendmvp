@@ -35,7 +35,17 @@ const ALLOWED_UTM_CAMPAIGNS = new Set([
   "5-to-9-starter",
   "5-to-9-builder",
   "proof-of-work",
+  "grok-bot-masterclass",
 ]);
+
+/**
+ * Subscriber tags a caller may request via `tags` in the body. Tags are
+ * applied by name after enrollment (see lib/beehiiv.ts). Allowlisted for the
+ * same reason as automations: a tag can gate content and audience counts, so
+ * an arbitrary caller must not be able to apply one. The Grok Bot
+ * masterclass waitlist segment counts this tag.
+ */
+const ALLOWED_TAGS = new Set(["grok-bot-masterclass-waitlist"]);
 
 function corsHeaders(origin: string | null): Record<string, string> {
   const isAllowed =
@@ -135,6 +145,13 @@ export async function POST(request: Request) {
       ? body.form_id
       : DEFAULT_FORM_ID;
 
+  // Tag names are allowlisted like automations; anything else is dropped.
+  const tags = Array.isArray(body.tags)
+    ? body.tags.filter(
+        (tag): tag is string => typeof tag === "string" && ALLOWED_TAGS.has(tag),
+      )
+    : [];
+
   if (!process.env.BEEHIIV_API_KEY) {
     return json(500, { error: "BEEHIIV_API_KEY not configured" }, cors);
   }
@@ -153,6 +170,7 @@ export async function POST(request: Request) {
       utmSource,
       utmMedium,
       utmCampaign,
+      tags: tags.length > 0 ? tags : undefined,
     });
 
     if (!result.ok) {
@@ -191,7 +209,8 @@ export async function POST(request: Request) {
       {
         success: true,
         data: result.data ?? {},
-        routed_to: { automation_ids: automationIds, utm_campaign: utmCampaign },
+        ...(tags.length > 0 ? { tags_applied: result.tagsApplied === true } : {}),
+        routed_to: { automation_ids: automationIds, utm_campaign: utmCampaign, tags },
       },
       cors,
     );
