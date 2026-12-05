@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   subscribeViaApi,
   type AllowedAutomationId,
+  type AllowedTag,
 } from "@/lib/beehiiv-client";
 import { trackEvent } from "@/lib/track";
 import { cn } from "@/lib/utils";
@@ -66,6 +67,15 @@ type BeehiivSubscribeFormProps = {
   automationId?: AllowedAutomationId;
   utmCampaign?: string;
   utmSource?: string;
+  /** Allowlisted subscriber tag names to apply after enrollment. */
+  tags?: AllowedTag[];
+  /**
+   * Skip the Beehiiv embed fallback when the API call fails. The fallback
+   * creates the subscriber WITHOUT any requested tags, so for flows where the
+   * tag is the point (a waitlist count) a visible error beats a silent
+   * untagged signup.
+   */
+  disableEmbedFallback?: boolean;
   /** Where to send the user after success. Default mirrors legacy behavior. */
   successHref?: string | null;
   /** Called instead of (or in addition to) redirecting. */
@@ -93,6 +103,8 @@ export function BeehiivSubscribeForm({
   automationId,
   utmCampaign,
   utmSource,
+  tags,
+  disableEmbedFallback = false,
   successHref = "/starter-kit?subscribed=true",
   onSuccess,
   optimisticSuccessMs,
@@ -181,10 +193,20 @@ export function BeehiivSubscribeForm({
       automationIds: automationId ? [automationId] : undefined,
       utmCampaign,
       utmSource,
+      tags,
     });
     clearTimeout(unlockTimer.current);
     clearTimeout(slowTimer.current);
     inFlight.current = false;
+
+    // The subscriber exists but the tag did not land: the waitlist count
+    // would miss them. Surface an error so they retry (the retry re-applies
+    // the tag via the 409 path) instead of claiming success.
+    if (result.ok && result.tagsApplied === false) {
+      trackEvent("signup_form_error", { error: "tag_not_applied" });
+      showError("rejectedEmail");
+      return;
+    }
 
     if (result.ok) {
       finish("api");
@@ -200,6 +222,12 @@ export function BeehiivSubscribeForm({
     if (!failedAfterUnlock && result.status && result.status >= 400 && result.status < 500) {
       trackEvent("signup_form_submitted", { method: "api", email_domain: emailDomain });
       trackEvent("signup_form_error", { error: "address_rejected" });
+      showError("rejectedEmail");
+      return;
+    }
+    if (disableEmbedFallback) {
+      // No embed fallback: it would create the subscriber without the tag.
+      trackEvent("signup_form_error", { error: "api_failed" });
       showError("rejectedEmail");
       return;
     }
@@ -250,10 +278,26 @@ export function BeehiivSubscribeForm({
       automationIds: automationId ? [automationId] : undefined,
       utmCampaign,
       utmSource,
+      tags,
     });
+
+    if (result.ok && result.tagsApplied === false) {
+      // Subscribed but untagged: the waitlist would miss them. Error and let
+      // them retry (the retry re-applies the tag via the 409 path).
+      trackEvent("signup_form_error", { error: "tag_not_applied" });
+      setStatus("error");
+      return;
+    }
 
     if (result.ok) {
       finish("api");
+      return;
+    }
+
+    if (disableEmbedFallback) {
+      // No embed fallback: it would create the subscriber without the tag.
+      trackEvent("signup_form_error", { error: "api_failed" });
+      setStatus("error");
       return;
     }
 
