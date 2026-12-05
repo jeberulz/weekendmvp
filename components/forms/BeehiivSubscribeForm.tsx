@@ -65,6 +65,14 @@ type OptimisticUnlock = { email: string; via: "api" | "timer" | "fallback" };
 
 type BeehiivSubscribeFormProps = {
   automationId?: AllowedAutomationId;
+  /**
+   * Enroll with no automation: tag-only signup. The route distinguishes
+   * this explicit empty list from "caller said nothing", which keeps the
+   * default welcome automation. For flows whose promise is "one email
+   * when it opens, nothing else until then" (a waitlist count), where
+   * the tag — not any automation — is the point.
+   */
+  noAutomation?: boolean;
   utmCampaign?: string;
   utmSource?: string;
   /** Allowlisted subscriber tag names to apply after enrollment. */
@@ -101,6 +109,7 @@ type BeehiivSubscribeFormProps = {
 
 export function BeehiivSubscribeForm({
   automationId,
+  noAutomation = false,
   utmCampaign,
   utmSource,
   tags,
@@ -190,7 +199,7 @@ export function BeehiivSubscribeForm({
     const result = await subscribeViaApi({
       email,
       firstName: firstName || undefined,
-      automationIds: automationId ? [automationId] : undefined,
+      automationIds: noAutomation ? [] : automationId ? [automationId] : undefined,
       utmCampaign,
       utmSource,
       tags,
@@ -275,7 +284,7 @@ export function BeehiivSubscribeForm({
     const result = await subscribeViaApi({
       email,
       firstName: firstName || undefined,
-      automationIds: automationId ? [automationId] : undefined,
+      automationIds: noAutomation ? [] : automationId ? [automationId] : undefined,
       utmCampaign,
       utmSource,
       tags,

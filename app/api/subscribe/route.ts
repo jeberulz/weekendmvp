@@ -12,6 +12,14 @@
  * to the default automation so this endpoint cannot be abused to enroll
  * emails into arbitrary flows.
  *
+ * An explicitly EMPTY automation_ids array ([]) means "tag-only": enroll
+ * with no automation at all. That is the Grok Bot masterclass waitlist
+ * path — its promise is "One email when the masterclass opens. Nothing
+ * else until then." Absent automation_ids keeps the default welcome
+ * flow. The client helper (lib/beehiiv-client.ts) sends the key whenever
+ * the caller explicitly passed a list, including an empty one, and omits
+ * it only when the caller said nothing.
+ *
  * On Beehiiv success, the event is also logged to Convex
  * (api.subscriptions.record) fire-and-forget — Beehiiv is the source of
  * truth for enrollment; a Convex failure never affects the user response.
@@ -127,12 +135,20 @@ export async function POST(request: Request) {
   );
 
   // Honor explicit automation routing if the caller provides allowed IDs.
+  // An explicitly empty list means "tag-only": enroll with no automation.
+  // Absent automation_ids — or a list of only disallowed IDs — keeps the
+  // default welcome flow, so this endpoint cannot be abused to silently
+  // skip enrollment or to enroll into arbitrary flows.
   let automationIds = [DEFAULT_AUTOMATION_ID];
-  if (Array.isArray(body.automation_ids) && body.automation_ids.length > 0) {
-    const filtered = body.automation_ids.filter(
-      (id): id is string => typeof id === "string" && ALLOWED_AUTOMATIONS.has(id),
-    );
-    if (filtered.length > 0) automationIds = filtered;
+  if (Array.isArray(body.automation_ids)) {
+    if (body.automation_ids.length === 0) {
+      automationIds = [];
+    } else {
+      const filtered = body.automation_ids.filter(
+        (id): id is string => typeof id === "string" && ALLOWED_AUTOMATIONS.has(id),
+      );
+      if (filtered.length > 0) automationIds = filtered;
+    }
   }
 
   // Pages may also override the UTM campaign (allowlisted) and form ID.
