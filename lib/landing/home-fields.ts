@@ -20,6 +20,10 @@ export const homeFields = {
   }, { label: "Opening" }),
   whatIs: fields.object({
     title, intro, navigation: text("Links heading"),
+    answerFirst: fields.object({
+      title: fields.text({ label: "Question" }),
+      answer: fields.text({ label: "Answer", multiline: true }),
+    }, { label: "Weekend MVP question" }),
     startHere: fields.object({
       browse: text("Idea library"), dmarc: text("DMARC monitor"), prompts: text("Prompt regression"),
       kit: text("Starter Kit"), starter: text("5-to-9 Starter"), builder: text("5-to-9 Builder"),
