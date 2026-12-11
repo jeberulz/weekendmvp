@@ -52,24 +52,32 @@ export function landingPath(value: unknown): string | undefined {
   return path.slice(0, MAX_LENGTH);
 }
 
+export function referrerOrigin(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  try {
+    const url = new URL(value);
+    if (["https:", "http:"].includes(url.protocol) && !url.username && !url.password && url.origin.length <= MAX_LENGTH) {
+      return url.origin;
+    }
+  } catch {
+    // Missing or malformed referrers are common on direct visits.
+  }
+  return undefined;
+}
+
 export function sanitizeFirstTouch(input: unknown, now: number): FirstTouch {
   const touch: FirstTouch = {};
   if (!input || typeof input !== "object") return touch;
   const fields = input as Record<string, unknown>;
   const path = landingPath(fields.firstLandingPath);
   if (path) touch.firstLandingPath = path;
-  if (typeof fields.firstReferrer === "string") {
-    try {
-      const url = new URL(fields.firstReferrer);
-      if (["https:", "http:"].includes(url.protocol) && !url.username && !url.password && url.origin.length <= MAX_LENGTH) {
-        touch.firstReferrer = url.origin;
-        // Recompute from the host even when the caller supplies a search source.
-        const source = Object.keys(searchHosts).find(key => searchHosts[key].test(url.hostname));
-        if (source) touch.firstSearchSource = source;
-      }
-    } catch {
-      // Missing or malformed referrers are common on direct visits.
-    }
+  const origin = referrerOrigin(fields.firstReferrer);
+  if (origin !== undefined) {
+    touch.firstReferrer = origin;
+    // Recompute from the host even when the caller supplies a search source.
+    const { hostname } = new URL(origin);
+    const source = Object.keys(searchHosts).find(key => searchHosts[key].test(hostname));
+    if (source) touch.firstSearchSource = source;
   }
   for (const key of Object.keys(campaignParams) as (keyof typeof campaignParams)[]) {
     const label = campaignValue(fields[key]);
