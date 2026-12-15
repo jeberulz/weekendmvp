@@ -41,19 +41,43 @@ function contactEmail(input: unknown): string | null {
   return email;
 }
 
-// Only the comment flow with an explicit opening opt-in may use this credential.
-// The direct-message trigger skips that opt-in, even with a cached email.
-export async function POST(request: Request) {
-  const secret = process.env.BLOTATO_IDEA_SECRET?.trim();
-  if (!secret || secret.length < 32) return reply(503);
-  const auth = request.headers.get("authorization") ?? "";
-  if (!timingSafeEqual(digest(auth), digest(`Bearer ${secret}`))) return reply(401);
+// Public SHA-256 verifier for a random 256-bit token held only by Blotato.
+// The digest cannot authenticate requests. A server override replaces it entirely.
+// Set the override to "disabled" to revoke without shipping a new verifier.
+function verifier() {
+  const override = process.env.BLOTATO_IDEA_SECRET;
+  if (override !== undefined) {
+    return override.trim().length >= 32 ? digest(`Bearer ${override.trim()}`) : null;
+  }
+  if (process.env.VERCEL_ENV !== "production") return null;
+  return Buffer.from("0958423c6c842aca108a3a00a42092cfe651d9522226abbaf1d63222d9f1ae4c", "hex");
+}
 
+function configuration() {
   const apiKey = process.env.BEEHIIV_API_KEY?.trim();
   const publication = process.env.BEEHIIV_PUBLICATION_ID?.trim();
   const guide = process.env.BEEHIIV_GUIDE_AUTOMATION_ID?.trim();
   if (!apiKey || publication !== "pub_5fbc631f-7950-4bac-80fe-80ba70dae2da" ||
-      guide !== GUIDE_AUTOMATION_ID) return reply(503);
+      guide !== GUIDE_AUTOMATION_ID) return null;
+  return { apiKey, publication, guide };
+}
+
+// Readiness checks never read contacts, contact Beehiiv or disclose credentials.
+export function GET() {
+  const ready = Boolean(verifier() && configuration());
+  return Response.json({ ready }, { status: ready ? 200 : 503, headers: { "Cache-Control": "no-store" } });
+}
+
+// Only the comment flow with an explicit opening opt-in may use this credential.
+// The direct-message trigger skips that opt-in, even with a cached email.
+export async function POST(request: Request) {
+  const expected = verifier();
+  if (!expected) return reply(503);
+  const auth = request.headers.get("authorization") ?? "";
+  if (!timingSafeEqual(digest(auth), expected)) return reply(401);
+  const config = configuration();
+  if (!config) return reply(503);
+  const { apiKey, publication, guide } = config;
   if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
     return reply(415);
   }

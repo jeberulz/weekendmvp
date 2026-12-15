@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { beforeEach, test } from "node:test";
-import { POST } from "../../app/api/blotato/idea/route.ts";
+import { GET, POST } from "../../app/api/blotato/idea/route.ts";
 import { GUIDE_AUTOMATION_ID } from "../../lib/beehiiv-client.ts";
 
 const publication = "pub_5fbc631f-7950-4bac-80fe-80ba70dae2da";
@@ -14,6 +14,7 @@ let calls, queue;
 
 beforeEach((t) => {
   Object.assign(process.env, {
+    VERCEL_ENV: "preview",
     BLOTATO_IDEA_SECRET: secret,
     BEEHIIV_API_KEY: "fake-key",
     BEEHIIV_PUBLICATION_ID: publication,
@@ -134,4 +135,16 @@ test("a successful HTTP status alone does not confirm a matching journey", async
   queue.push(Response.json({ data: subscription }), Response.json({ data: { id: "aj_1234" } }));
   assert.equal(await submit(), 502);
   assert.equal(calls.length, 2);
+});
+
+test("production verifier is one-way, with an explicit kill switch and safe readiness", async () => {
+  delete process.env.BLOTATO_IDEA_SECRET;
+  assert.equal(GET().status, 503);
+  process.env.VERCEL_ENV = "production";
+  assert.deepEqual(await GET().json(), { ready: true });
+  assert.equal(await submit(), 401);
+  process.env.BLOTATO_IDEA_SECRET = "disabled";
+  assert.equal(await submit(), 503);
+  assert.deepEqual(await GET().json(), { ready: false });
+  assert.equal(calls.length, 0);
 });
