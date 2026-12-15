@@ -24,3 +24,7 @@
 7. Roll back by turning the webhook off first and restoring the guide link with no DM email gate. Replace the verifier or set the override to disabled and redeploy. Leave subscription histories and suppression states alone.
 
 [Blotato DM automations](https://help.blotato.com/rest-api-reference/dm-automations) · [Beehiiv subscriptions](https://developers.beehiiv.com/api-reference/subscriptions/create) · [Beehiiv journeys](https://developers.beehiiv.com/api-reference/automation-journeys/create)
+
+## Approved build prerequisite
+
+The production audit blocked CI on @convex-dev/auth 0.0.95. With owner approval, pin the maintained v1 release 0.0.100 in the manifest and lockfile. Its dependencies, peers and generated sign-in action arguments match the prior release. No v2 migration or audit exceptions. CI must pass on the final revision before merge.
