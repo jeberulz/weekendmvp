@@ -148,3 +148,7 @@ The catalogue migration preserves reviewed editorial ratings and evaluates publi
 ### WP120 · Member notifications inbox
 
 `codex/wp120-notifications-inbox` adds a bell to the signed-in workspace header, an Updates panel, the `/dashboard/notifications` inbox, and an owner-only broadcast console at `/admin/notifications`. [Stories](wp/wp120-stories.md) and [progress](wp/wp120-progress.md) track the work.
+
+### WP121 · Instagram IDEA guide enrolment
+
+`codex/wp121-idea-guide-enrolment` connects opted-in Instagram followers to the 5-to-9 Starter through an authenticated Blotato webhook. [Stories](wp/wp121-stories.md) and [progress](wp/wp121-progress.md) cover checks and activation.
