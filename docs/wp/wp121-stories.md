@@ -4,8 +4,8 @@ Branch `codex/wp121-idea-guide-enrolment` · Work Package · [Registry](../PROJE
 
 ## Stories
 
-- [ ] WP121-S1. Receive a Blotato POST after the Instagram follow and email prompts. Authenticate the sender, validate the exact payload, and route only to the existing 5-to-9 Starter. Keep the website signup behaviour intact.
-- [ ] WP121-S2. Cover consent boundaries, malformed payloads, returning subscribers, suppression, duplicates and upstream failures with offline tests. Never log an email or a secret. Keep the operator steps and rollback beside the change.
+- [x] WP121-S1. Receive a Blotato POST after the Instagram follow and email prompts. Authenticate the sender, validate the exact payload, and route only to the existing 5-to-9 Starter. Keep the website signup behaviour intact.
+- [x] WP121-S2. Cover consent boundaries, malformed payloads, returning subscribers, suppression, duplicates and upstream failures with offline tests. Never log an email or a secret. Keep the operator steps and rollback beside the change.
 - [ ] WP121-S3. Verify deployment before publishing the flow. Check one fresh opt-in, a single Beehiiv journey and receipt of Day 1. Account for cached contact emails in the consent prompt.
 
 ## Out of scope
