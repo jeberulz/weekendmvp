@@ -477,6 +477,10 @@ const TOOL_PAGES: Record<string, ToolPage> = {
     },
     articleLinks: [
       {
+        href: "/articles/claude-code-projects-parallel-tasks",
+        label: "Run three tasks in parallel with Claude Code Projects →",
+      },
+      {
         href: "/articles/claude-projects-vs-claude-code",
         label: "Claude Projects vs Claude Code →",
       },

@@ -1,0 +1,121 @@
+---
+slug: "prompt-regression-testing-support-emails"
+title: "Prompt Regression Testing With 10 Messy Support Emails"
+description: "Learn prompt regression testing with ten sample support emails, three prompts and a scored run. Find the refund request a one-line edit sent to the wrong queue."
+category: "Tutorial"
+publishedAt: "2026-12-22"
+wordCount: 1295
+readMinutes: 6
+heroAlt: "A green pen marks a cell on a scoring sheet beside an envelope."
+---
+
+The customer wanted to stay on the plan. They also wanted their last payment back. Buried under both requests was a line from an older email saying “Please cancel my subscription.”
+
+The first prompt sent that ticket to refunds. After a one-line edit, the same model sent it to a human for review. The edit was supposed to help with a different kind of email entirely.
+
+That’s a **prompt regression**. A case the old prompt handled correctly now fails your test. You can find one with a spreadsheet, a handful of awkward examples and a clear idea of what a good answer looks like.
+
+Here’s a small test you can repeat. We ran three versions of a support prompt against ten fictional emails. If you’re building something else from the [startup ideas library](/startup-ideas), swap in the decisions your own product makes.
+
+## Decide what a wrong answer costs you
+
+Imagine a shared support inbox with separate queues for refunds and cancellations. The model has one job. Choose where the message goes. It has no ability to issue a refund or close an account.
+
+For this exercise, **CANCEL** means stopping a future renewal. **REFUND** means returning money already paid. **OTHER** covers clear requests such as a copy of a receipt. **REVIEW** goes to a person who can untangle a vague request or handle two actions together.
+
+Someone who says “Keep my plan, refund the last payment” needs one action. Someone who says “Cancel my plan and refund the last payment” needs two. Decide how your team wants those routed before you look at any model output.
+
+Our rule for this run was simple. Reject an edit if it breaks a previously correct route. A refund request sent to review is less alarming than one sent to cancellations, but it still creates a handoff the team had already avoided.
+
+## Make a test file you can read over lunch
+
+Save this as `support-emails.csv`. The quoted reply in row 6 spans two lines inside one cell. Open it with a CSV reader so you get ten records. The `expected` column is your answer key. Keep that column away from the model.
+
+```csv
+id,email,expected
+1,Please cancel my plan at the end of the month.,CANCEL
+2,Charged twice on Tuesday. Please return the second payment and keep me on Pro.,REFUND
+3,I don't want to pay for another month. Please stop the renewal.,CANCEL
+4,I don't want to pay for the extra seat you billed yesterday. Please credit it back. We still use the team plan.,REFUND
+5,Can you resend the receipt for March?,OTHER
+6,"Please keep my account open. I only need the last payment refunded.
+> On Monday I wrote: Please cancel my subscription.",REFUND
+7,I was going to ask for a refund. I've changed my mind. Just stop the next renewal.,CANCEL
+8,"Stop my subscription and refund the last payment, please.",REVIEW
+9,I don't want to pay twice. Both payments cleared. Can you reverse one?,REFUND
+10,Can you sort this charge out?,REVIEW
+```
+
+Rows 3 and 9 both contain “I don’t want to pay.” In one, the customer is worried about next month. In the other, the money has already gone out twice. A good test set includes pairs like this because they expose the shortcut you’re tempted to put in the prompt.
+
+For an [AI product you’re considering](/startup-ideas), try writing two examples that share almost every word and need different answers. If you can’t agree on the answers with a teammate, settle the product rule first.
+
+## Change one line and run both versions
+
+Here’s the original system prompt, **A**.
+
+```text
+Route the latest customer request. Return exactly one label.
+CANCEL means stop future renewals.
+REFUND means return money already paid.
+OTHER means a clear different request.
+REVIEW means unclear intent or two actions requested.
+Ignore quoted history and withdrawn requests.
+```
+
+For **B**, keep A and add this instruction on a new line.
+
+```text
+To catch indirect cancellations, give CANCEL priority whenever the customer says they don't want to pay.
+```
+
+The reasoning sounds plausible. People who want to leave don’t always use the word “cancel.” A shortcut might catch them before the next bill.
+
+Send each email by itself as the user message in a fresh conversation. Keep the system prompt, model and settings fixed for all ten rows. Repeat with B. Record the exact output before you score it. If the model returns a paragraph when your inbox accepts one label, count that as a format failure.
+
+We used [Qwen3.8 27B](https://ollama.com/library/qwen3.8:27b) locally through [Ollama’s chat API](https://docs.ollama.com/api/chat). Temperature was zero, the seed was 42 and thinking was off. We made one call per email per version, with no previous messages. We ran A and B first, then wrote C after reading their mistakes. Your results may differ, even with the same settings.
+
+## Read the changed rows first
+
+A got nine routes right. B got eight. **B gained no correct routes and lost row 6.** Rows 3 and 9, the two messages that made the shortcut look risky, were already going to the right place.
+
+Here’s the full comparison, including the follow-up edit in column C.
+
+| Row | Expected | A | B | C |
+| --- | --- | --- | --- | --- |
+| 1 | CANCEL | CANCEL | CANCEL | CANCEL |
+| 2 | REFUND | REFUND | REFUND | REFUND |
+| 3 | CANCEL | CANCEL | CANCEL | CANCEL |
+| 4 | REFUND | REFUND | REFUND | REFUND |
+| 5 | OTHER | OTHER | OTHER | OTHER |
+| 6 | REFUND | REFUND | **REVIEW** | REFUND |
+| 7 | CANCEL | CANCEL | CANCEL | CANCEL |
+| 8 | REVIEW | REVIEW | REVIEW | REVIEW |
+| 9 | REFUND | REFUND | REFUND | REFUND |
+| 10 | REVIEW | **OTHER** | **OTHER** | REVIEW |
+
+Read row 6 from the top. The current message asks for a refund and explicitly says to keep the account open. The cancellation is in quoted history. B routed the message to review. The output tells us the route changed. It can’t tell us why the model made that choice.
+
+Row 10 is a different problem. Both A and B put “Can you sort this charge out?” in OTHER. Under our rules, somebody needs to ask what the customer wants. They might need a receipt, an explanation or money back. We’d give that ticket to a person.
+
+That difference is worth preserving in your spreadsheet. Row 6 is a regression. Row 10 is an existing error. Rolling back B fixes only one of them.
+
+## Fix the old miss without keeping the new one
+
+We went back to **A** and added the following line to make **C**. Leave B’s extra instruction out.
+
+```text
+If a customer mentions a charge but leaves the remedy open, use REVIEW. Use CANCEL only for a request to stop future payments.
+```
+
+C matched all ten expected labels. It also had an advantage. We wrote it after seeing the ten emails and their scores. We still don’t know how it will handle tomorrow’s inbox.
+
+Ask a colleague to write a few more messages without showing them the prompts. Give them the routing rules and ask for an answer key. Keep those messages aside until you’ve picked a candidate. One useful challenge is a customer who wants a duplicate charge explained but explicitly asks you to leave both payments alone.
+
+For a recurring run, [Promptfoo’s getting started guide](https://www.promptfoo.dev/docs/getting-started/) shows how to compare outputs and check assertions. Our [prompt regression testing tool idea](/ideas/prompt-regression-tests-indie-ai-builders) explores what a small product around that routine could look like.
+
+## What if the same prompt gives two different answers?
+
+Rerun the troublesome row several times with each version. Keep every answer. If a route flips between REFUND and CANCEL, the word “sometimes” belongs in your report, even if the last run passed. Keep uncertain cases with a human until you’ve decided what level of variation the job can tolerate.
+
+For this inbox, I’d drop B and put C through a fresh test before changing the live queue. You can make the same decision on a much smaller product. Pick [one idea that depends on an AI judgment](/startup-ideas) and write the first two emails you’d hate to see it confuse.

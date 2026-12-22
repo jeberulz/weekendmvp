@@ -237,6 +237,53 @@
 - **File:** content/articles/design-csv-import-b2b.mdx
 - **Primary query:** CSV import for B2B onboarding
 
+## Reviewed December batch
+
+#### Topic 24
+- [x] **PUBLISHED**
+- **Title:** How to Run Three Tasks in Parallel With Claude Code Projects
+- **Slug:** claude-code-projects-parallel-tasks
+- **Framework:** How-To
+- **Published:** 2026-12-22
+- **File:** content/articles/claude-code-projects-parallel-tasks.mdx
+- **Primary query:** claude code projects
+
+#### Topic 25
+- [x] **PUBLISHED**
+- **Title:** 5 SaaS Startup Ideas Hiding in Small Business Spreadsheets
+- **Slug:** saas-startup-ideas-small-business-spreadsheets
+- **Framework:** Listicle
+- **Published:** 2026-12-22
+- **File:** content/articles/saas-startup-ideas-small-business-spreadsheets.mdx
+- **Primary query:** saas startup ideas
+
+#### Topic 26
+- [x] **PUBLISHED**
+- **Title:** Vibe Coding an MVP That Spots Freelance Scope Creep
+- **Slug:** vibe-coding-mvp-freelance-scope-creep
+- **Framework:** How-To
+- **Published:** 2026-12-22
+- **File:** content/articles/vibe-coding-mvp-freelance-scope-creep.mdx
+- **Primary query:** vibe coding mvp
+
+#### Topic 27
+- [x] **PUBLISHED**
+- **Title:** Prompt Regression Testing With 10 Messy Support Emails
+- **Slug:** prompt-regression-testing-support-emails
+- **Framework:** How-To
+- **Published:** 2026-12-22
+- **File:** content/articles/prompt-regression-testing-support-emails.mdx
+- **Primary query:** prompt regression testing
+
+#### Topic 28
+- [x] **PUBLISHED**
+- **Title:** How to Run a Vibe Coding Design Sprint in a Weekend
+- **Slug:** vibe-coding-design-sprint-weekend
+- **Framework:** How-To
+- **Published:** 2026-12-22
+- **File:** content/articles/vibe-coding-design-sprint-weekend.mdx
+- **Primary query:** vibe coding design sprints
+
 ---
 
 ## Ship checklist for each topic
@@ -246,5 +293,5 @@
 3. Hub → article links on matching `/build-with/*` and `/ideas-for/*`
 4. `npm run og:generate -- --slug {slug} --surface article --non-blocking`
 5. Commit + PR (do not merge without John)
-6. **Post-merge (John):** `npm run seed:convex -- --only articles --prod`
+6. **Post-merge (John)** For topics 24–28, use only the [WP122 five-article update](../../../../docs/wp/wp122-progress.md#production-update-for-topics-2428). Reserve `npm run seed:convex -- --only articles --prod` for an approved refresh of the entire article catalogue.
 7. Mark topic PUBLISHED here

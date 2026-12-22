@@ -1271,6 +1271,66 @@
         "accent": "lime",
         "status": "ready"
       }
+    },
+    {
+      "slug": "claude-code-projects-parallel-tasks",
+      "title": "How to Run Three Tasks in Parallel With Claude Code Projects",
+      "description": "Use Claude Code Projects to build a waitlist in three parallel threads. Copy the prompts, share one signup record and catch a mismatch before you merge.",
+      "wordCount": 1206,
+      "readMinutes": 6,
+      "og": {
+        "subject": "Three overlapping unlined ivory index cards beside one pencilled signup row on a charcoal desk, raking mint light from the left, editorial macro photograph, very shallow focus, no people or legible text",
+        "accent": "mint",
+        "status": "ready"
+      }
+    },
+    {
+      "slug": "saas-startup-ideas-small-business-spreadsheets",
+      "title": "5 SaaS Startup Ideas Hiding in Small Business Spreadsheets",
+      "description": "Find five SaaS startup ideas in the rows small businesses chase every week. See the sample data, who might pay and what to ask before you build a prototype.",
+      "wordCount": 1266,
+      "readMinutes": 6,
+      "og": {
+        "subject": "A close-up of a single printed job sheet, ruled columns with one empty cell circled in lime pencil, rough paper grain on a dark desk, editorial macro photograph, very shallow focus, no people or legible text",
+        "accent": "lime",
+        "status": "ready"
+      }
+    },
+    {
+      "slug": "vibe-coding-mvp-freelance-scope-creep",
+      "title": "Vibe Coding an MVP That Spots Freelance Scope Creep",
+      "description": "Try vibe coding an MVP that compares a freelance brief with a new client request. Copy the prompts, test three requests and catch a promise the AI made for you.",
+      "wordCount": 1391,
+      "readMinutes": 7,
+      "og": {
+        "subject": "A still life of a closed, plain dark purple document folder lying flat and unattended on an empty tabletop, an extra ivory page peeking out from the side. Single violet side light illuminating the layers of paper. No other objects.",
+        "accent": "lavender",
+        "status": "ready"
+      }
+    },
+    {
+      "slug": "prompt-regression-testing-support-emails",
+      "title": "Prompt Regression Testing With 10 Messy Support Emails",
+      "description": "Learn prompt regression testing with ten sample support emails, three prompts and a scored run. Find the refund request a one-line edit sent to the wrong queue.",
+      "wordCount": 1295,
+      "readMinutes": 6,
+      "og": {
+        "subject": "A printed scoring grid with one corrected answer marked in lime pencil, resting on closed envelopes, deep shadow, editorial macro photograph, very shallow focus, no people or legible text",
+        "accent": "lime",
+        "status": "ready"
+      }
+    },
+    {
+      "slug": "vibe-coding-design-sprint-weekend",
+      "title": "How to Run a Vibe Coding Design Sprint in a Weekend",
+      "description": "Run a weekend vibe coding design sprint with five people and one task. Copy the invite, prototype prompt and test script to see where clients get stuck.",
+      "wordCount": 1392,
+      "readMinutes": 7,
+      "og": {
+        "subject": "A stack of five pastel index cards bound by a single elastic band, fanned out on a dark table, viewed from above, illuminated by a mint desk lamp off frame, blank surfaces, no human figures or hands, no text.",
+        "accent": "mint",
+        "status": "ready"
+      }
     }
   ]
 }
