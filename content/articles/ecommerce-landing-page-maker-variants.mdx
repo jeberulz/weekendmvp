@@ -1,0 +1,87 @@
+---
+slug: "ecommerce-landing-page-maker-variants"
+title: "Which Ecommerce Landing Page Maker Handles Variants Best?"
+description: "We tested three WooCommerce page builders with two coffee grinds on a phone-sized screen. See which let shoppers choose a bag and kept the right checkout price."
+category: "Comparison"
+publishedAt: "2026-12-22"
+wordCount: 887
+readMinutes: 4
+heroAlt: "Two folded paper coffee bags with different coloured seals stand among scattered beans."
+---
+
+I’d use the WordPress block editor for a new, one-product WooCommerce page. If your shop already runs Elementor or Beaver Builder, I’d keep it.
+
+We put the same bag of coffee through all three. On each page, a shopper could choose whole beans for £12 or filter grind for £13. **All six checkout reviews showed the correct grind, quantity and price at checkout.**
+
+The surprise came a step earlier. A button labelled “Select options” took the shopper away from the landing page in every builder. Changing one line inside the page let them choose their coffee on the spot.
+
+If you’re picking an **ecommerce landing page maker** or building a [tool for online sellers](/startup-ideas), that’s the bit I’d test first.
+
+## One bag, two grinds, three ways to build the page
+
+Our fictional roaster, Mill Lane Coffee, sells a 250 g bag for Saturday collection. Its landing page gets one product photo, a tasting note and a choice of grind. Nobody should have to know a product code to order ground coffee.
+
+We set up a local WordPress shop with a single [WooCommerce variable product](https://woocommerce.com/document/variable-product/). Each option had its own price and stock code. We left the default grind blank so the shopper had to pick one.
+
+| Brief | Whole bean | Filter |
+| --- | --- | --- |
+| Bag | Morning roast, 250 g | Morning roast, 250 g |
+| Code | ML-WHOLE | ML-FILTER |
+| Quantity | 1 | 1 |
+| Expected total | £12.00 | £13.00 |
+
+The page title, [coffee photograph by engin akyurt](https://unsplash.com/photos/a-brown-paper-bag-full-of-coffee-beans--fHykZfnjJA), theme and cart were the same in all three builds. We used a classic WooCommerce checkout with local payment at collection and no shipping or tax adjustments. We stopped at the order review. No payment went through.
+
+We used mobile emulation in Chromium at 390 by 844 pixels. Each trip to checkout started with a fresh browser session and an empty cart. This tests one layout and one shopping journey. It tells us nothing about conversion rates or how the pages feel on a particular phone.
+
+## Why did “Add to cart” send us to another page?
+
+For our first attempt, we used the short instruction below, called a shortcode. The number 15 was our product ID. Yours will be different.
+
+```text
+[add_to_cart id="15"]
+```
+
+The result was a price range and a “Select options” link. There was no grind menu. We followed the link on all three pages. Each time it opened the ordinary product page, where the choice finally appeared.
+
+That’s a reasonable route for a catalogue with lots of products. It felt odd for an advert that already promised one particular bag.
+
+For the second attempt, we used the [full product shortcode](https://woocommerce.com/document/woocommerce-shortcodes/page-shortcodes/).
+
+```text
+[product_page id="15"]
+```
+
+Now the photograph, grind menu, selected price and cart button appeared together. Changing the grind from whole bean to filter changed the displayed code from ML-WHOLE to ML-FILTER and the price from £12 to £13.
+
+If you’re working on an [ecommerce landing page generator](/ideas/ai-landing-page-generator-ecommerce), that’s a useful requirement to put in the brief. When you [compare other store ideas](/startup-ideas), look for a choice you can follow from the advert to the order summary.
+
+## What did each page builder put on screen?
+
+We placed the same shortcode in the [WordPress Shortcode block](https://wordpress.org/documentation/article/shortcode-block/), the [Elementor Shortcode widget](https://elementor.com/help/shortcode-widget/) and a [Beaver Builder HTML module](https://docs.wpbeaverbuilder.com/beaver-builder/layouts/modules/html/).
+
+| Builder | Top of grind menu | Filter selection | Order review |
+| --- | ---: | --- | --- |
+| WordPress block editor | 788 px | [See menu](/image/articles/coffee-grind-test/block-filter.png) | [£13](/image/articles/coffee-grind-test/block-checkout.png) |
+| Elementor | 778 px | [See menu](/image/articles/coffee-grind-test/elementor-filter.png) | [£13](/image/articles/coffee-grind-test/elementor-checkout.png) |
+| Beaver Builder Lite | 788 px | [See menu](/image/articles/coffee-grind-test/beaver-filter.png) | [£13](/image/articles/coffee-grind-test/beaver-checkout.png) |
+
+Those distances run from the top of the document to the top edge of the control before selecting a grind. At 844 pixels tall, our screen had just 56 pixels left below the start of the WordPress menu. A short delivery notice above the photo could easily push that choice out of view.
+
+Elementor put the menu ten pixels higher on this theme. I wouldn’t switch builders for ten pixels. I’d try a shorter photo and check whether customers can see both the price and the button after making their choice.
+
+### What did we automate?
+
+We created the layouts with a local script so each builder got the same product and copy. Once the shop was ready, a timed repeat took 8 milliseconds to save the block page, 20 for Elementor and 30 for Beaver Builder. Those are single local page writes. They exclude installation, layout decisions and time in the editor, so they can’t tell you which tool a shop owner would find fastest.
+
+We used WordPress 7.2, WooCommerce 11.4.1, Elementor 4.4.4 and Beaver Builder Lite 2.12.0.2. All three builds needed the same one-line change to keep the grind choice on the landing page.
+
+## Would the right bag reach your customer?
+
+Try a slightly meaner test before you buy traffic. Open the page with an empty cart and pick the cheaper option. Now change your mind. Select the more expensive one and add it to the cart.
+
+Check the product name, grind, quantity and total on the final review screen. If the price changes but the description still says whole bean, a customer without a grinder could end up with a very disappointing Saturday morning.
+
+For a fresh shop, the built-in editor gets my vote because it handled this order without another page-builder plugin. For an existing shop, start with the editor your team already knows. Spend the saved time checking one awkward purchase.
+
+That’s also a good way to judge a [weekend ecommerce idea](/startup-ideas). Pick two versions of the same product that a shopper would hate to mix up. See whether you can still tell them apart at the very end.

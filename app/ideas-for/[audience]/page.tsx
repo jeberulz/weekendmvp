@@ -137,6 +137,10 @@ const AUDIENCE_PAGES: Record<string, AudiencePage> = {
     ],
     articleLinks: [
       {
+        href: "/articles/fintech-startup-ideas-csv",
+        label: "Test five fintech ideas with fictional CSV files →",
+      },
+      {
         href: "/articles/prompt-regression-testing-support-emails",
         label: "Test a prompt change against ten support emails →",
       },
@@ -450,6 +454,10 @@ const AUDIENCE_PAGES: Record<string, AudiencePage> = {
     ],
     articleLinks: [
       {
+        href: "/articles/scale-weekend-app-traffic-spike",
+        label: "Rehearse a burst of signups before launch →",
+      },
+      {
         href: "/articles/ship-it-saturday-framework",
         label: "Ship It Saturday framework →",
       },
@@ -533,6 +541,12 @@ const AUDIENCE_PAGES: Record<string, AudiencePage> = {
         title: "Fast Validation Loops",
         description:
           "Test with ad spend, landing pages, or content experiments before writing a line of code.",
+      },
+    ],
+    articleLinks: [
+      {
+        href: "/articles/ecommerce-landing-page-maker-variants",
+        label: "Compare three WooCommerce pages from grind selection to checkout →",
       },
     ],
     resources: [
@@ -684,6 +698,10 @@ const AUDIENCE_PAGES: Record<string, AudiencePage> = {
       },
     ],
     articleLinks: [
+      {
+        href: "/articles/low-code-mvp-warranty-lookup",
+        label: "Build a warranty lookup for repair calls →",
+      },
       {
         href: "/articles/saas-startup-ideas-small-business-spreadsheets",
         label: "Find five SaaS ideas in everyday spreadsheets →",

@@ -156,3 +156,7 @@ The catalogue migration preserves reviewed editorial ratings and evaluates publi
 ### WP122 · Five reviewed articles
 
 `codex/wp122-reviewed-articles` publishes five guides on parallel work, spreadsheet ideas, freelance scope, prompt testing and design sprints. [Stories](wp/wp122-stories.md) and [progress](wp/wp122-progress.md) cover the release.
+
+### WP123 · Second December article batch
+
+`codex/wp123-reviewed-articles` publishes the reviewed launch, warranty, ecommerce, fintech and quote form guides with their downloadable examples. [Stories](wp/wp123-stories.md) and [progress](wp/wp123-progress.md) cover the release.
