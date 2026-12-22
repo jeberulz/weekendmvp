@@ -1,0 +1,122 @@
+---
+slug: "vibe-coding-design-sprint-weekend"
+title: "How to Run a Vibe Coding Design Sprint in a Weekend"
+description: "Run a weekend vibe coding design sprint with five people and one task. Copy the invite, prototype prompt and test script to see where clients get stuck."
+category: "Tutorial"
+publishedAt: "2026-12-22"
+wordCount: 1392
+readMinutes: 7
+heroAlt: "A stack of colourful cards fans out under a mint desk lamp."
+---
+
+It’s Sunday afternoon. You’ve built a client portal, invited someone to try it and watched them approve the wrong artwork for 500 printed menus.
+
+That’s a pretty useful weekend, provided the printer is fictional.
+
+A **vibe coding design sprint** lets you build just enough of a product to watch someone make a decision. For this one, you’ll put two versions of a menu in front of five people. You want to know whether a café owner can get the right version to print without phoning the designer.
+
+The [original Design Sprint](https://www.character.vc/sprint) takes five days. This is a weekend adaptation for one person with a narrow question and participants booked in advance. The code gets you a believable test. Your most important job on Sunday is to stay quiet.
+
+## Before Friday, find five people who sign things off
+
+Look for people who have recently approved artwork, a website change or a document that went to customers. A café owner who had to get a price list reprinted last month is a great person to ask.
+
+You can use the [client portal idea](/ideas/client-portal) for the exercise or choose [another weekend project](/startup-ideas) where you can reach the people who’ll use it. If your best contacts are teachers, the decision might be which version of a timetable goes home to parents.
+
+Send a short invitation. Here’s one you can adapt.
+
+> Have you had to check a proof from a designer recently? I’m trying out a way to review artwork on a phone. Could you spare 20 minutes on Sunday morning to try a sample job while I watch? I’ll use made-up café details. You won’t need to bring any client files. I’d like to take written notes about where the design gets in your way.
+
+Tell people how you’ll use the notes, who can see them and when you’ll delete them. Ask for their agreement before taking notes. Try half-hour slots from 9am to 11:30am on Sunday. Each person gets 20 minutes and you get ten to reset the prototype and write down what just happened.
+
+Five is a manageable target for this exercise. If you book two people, run two sessions. Keep the other three slots open for the next version.
+
+## Friday evening · Decide what counts as a mistake
+
+At this café, the menu originally said breakfast finished at **11am**. The owner asked for **noon**. The designer sent a corrected proof. Both files are still in the portal.
+
+Sketch the job on paper. The owner opens a link, checks the menu and tells the designer whether to print it. Draw what the owner sees after that decision. It’s easy to forget the last screen until you watch someone tap the same button twice.
+
+Write down your success rule before you start building.
+
+> The owner finds the menu that says noon, approves that version and can explain which file the designer will print. They do it without a hint from me.
+
+Keep a separate note for a close call. Someone who opens the older file, spots 11am and backs out has just demonstrated that your preview helped them recover. Someone who confidently signs off the wrong file has a different problem.
+
+This exercise works well with [ideas that replace a messy email exchange](/startup-ideas). Look for the attachment, date or amount that would cause an awkward call if somebody picked the wrong one.
+
+## Saturday morning · Make both choices believable
+
+Sketch two versions of the page. One opens with a list of files. The other opens on the newest proof with a link to earlier versions. Choose the one you’re most uncertain about. For this walkthrough, start with the file list.
+
+Paste this into your coding tool.
+
+```text
+Make a mobile-friendly prototype for a fictional café called Linden.
+The client opens the menu project without a login.
+Show two proof cards with dates, version numbers and readable previews.
+Version 1, dated 6 May, says Breakfast until 11am.
+Version 2, dated 8 May, says Breakfast until noon.
+Keep the rest of the two menus identical.
+
+Let the client open either proof, return to the list, approve the
+selected version for print or request a change. Show the version
+on the decision receipt. Let the client reopen the receipt from
+the list, including after a refresh.
+
+Use local sample data. Provide a facilitator reset outside the
+client flow. No uploads, real messages, print orders or payments.
+Make every action work with a keyboard. Use words for status.
+```
+
+In this private prototype, you deliberately allow an old proof to be approved. That lets you see whether people can tell the versions apart. A real print workflow should block superseded artwork and show the current proof before anyone commits.
+
+Spend the afternoon trying to break your own test. Open the old proof, go back, open the new one and approve it. Read the receipt. Refresh the page. Reset the prototype and check the next person won’t inherit your approval. Try the whole thing on the phone you’ll use on Sunday.
+
+Once it works, leave it alone. If you keep improving the design between appointments, you’ll have a hard time explaining why the fifth person saw something different from the first.
+
+## Sunday morning · Give everyone the same job
+
+Start by telling the participant you’re testing the design and they can stop at any point. Check they’re comfortable with your notes. Then read this aloud.
+
+> You run Linden Café. Yesterday you asked your designer to change the breakfast finish time to noon. A message has arrived saying the menus are ready to check. Please use this link and do whatever you’d normally do to get the correct menu printed. Say what you’re looking for as you go.
+
+The tempting addition is “Make sure you open the latest version.” Leave that out. Finding the right version is the thing you came to observe.
+
+If they ask “Is this the right one?”, try “What would you do if I wasn’t here?” If they’re stuck and you decide to help, write down the exact hint. At the end ask “What do you think happens next?” and “Which menu would the printer receive?”
+
+The [GOV.UK guide to moderated usability testing](https://www.gov.uk/service-manual/user-research/using-moderated-usability-testing) has more examples of giving a participant a clear goal without telling them how to get there.
+
+## Keep one sheet beside you
+
+Use a row per session. Record the first action even if it surprised you. A tap on a thumbnail that does nothing is worth writing down.
+
+```csv
+Session,First action,Proof checked,Decision saved,Understood result?,Needed help?,Exact words or action,Possible explanation,Next change
+P1,,,,,,,,
+P2,,,,,,,,
+P3,,,,,,,,
+P4,,,,,,,,
+P5,,,,,,,,
+```
+
+Here’s a sample note to show the difference between an observation and a guess.
+
+- **Observation** — P2 opened version 2, returned to the list, tapped the first approval button and read “Version 1 approved” aloud.
+- **Guess** — They expected the button to act on the last proof they opened.
+
+Keep those in separate columns. The first tells you what to reproduce. The second gives you something to investigate. [GOV.UK’s note-taking guidance](https://www.gov.uk/service-manual/user-research/taking-notes-and-recording-user-research-sessions) explains how to capture what happened while the session is still fresh.
+
+## Sunday afternoon · Spend the last hour on one change
+
+Suppose your notes look like that sample. The owner found the correct menu. Making the newest file bigger probably won’t help with what happened next.
+
+Move approval into the open proof. Put “Approve version 2 for print” beside the artwork and make the old proof read-only. Keep the receipt. Now replay the same path yourself, including the trip back to the list. Can you still approve version 1?
+
+If everyone chose the right file but nobody could say whether the designer had been told, spend the hour on the receipt instead. If the sessions revealed no costly mistakes, keep the design and write down the next thing you’re unsure about.
+
+## Can you call the sprint a success with five people?
+
+You can say what those people did on that prototype. You can show a change that prevents a specific mistake. You still need a fresh participant to tell you whether the revised wording makes sense, and a paying customer to tell you what the portal is worth.
+
+Save the first version, your observation sheet and the revised screen together. Next Friday, you’ll know exactly where to start. For a different [weekend startup idea](/startup-ideas), finish this sentence before you open your coding tool. “The mistake I’d like to see while it’s still free to fix is…”

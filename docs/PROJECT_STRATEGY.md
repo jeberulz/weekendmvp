@@ -152,3 +152,7 @@ The catalogue migration preserves reviewed editorial ratings and evaluates publi
 ### WP121 · Instagram IDEA guide enrolment
 
 `codex/wp121-idea-guide-enrolment` connects opted-in Instagram followers to the 5-to-9 Starter through an authenticated Blotato webhook. [Stories](wp/wp121-stories.md) and [progress](wp/wp121-progress.md) cover checks and activation.
+
+### WP122 · Five reviewed articles
+
+`codex/wp122-reviewed-articles` publishes five guides on parallel work, spreadsheet ideas, freelance scope, prompt testing and design sprints. [Stories](wp/wp122-stories.md) and [progress](wp/wp122-progress.md) cover the release.

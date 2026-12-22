@@ -137,6 +137,10 @@ const AUDIENCE_PAGES: Record<string, AudiencePage> = {
     ],
     articleLinks: [
       {
+        href: "/articles/prompt-regression-testing-support-emails",
+        label: "Test a prompt change against ten support emails →",
+      },
+      {
         href: "/articles/design-csv-import-b2b",
         label: "Design a CSV import for your first B2B users →",
       },
@@ -187,6 +191,10 @@ const AUDIENCE_PAGES: Record<string, AudiencePage> = {
       },
     ],
     articleLinks: [
+      {
+        href: "/articles/vibe-coding-design-sprint-weekend",
+        label: "Run a weekend design sprint with a working prototype →",
+      },
       {
         href: "/articles/vibe-coding-for-designers",
         label: "Vibe coding for designers: ship a real app in a weekend →",
@@ -573,6 +581,12 @@ const AUDIENCE_PAGES: Record<string, AudiencePage> = {
           "Automate one repeatable deliverable first, then sell it as a lightweight product to similar clients.",
       },
     ],
+    articleLinks: [
+      {
+        href: "/articles/vibe-coding-mvp-freelance-scope-creep",
+        label: "Build a tool that spots freelance scope creep →",
+      },
+    ],
     resources: [
       {
         title: "Freelancers Union",
@@ -667,6 +681,12 @@ const AUDIENCE_PAGES: Record<string, AudiencePage> = {
         title: "ROI-First Judgment",
         description:
           "You can quickly reject nice-to-have ideas and focus on tools that save time or recover revenue.",
+      },
+    ],
+    articleLinks: [
+      {
+        href: "/articles/saas-startup-ideas-small-business-spreadsheets",
+        label: "Find five SaaS ideas in everyday spreadsheets →",
       },
     ],
     resources: [
