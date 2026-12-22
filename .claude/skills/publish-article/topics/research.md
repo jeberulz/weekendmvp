@@ -293,5 +293,5 @@
 3. Hub → article links on matching `/build-with/*` and `/ideas-for/*`
 4. `npm run og:generate -- --slug {slug} --surface article --non-blocking`
 5. Commit + PR (do not merge without John)
-6. **Post-merge (John):** `npm run seed:convex -- --only articles --prod`
+6. **Post-merge (John)** For topics 24–28, use only the [WP122 five-article update](../../../../docs/wp/wp122-progress.md#production-update-for-topics-2428). Reserve `npm run seed:convex -- --only articles --prod` for an approved refresh of the entire article catalogue.
 7. Mark topic PUBLISHED here
