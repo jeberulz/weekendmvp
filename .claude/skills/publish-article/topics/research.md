@@ -286,6 +286,55 @@
 
 ---
 
+## Reviewed December batch, second set
+
+#### Topic 29
+- [x] **PUBLISHED**
+- **Title:** How to Scale a Weekend App Before Its First Traffic Spike
+- **Slug:** scale-weekend-app-traffic-spike
+- **Framework:** How-To
+- **Published:** 2026-12-22
+- **File:** content/articles/scale-weekend-app-traffic-spike.mdx
+- **Primary query:** how to scale a weekend-built app?
+
+#### Topic 30
+- [x] **PUBLISHED**
+- **Title:** How to Build a Low-Code MVP for Shop Warranty Lookups
+- **Slug:** low-code-mvp-warranty-lookup
+- **Framework:** How-To
+- **Published:** 2026-12-22
+- **File:** content/articles/low-code-mvp-warranty-lookup.mdx
+- **Primary query:** low code mvp
+
+#### Topic 31
+- [x] **PUBLISHED**
+- **Title:** Which Ecommerce Landing Page Maker Handles Variants Best?
+- **Slug:** ecommerce-landing-page-maker-variants
+- **Framework:** Comparison
+- **Published:** 2026-12-22
+- **File:** content/articles/ecommerce-landing-page-maker-variants.mdx
+- **Primary query:** ecommerce landing page maker
+
+#### Topic 32
+- [x] **PUBLISHED**
+- **Title:** 5 Fintech Startup Ideas You Can Test With a CSV File
+- **Slug:** fintech-startup-ideas-csv
+- **Framework:** Listicle
+- **Published:** 2026-12-22
+- **File:** content/articles/fintech-startup-ideas-csv.mdx
+- **Primary query:** fintech startup ideas
+
+#### Topic 33
+- [x] **PUBLISHED**
+- **Title:** Build a Bolt Landing Page That Turns Quotes Into Leads
+- **Slug:** bolt-landing-page-painter-quotes
+- **Framework:** How-To
+- **Published:** 2026-12-22
+- **File:** content/articles/bolt-landing-page-painter-quotes.mdx
+- **Primary query:** bolt landing page
+
+---
+
 ## Ship checklist for each topic
 
 1. Write `content/articles/{slug}.mdx` (frontmatter + body; FAQ questions verbatim in body; 3+ CTAs to `/startup-ideas`; no H1)
@@ -293,5 +342,5 @@
 3. Hub → article links on matching `/build-with/*` and `/ideas-for/*`
 4. `npm run og:generate -- --slug {slug} --surface article --non-blocking`
 5. Commit + PR (do not merge without John)
-6. **Post-merge (John)** For topics 24–28, use only the [WP122 five-article update](../../../../docs/wp/wp122-progress.md#production-update-for-topics-2428). Reserve `npm run seed:convex -- --only articles --prod` for an approved refresh of the entire article catalogue.
+6. **Post-merge (John)** For topics 24–28, use only the [WP122 five-article update](../../../../docs/wp/wp122-progress.md#production-update-for-topics-2428). For topics 29–33, follow the [WP123 procedure](../../../../docs/wp/wp123-progress.md#production-update). Reserve `npm run seed:convex -- --only articles --prod` for an approved refresh of the entire article catalogue.
 7. Mark topic PUBLISHED here

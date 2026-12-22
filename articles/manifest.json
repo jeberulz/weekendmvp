@@ -1331,6 +1331,66 @@
         "accent": "mint",
         "status": "ready"
       }
+    },
+    {
+      "slug": "scale-weekend-app-traffic-spike",
+      "title": "How to Scale a Weekend App Before Its First Traffic Spike",
+      "description": "Test your weekend app before a newsletter sends traffic. Rehearse 21 signups, a duplicate and a slow welcome email, then check who actually made the list.",
+      "wordCount": 963,
+      "readMinutes": 5,
+      "og": {
+        "subject": "Extreme close-up of a single cream paper envelope, triangular folded flap filling the frame, tactile fibrous texture picked out by mint light, dark charcoal background, still life, no figures, no text",
+        "accent": "mint",
+        "status": "ready"
+      }
+    },
+    {
+      "slug": "low-code-mvp-warranty-lookup",
+      "title": "How to Build a Low-Code MVP for Shop Warranty Lookups",
+      "description": "Build a low-code MVP in Retool for a shop taking repair calls. Try a sample sales sheet, a date rule and three tests for expired or incomplete service plans.",
+      "wordCount": 874,
+      "readMinutes": 4,
+      "og": {
+        "subject": "One curled shop receipt with a small ink circle marking the purchase date, lavender light across the paper fibres in a dark scene, very shallow focus, no visible text or people",
+        "accent": "lavender",
+        "status": "ready"
+      }
+    },
+    {
+      "slug": "ecommerce-landing-page-maker-variants",
+      "title": "Which Ecommerce Landing Page Maker Handles Variants Best?",
+      "description": "We tested three WooCommerce page builders with two coffee grinds on a phone-sized screen. See which let shoppers choose a bag and kept the right checkout price.",
+      "wordCount": 887,
+      "readMinutes": 4,
+      "og": {
+        "subject": "One upright kraft coffee bag with a crisply folded seal and finely creased sides, emerald side light on a near-black background, editorial macro photograph, no branding, text or people",
+        "accent": "emerald",
+        "status": "ready"
+      }
+    },
+    {
+      "slug": "fintech-startup-ideas-csv",
+      "title": "5 Fintech Startup Ideas You Can Test With a CSV File",
+      "description": "Try five fintech startup ideas with fictional CSVs. Match an invoice, explain a payout and trace missing credits before you ask anyone for access to accounts.",
+      "wordCount": 934,
+      "readMinutes": 5,
+      "og": {
+        "subject": "One open ruled ledger with a gently curling page, lime light skimming the binding against a dark background, shallow focus, no visible text or people",
+        "accent": "lime",
+        "status": "ready"
+      }
+    },
+    {
+      "slug": "bolt-landing-page-painter-quotes",
+      "title": "Build a Bolt Landing Page That Turns Quotes Into Leads",
+      "description": "Build a Bolt landing page for a painter. Copy the prompt, check the room estimate and test what happens when a customer clicks twice or a lead fails to save.",
+      "wordCount": 1056,
+      "readMinutes": 5,
+      "og": {
+        "subject": "A single yellow measuring tape uncoiling diagonally through a dark scene, mint light along its edge, close focus on the fine tick marks, no readable numbers, lettering or people",
+        "accent": "mint",
+        "status": "ready"
+      }
     }
   ]
 }

@@ -1,0 +1,99 @@
+---
+slug: "fintech-startup-ideas-csv"
+title: "5 Fintech Startup Ideas You Can Test With a CSV File"
+description: "Try five fintech startup ideas with fictional CSVs. Match an invoice, explain a payout and trace missing credits before you ask anyone for access to accounts."
+category: "Ideas"
+publishedAt: "2026-12-22"
+wordCount: 934
+readMinutes: 5
+heroAlt: "A lined ledger page curls into a loop on a desk."
+---
+
+A market trader took £180 in card payments on Saturday. The deposit was £164.40. Can you show her where the other £15.60 went?
+
+That’s a useful first test for a fintech product. You can give someone an answer they can check, and you can do it with five made-up rows.
+
+Here are five **fintech startup ideas** you can try with a spreadsheet. Each comes with a small CSV, one awkward case and a question for a potential customer. All the names and transactions are fictional. The money columns use pence so you can add whole numbers. The last file counts app credits.
+
+As you compare [startup ideas](/startup-ideas), think of a person you could show each file to. Who would spot a wrong answer straight away?
+
+## 1. Explain a market stall’s Saturday payout
+
+[Download the stall CSV](/downloads/weekend-examples/stall.csv)
+
+The trader remembers two sales, one for £96 and one for £84. The export also contains a row that reads `SAT-7,refund,-1200`. That’s a £12 refund in the same settlement batch.
+
+Filter the sheet to batch SAT-7 and put the deposit to one side. Add the other four rows.
+
+| Entry | Amount |
+| --- | ---: |
+| First sale | £96.00 |
+| Second sale | £84.00 |
+| Refund | −£12.00 |
+| Fee | −£3.60 |
+| Expected deposit | £164.40 |
+
+The answer the trader needs is short. “Your £12 refund and £3.60 fee account for the entire difference.” Change the deposit to 16340 pence. Now the tool should show £1 still unexplained. If it says everything matches, check whether you accidentally used the deposit itself to calculate the expected amount.
+
+Real settlement batches can cross trading days. [Stripe’s payout reconciliation guide](https://docs.stripe.com/reports/payout-reconciliation) explains how its automatic payouts group transactions. For a [market vendor reconciliation tool](/ideas/payment-reconciliation-market-vendors), ask a trader how they identify a Saturday sale that lands in Tuesday’s deposit.
+
+## 2. Stop a freelancer chasing the wrong invoice
+
+[Download the invoice CSV](/downloads/weekend-examples/invoices.csv)
+
+A designer has two invoices for £480. One is a logo deposit and the other is for packaging. Two £480 payments arrive.
+
+One row reads `payment,P-5,INV-042,48000`. Match the reference and the amount together. P-5 points to INV-042. The second payment, P-6, has no reference.
+
+It’s tempting to assign the second payment to the only invoice left. Try asking the designer, “Could that second payment be a duplicate transfer from the first client?” If the answer is yes, you’ve just found a reason to leave the row open.
+
+A useful [invoice matching tool](/ideas/invoice-payment-reconciler) would show one proposed match and one question. Let the designer inspect the original payment before deciding whether to send a reminder. A first demo doesn’t need permission to send anything.
+
+## 3. Catch the subscription that looks like a duplicate
+
+[Download the renewal CSV](/downloads/weekend-examples/renewals.csv)
+
+Three £24 receipts from Inkwell arrive in November. An owner sorting expenses by supplier sees three identical charges. The detail that matters is in the second column.
+
+```csv
+supplier,workspace,plan,service_month,amount_pence,receipt
+Inkwell,Studio,Pro,2026-11,2400,R81
+Inkwell,Studio,Pro,2026-11,2400,R82
+Inkwell,Archive,Pro,2026-11,2400,R83
+```
+
+Group on supplier, workspace, plan, service month and amount. Keep the individual receipt numbers visible. R81 and R82 deserve a look. R83 belongs to a different workspace.
+
+Even those first two payments could be legitimate. A second seat might produce its own receipt. Ask the owner what they’d open next. If they immediately go looking for a seat count, you know which field your [subscription audit assistant](/ideas/subscription-audit-assistant) needs.
+
+This is a good way to narrow a long list of [possible finance apps](/startup-ideas). Give someone the result and see which missing detail sends them back to their inbox.
+
+## 4. Find the menu printing bill filed under travel
+
+[Download the coding CSV](/downloads/weekend-examples/invoice-codes.csv)
+
+A café buys new menus from Alder Print every few weeks. Invoices 701 and 714 went under PRINT. The next row reads `732,Alder Print,Menus,TRAVEL`.
+
+Sort by invoice number for this example. Compare each row with the previous two for the same supplier **and item**. Flag a change only when those two earlier codes agree.
+
+You should get one suggestion. “Check invoice 732. The previous two menu jobs used PRINT.” Invoice 739 also uses TRAVEL, but it’s for a courier. There’s no earlier courier history in the file.
+
+Show the café manager both rows and ask who knows what arrived. The person who placed the order may be able to explain a change that looks odd to the bookkeeper. Keep a [coding error scanner](/ideas/invoice-coding-error-scanner) read-only until you understand that handoff.
+
+## 5. Explain why a customer has 76 credits left
+
+[Download the credit history](/downloads/weekend-examples/credits.csv)
+
+A customer starts with 100 image credits. Each generation costs 12. Job J-8 runs, then J-9 fails and its credits are returned. The last row is `5,generation,J-8,-12`.
+
+Read the balance down the sheet. It goes from 100 to 88, then 76, back to 88 and down to 76 again.
+
+If you check only the ending balance, the arithmetic works. Group the entries by job and you’ll spot two debits for J-8. J-9 nets to zero. Ask whether J-8 produced two billable results or whether a retry reused its ID.
+
+A [usage credit ledger](/ideas/usage-credit-ledger-indie-ai-apps) could give the support person those two entries beside the original job. [Stripe’s billing credit documentation](https://docs.stripe.com/billing/subscriptions/usage-based/billing-credits) offers a useful example of how a balance can be backed by a history of transactions. The fictional app here uses its own units.
+
+## Which one would you build first?
+
+I’d start with the stall if you can sit down with a trader. Change one number while they watch. Ask them to explain the new £1 gap and show you where they’d look for it. That gives you a concrete reason to add a drill-down, change a label or throw away the idea.
+
+Once the example earns a second look, use the [CSV import guide](/articles/design-csv-import-b2b) to handle messy files. Until then, a single row that starts a useful conversation is enough to compare [your next few weekend builds](/startup-ideas).

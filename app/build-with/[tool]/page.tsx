@@ -592,6 +592,10 @@ const TOOL_PAGES: Record<string, ToolPage> = {
     },
     articleLinks: [
       {
+        href: "/articles/bolt-landing-page-painter-quotes",
+        label: "Build a painter’s quote form in Bolt →",
+      },
+      {
         href: "/articles/lovable-vs-bolt-vs-replit-2026",
         label: "Lovable vs Bolt vs Replit: which to use this weekend →",
       },

@@ -1,0 +1,6 @@
+batch,entry,amount_pence
+SAT-7,sale,9600
+SAT-7,sale,8400
+SAT-7,refund,-1200
+SAT-7,fee,-360
+SAT-7,deposit,16440
