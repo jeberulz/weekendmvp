@@ -44,10 +44,16 @@ NODE
 
 For each printed line, set `payload` to that complete JSON object. Derive the lookup with `lookup=$(node -e 'console.log(JSON.stringify({slug: JSON.parse(process.argv[1]).slug}))' "$payload")`. Run `npx convex run articles:bySlug "$lookup" --deployment first-squirrel-244` immediately before each write. Stop on any CLI error. If a row exists, ignore only `_id` and `_creationTime` when comparing it to the payload. Skip an exact match and stop on any difference.
 
-Only for a missing row (successful lookup with no output), run `npx convex run articles:upsertBySlug "$payload" --deployment first-squirrel-244`. Repeat the lookup and compare the saved fields. After all five, rerun `articles:list`, verify 116 distinct slugs and compare every prior row including system fields to the backup. Check the public index, sitemap, five hub links, pages, five cards, six screenshots and seven CSV files. The full article seed would patch the previous rows.
+Only for a missing row (successful lookup with no output), run `npx convex run articles:insertBySlug "$payload" --deployment first-squirrel-244`. The mutation checks the slug again in the insert transaction. If another writer has taken it, stop and inspect the saved row. Skip only an exact match, and never fall back to an upsert. After a successful insert, repeat the lookup and compare the saved fields. After all five, rerun `articles:list`, verify 116 distinct slugs and compare every prior row including system fields to the backup. Check the public index, sitemap, five hub links, pages, five cards, six screenshots and seven CSV files. The full article seed would patch the previous rows.
 
 ## Verification before merge
 
 Clean install, audit at the high threshold, application and Convex type checks, lint, tests, prompt versions, idea tags, build and server traces passed. The audit reports seven moderate findings and one low finding. Lint reports 44 warnings.
 
 The production build on loopback returned all five canonical pages and cards. The checks confirmed article headings, dates, image descriptions, metadata, three library links per page, hub links and the index. All seven CSV downloads and six screenshot responses matched the approved files byte for byte. The sitemap contained 116 distinct article URLs. The documented payloads matched the five rehearsed records.
+
+## WP123-S3 · Review
+
+The original release procedure could overwrite another writer’s record between the lookup and the upsert. The new internal mutation checks and inserts in a single transaction. On the disposable deployment, two simultaneous writes to a fresh slug produced one success and one conflict. The stored record matched the successful request exactly. All five approved records passed a separate insert and retry rehearsal. Tests also cover cache revalidation and the existing editor upsert.
+
+Each card prompt now describes one subject. The five regenerated cards retain the selected accents. Their alt text describes the final images. Article bodies and downloadable examples are unchanged.
