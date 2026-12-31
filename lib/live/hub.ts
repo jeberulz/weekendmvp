@@ -88,17 +88,16 @@ export function hubScheduleAt(
     if (session.status) continue;
     const booking = session.theme ? availability[session.id] : undefined;
     if (booking?.status === "hidden") continue;
-    // Only explicitly announced, future sessions can appear before setup.
-    // Any operator record (including an explicit closure) takes precedence.
-    if (session.theme && !booking) {
-      const startsAt = Date.parse(session.startsAt);
-      if (session.announced && startsAt > now) {
+    // Saving the room can change the time without making the date bookable.
+    if (booking?.status === "announced" || (session.theme && !booking)) {
+      const startsAt = booking?.startsAt ?? Date.parse(session.startsAt);
+      if (session.theme && session.announced && startsAt > now) {
         announced.push({
           id: session.id,
           theme: session.theme,
           title: session.title,
           startsAt,
-          endsAt: Date.parse(session.endsAt),
+          endsAt: booking?.endsAt ?? Date.parse(session.endsAt),
           outcome: session.outcome ?? session.oneLiner,
         });
         nextRefreshAt = Math.min(nextRefreshAt ?? startsAt, startsAt);

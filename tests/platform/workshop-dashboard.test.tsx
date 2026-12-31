@@ -261,3 +261,22 @@ test("booking setup identifies the missing systems and only shows a warning when
   ui.rerender(<WorkshopDashboard data={{ ...configured, bookingReady: true, websiteConnection: "connected", sessions: [workshop(23)] }} {...props} />);
   expect(screen.queryByText("Website booking is set up")).toBeNull();
 });
+
+test("first room setup defaults to an announcement without opening the date", async () => {
+  const session = { ...workshop(23), status: "unconfigured" as const, guests: [], revision: 0, capacity: 0 };
+  const data = { asOf: now, bookingReady: false, beehiivReady: true, sessions: [session], failed: [] };
+  const manage = vi.fn().mockResolvedValue({ ok: true });
+  render(<WorkshopDashboard data={data} manage={manage} refresh={vi.fn()} />);
+  const status = screen.getByLabelText("Registration") as HTMLSelectElement;
+  expect(status.value).toBe("announced");
+  expect(status.querySelector('option[value="open"]')?.hasAttribute("disabled")).toBe(true);
+  const room = "https://example.test/guest";
+  fireEvent.change(screen.getByLabelText(/Private room link/), { target: { value: room } });
+  fireEvent.change(screen.getByLabelText(/Seat limit/), { target: { value: "32" } });
+  fireEvent.click(button("Review settings"));
+  expect(screen.getByRole("dialog").textContent).not.toContain(room);
+  confirm("Save announcement");
+  await waitFor(() => expect(manage).toHaveBeenCalledWith(expect.objectContaining({
+    status: "announced", room, capacity: 32, expectedRevision: 0,
+  })));
+});

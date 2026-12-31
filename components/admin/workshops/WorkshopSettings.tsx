@@ -35,6 +35,13 @@ export function WorkshopSettings({
   const [cutoff, setCutoff] = useState(utc(session.registrationClosesAt));
   const state = workshopState(session, asOf);
   const unconfigured = state === "unconfigured";
+  const canAnnounce = session.guests.length === 0 && session.startsAt > asOf;
+  const initialStatus =
+    canAnnounce && (unconfigured || state === "announced")
+      ? "announced"
+      : bookingReady && (state === "open" || state === "full")
+        ? "open"
+        : "closed";
   const base = {
     kind: "configure",
     sessionId: session.sessionId,
@@ -99,7 +106,9 @@ export function WorkshopSettings({
   function configure(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const status = form.get("status") === "open" ? "open" : "closed";
+    const status = form.get("status");
+    if (status !== "announced" && status !== "open" && status !== "closed")
+      return setError("Choose a registration status.");
     const capacity = Number(form.get("capacity"));
     const room = String(form.get("room")).trim();
     const startsAt = Date.parse(start + "Z");
@@ -118,6 +127,8 @@ export function WorkshopSettings({
       );
     if (startsAt !== session.startsAt && startsAt <= asOf)
       return setError("Choose a future start time.");
+    if (status === "announced" && startsAt <= asOf)
+      return setError("Choose a future start time for an announcement.");
     if (status === "open" && (!bookingReady || registrationClosesAt <= asOf))
       return setError(
         "Opening registration requires a working booking service and a future cutoff.",
@@ -138,9 +149,16 @@ export function WorkshopSettings({
       title:
         status === "open"
           ? "Open registration with these settings?"
-          : "Save with registration closed?",
+          : status === "announced"
+            ? "Show this date as “Registration opens soon”?"
+            : "Hide this date and close registration?",
       detail: `Starts ${when(startsAt)} London time. Capacity ${capacity}. Registration cutoff ${when(registrationClosesAt)} London time. ${contact ? "Existing guests will receive updated joining details." : "Existing bookings are kept."}`,
-      action: status === "open" ? "Save and open" : "Save closed",
+      action:
+        status === "open"
+          ? "Save and open"
+          : status === "announced"
+            ? "Save announcement"
+            : "Save closed",
     });
   }
 
@@ -153,13 +171,12 @@ export function WorkshopSettings({
             <select
               name="status"
               className={input}
-              defaultValue={
-                bookingReady && (state === "open" || state === "full")
-                  ? "open"
-                  : "closed"
-              }
+              defaultValue={initialStatus}
             >
-              <option value="closed">Closed</option>
+              {canAnnounce && (
+                <option value="announced">Registration opens soon</option>
+              )}
+              <option value="closed">Closed (hidden)</option>
               <option value="open" disabled={!bookingReady}>
                 Open
               </option>

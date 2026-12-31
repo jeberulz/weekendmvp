@@ -52,6 +52,7 @@ export const seats = (session: AdminWorkshop) =>
     : "No capacity set";
 
 const states = {
+  announced: ["Opens soon", "bg-(--ed-info-bg) text-(--ed-info)"],
   open: ["Open", "bg-(--ed-success-bg) text-(--ed-success)"],
   full: ["Full", "bg-(--ed-warning-bg) text-(--ed-warning)"],
   closed: ["Closed", "bg-(--ed-sunk) text-(--ed-text-2)"],

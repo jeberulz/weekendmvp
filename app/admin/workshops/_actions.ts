@@ -25,7 +25,7 @@ const command = z.discriminatedUnion("kind", [
     kind: z.literal("configure"),
     sessionId,
     expectedRevision: z.number().int().nonnegative(),
-    status: z.enum(["open", "closed", "postponed", "cancelled"]),
+    status: z.enum(["announced", "open", "closed", "postponed", "cancelled"]),
     capacity: z.number().int().min(1).max(150).optional(),
     room: url.optional(),
     startsAt: instant.optional(),

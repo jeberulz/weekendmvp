@@ -90,7 +90,7 @@ export function BookingSetup({ data }: { data: WorkshopData }) {
         <p className={small + " mt-2"}>
           {active
             ? "Open dates can’t accept bookings until setup is complete."
-            : "You can save a private room and seat limit in Settings now. Open each date when setup is complete."}
+            : "Choose “Registration opens soon” in Settings to save a private room and seat limit while keeping the date on the calendar."}
         </p>
       </Card>
     </section>

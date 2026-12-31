@@ -130,6 +130,30 @@ describe("Workshop administration", () => {
     ).toEqual({ ok: true });
   });
 
+  it("allows private setup before activation without publishing the room or sending invites", async () => {
+    const { read, edit, jobs, audit } = await setup();
+    vi.stubEnv("LIVE_REGISTRATION_ENABLED", "false");
+    expect(await edit({ ...configure, status: "announced" })).toEqual({ ok: true });
+    const saved = await read();
+    expect(saved.sessions[0]).toMatchObject({ status: "announced", capacity: 4 });
+    expect(JSON.stringify([saved, await audit()])).not.toContain(room);
+    expect(await jobs()).toEqual([]);
+    const open = { kind: "configure", status: "open", sessionId, expectedRevision: 1 } as const;
+    expect((await edit(open)).ok).toBe(false);
+    vi.stubEnv("LIVE_REGISTRATION_ENABLED", "true");
+    expect(await edit(open)).toEqual({ ok: true });
+    expect((await read()).sessions[0].status).toBe("open");
+  });
+
+  it("does not relabel a booked workshop as an announcement", async () => {
+    const { edit, book, read } = await setup();
+    await edit(configure);
+    await book("ari@example.test");
+    const result = await edit({ ...configure, expectedRevision: 1, status: "announced" });
+    expect(result.ok).toBe(false);
+    expect((await read()).sessions[0].status).toBe("open");
+  });
+
   it("exposes the live roster and sync observations without room secrets, provider configuration or click IDs", async () => {
     const { t, owner, read, edit, book, audit } = await setup();
     expect(await edit(configure)).toEqual({ ok: true });

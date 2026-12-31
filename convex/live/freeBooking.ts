@@ -56,17 +56,22 @@ function statusAt(row: Settings, now: number) {
   return row.confirmed >= row.capacity ? "full" : "open";
 }
 
-// The public calendar can render before signing is configured. A private
-// operator record always supersedes the original announcement, even when
-// the website has lost its key. Expose only already announced catalogue IDs.
-export const announcementIds = query({
+// Without a signing key, expose only the dates and times of public announcements.
+// An explicit closure, cancellation or postponement always overrides the catalogue.
+export const announcements = query({
   args: {},
-  returns: v.array(v.string()),
+  returns: v.record(v.string(), v.object({ startsAt: v.number(), endsAt: v.number() })),
   handler: async (ctx) => {
-    const ids = await Promise.all(
-      Q1_SESSIONS.map(async ({ id }) => ((await settings(ctx, id)) ? null : id)),
-    );
-    return ids.filter((id): id is string => id !== null);
+    const dates: Record<string, { startsAt: number; endsAt: number }> = {};
+    for (const item of Q1_SESSIONS) {
+      const row = await settings(ctx, item.id);
+      if (row && row.status !== "announced") continue;
+      dates[item.id] = {
+        startsAt: row?.startsAt ?? Date.parse(item.startsAt),
+        endsAt: row?.endsAt ?? Date.parse(item.endsAt),
+      };
+    }
+    return dates;
   },
 });
 
@@ -175,6 +180,7 @@ async function reserveSeat(
   if (!row) return { sessionId, ok: false, error: "closed" };
   const now = Date.now();
   const status = statusAt(row, now);
+  if (status === "announced") return { sessionId, ok: false, error: "closed" };
   if (status === "cancelled" || status === "postponed")
     return { sessionId, ok: false, error: status };
   if (row.revision !== revision) return { sessionId, ok: false, error: "changed" };

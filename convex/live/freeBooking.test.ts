@@ -49,16 +49,26 @@ afterEach(() => {
 });
 
 describe("Guest Saturday registration", () => {
-  it("returns only unconfigured catalogue IDs for unsigned calendar views", async () => {
-    const { t } = await setup();
-    const read = () => t.query(api.live.freeBooking.announcementIds, {});
-    expect(await read()).toEqual(Q1_SESSIONS.slice(1).map((s) => s.id));
+  it("publishes only announcement times and rejects seats until opened", async () => {
+    const { t, availability, guests, queue } = await setup();
+    const read = () => t.query(api.live.freeBooking.announcements, {});
+    const second = Q1_SESSIONS[1].id;
+    const changed = Date.parse(Q1_SESSIONS[1].startsAt) + hour;
+    expect(Object.keys(await read()).sort()).toEqual(Q1_SESSIONS.slice(1).map((s) => s.id));
     await t.mutation(ops.configure, {
-      ...session,
-      sessionId: Q1_SESSIONS[1].id,
-      status: "cancelled",
+      ...session, sessionId: second, status: "announced", startsAt: changed,
     });
-    expect(await read()).toEqual(Q1_SESSIONS.slice(2).map((s) => s.id));
+    expect((await read())[second]).toEqual({ startsAt: changed, endsAt: changed + hour });
+    expect((await availability())[second].status).toBe("announced");
+    expect(await t.mutation(booking.reserve, { ...form, sessionId: second })).toEqual({
+      ok: false, error: "closed",
+    });
+    expect(await guests()).toEqual([]);
+    expect(await queue()).toEqual([]);
+    for (const [index, status] of (["closed", "postponed", "cancelled"] as const).entries()) {
+      await t.mutation(ops.configure, { sessionId: second, expectedRevision: index + 1, status });
+      expect((await read())[second]).toBeUndefined();
+    }
   });
 
   it("signs the handoff, hides private details, rejects stale or forged writes and closes without a sender", async () => {

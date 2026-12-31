@@ -430,3 +430,20 @@ test("operator actions override announced dates, outages hide them and an open d
   expect(down.text).toContain("Check availability again");
   expect(down.text).not.toMatch(/Registration opens soon|16 January/);
 });
+
+test("saving a room keeps the new time visible without a booking option", async () => {
+  const first = Q1_SESSIONS[0];
+  const startsAt = Date.parse("2027-01-17T14:00:00Z");
+  runtime.seats = {
+    [first.id]: { ...runtime.seats[first.id], status: "announced", startsAt, endsAt: startsAt + 3_600_000 },
+  };
+  const page = await render();
+  expect(page.text).toContain("17 January");
+  expect(page.text).not.toContain("16 January");
+  expect(page.text).toContain("Registration opens soon");
+  expect(page.doc.querySelectorAll("#calendar article")).toHaveLength(10);
+  expect(page.doc.querySelector('form, a[href*="luma.com"]')).toBeNull();
+  expect(page.schema).toEqual([]);
+  runtime.now = startsAt;
+  expect((await render()).text).not.toContain("17 January");
+});

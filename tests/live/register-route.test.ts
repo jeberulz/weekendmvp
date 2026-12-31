@@ -165,8 +165,12 @@ describe("Registration route", () => {
   it("respects operator overrides without a signing key and never reads private booking details", async () => {
     vi.stubEnv("LIVE_REGISTER_SECRET", "");
     vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", "https://example.convex.cloud");
-    server.announced.mockResolvedValueOnce(Q1_SESSIONS.slice(1).map(({ id }) => id));
-    expect(await readWorkshopAvailability()).toEqual({ [Q1_SESSIONS[0].id]: { status: "hidden" } });
+    const times = { startsAt: 1000, endsAt: 2000 };
+    server.announced.mockResolvedValueOnce({ [Q1_SESSIONS[1].id]: times });
+    expect(await readWorkshopAvailability()).toMatchObject({
+      [Q1_SESSIONS[0].id]: { status: "hidden" },
+      [Q1_SESSIONS[1].id]: { status: "announced", ...times },
+    });
     expect(server.fetch).not.toHaveBeenCalled();
     server.announced.mockRejectedValueOnce(new Error("outage"));
     await expect(readWorkshopAvailability()).rejects.toThrow("outage");

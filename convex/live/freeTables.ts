@@ -9,6 +9,7 @@ export const attribution = v.object({
 });
 
 export const sessionStatus = v.union(
+  v.literal("announced"),
   v.literal("open"),
   v.literal("closed"),
   v.literal("cancelled"),

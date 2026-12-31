@@ -48,3 +48,5 @@ WP126 and WP127 used the existing Live feature branch. Parallel boundaries cover
 WP128 added a read-only Luma acquisition report to the same Workshop admin feature branch. Audited the public Weekend MVP Live calendar and provider contract, verified isolated CSV imports and consented referral attribution and documented activation. No Luma mutations, campaign activation or production deploy.
 
 WP130 · 31 December 2026 · Investigated the deployed workshop fallback using read-only deployment metadata, calendar entries and booking settings. Implemented and verified the public announcement state and admin setup checklist on `codex/wp130-live-readiness` in an isolated worktree. No production changes.
+
+WP130 follow-up · 31 December 2026 · Kept the public date visible when the owner saves private guest details, checked the signed and unsigned calendar flows and integrated the newsletter changes from main. The owner authorized setting up registration signing and a dedicated mail key while registration stays disabled. A signed read verified the new production Convex setting.

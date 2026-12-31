@@ -8,7 +8,7 @@ import { Q1_SESSIONS } from "./q1";
 export type WorkshopAvailability = Record<
   string,
   {
-    status: "open" | "full" | "closed" | "cancelled" | "postponed";
+    status: "announced" | "open" | "full" | "closed" | "cancelled" | "postponed";
     revision: number;
     startsAt: number;
     endsAt: number;
@@ -43,7 +43,9 @@ export function workshopFixture(host: string | null): WorkshopAvailability | nul
 
 type ScheduleAvailability = Record<
   string,
-  WorkshopAvailability[string] | { status: "hidden" }
+  | WorkshopAvailability[string]
+  | { status: "hidden" }
+  | { status: "announced"; startsAt: number; endsAt: number }
 >;
 
 export async function readWorkshopAvailability(): Promise<ScheduleAvailability> {
@@ -53,12 +55,15 @@ export async function readWorkshopAvailability(): Promise<ScheduleAvailability> 
   const key = process.env.LIVE_REGISTER_SECRET;
   if (!key) {
     if (!process.env.NEXT_PUBLIC_CONVEX_URL) return {};
-    const announced = new Set(await fetchQuery(api.live.freeBooking.announcementIds, {}));
-    const hidden: ScheduleAvailability = {};
+    const dates = await fetchQuery(api.live.freeBooking.announcements, {});
+    const schedule: ScheduleAvailability = {};
     for (const { id } of Q1_SESSIONS) {
-      if (!announced.has(id)) hidden[id] = { status: "hidden" };
+      const date = dates[id];
+      schedule[id] = date
+        ? { status: "announced", startsAt: date.startsAt, endsAt: date.endsAt }
+        : { status: "hidden" };
     }
-    return hidden;
+    return schedule;
   }
   if (key.length < 32) throw new Error("Workshop booking not configured");
   return signedAvailability(key);

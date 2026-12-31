@@ -64,7 +64,7 @@ export function WorkshopDashboard({ data, manage, refresh, luma }: Props) {
     ) ??
     sessions.at(-1);
   const state = session && workshopState(session, data.asOf);
-  const tab = view ?? (state === "unconfigured" ? "Settings" : "Guests");
+  const tab = view ?? (state === "unconfigured" || state === "announced" ? "Settings" : "Guests");
   const jobs = data.failed.filter(
     (job) => job.sessionId === session?.sessionId,
   );
