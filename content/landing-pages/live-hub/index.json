@@ -2,13 +2,13 @@
   "seoTitle": "Weekend MVP Live · Free Saturday workshops",
   "seoDescription": "Explore Weekend MVP replays, start the free 5-to-9 Starter and hear about upcoming Saturday workshops with John Iseghohi.",
   "hero": {
-    "eyebrow": "Free Saturday workshops with John Iseghohi",
+    "eyebrow": "Live online",
     "title": "Build something this weekend.",
     "intro": "Get the free 5-to-9 Starter. Five short emails will help you choose an idea, test it with real people and plan a first version around your day job.",
-    "exercise": "Watch one workflow live, try it with a worksheet and bring your questions. Leave with a plan for Sunday."
+    "exercise": "Building with AI around a day job? Join me for an hour. Watch a live demo, try the exercise with your idea and leave with a plan for Sunday."
   },
   "upcoming": {
-    "eyebrow": "More free Saturday workshops"
+    "eyebrow": "Workshop calendar"
   },
   "sections": [
     {
@@ -29,20 +29,24 @@
         "title": "Before you join",
         "items": [
           {
-            "question": "Is it free?",
-            "answer": "Yes. The entire workshop is free, including the demo, worksheet and Q&A."
+            "question": "Is the whole hour free?",
+            "answer": "Yes. The demo, worksheet and Q&A are free. John will introduce an optional paid offer in the final five minutes."
           },
           {
-            "question": "What time is it for me?",
-            "answer": "Your local date and time appear under the UK time. Your calendar invite also shows the hour in your time zone."
-          },
-          {
-            "question": "What if I can’t make it?",
-            "answer": "Check your confirmation for replay details, or choose another date from the calendar."
+            "question": "Can I book more than one Saturday?",
+            "answer": "Yes. Choose dates lets you book several open workshops together. You’ll get one confirmation with the joining links for each new date."
           },
           {
             "question": "Do I need to know how to code?",
-            "answer": "You can follow the demo and worksheet without coding. Check the workshop details for any tools you’ll need to build along."
+            "answer": "You can follow the demo and do the exercise with a browser and somewhere to take notes. Each workshop lists what to bring."
+          },
+          {
+            "question": "Already registered on Luma?",
+            "answer": "Your confirmed Luma booking saves your place. Use the joining details from Luma and book only additional dates here."
+          },
+          {
+            "question": "What if I can’t make it live?",
+            "answer": "If a replay is available, we’ll email it to registered guests. You can also choose a later workshop."
           }
         ]
       }

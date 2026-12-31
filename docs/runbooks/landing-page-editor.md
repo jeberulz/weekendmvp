@@ -40,7 +40,7 @@ Select **Dare (draft)** for editorial copy and the existing worked examples. Kee
 
 ## Editing the Live hub
 
-Select **Live hub** to edit public copy, the host bio, the FAQ and the replay section. The workshop catalogue controls announced dates. **Admin → Workshops** controls registration, rooms and seat limits. An upcoming announcement can appear before registration opens. See the [workshop runbook](live-saturday-workshops.md) for the launch checklist and visibility rules.
+Select **Live hub** to edit the calendar introduction, host bio, FAQ and replay heading. The FAQ appears on the calendar and each workshop page. The host bio appears on individual pages. The calendar omits pending replays. Edit the workshop title, audience, takeaways, preparation and agenda in `lib/live/q1.ts`. Keep the ID stable so existing links still work. **Admin → Workshops** controls registration, rooms and seat limits. An upcoming announcement can appear before registration opens. See the [workshop runbook](live-saturday-workshops.md) for the launch checklist and visibility rules.
 
 ## Editing the free webinar
 

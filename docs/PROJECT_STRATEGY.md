@@ -184,3 +184,7 @@ The [stories](wp/wp127-stories.md) and [progress](wp/wp127-progress.md) track fr
 ### WP131 · Workshop confirmations
 
 [Stories](wp/wp131-stories.md) and [progress](wp/wp131-progress.md) cover branded single and multi-date confirmations and inbox verification.
+
+### WP132 · Workshop calendar and direct landing pages
+
+[Stories](wp/wp132-stories.md) and [progress](wp/wp132-progress.md) for the free workshop pages on `codex/wp132-workshop-pages`.

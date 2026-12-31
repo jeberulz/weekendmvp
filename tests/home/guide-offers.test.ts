@@ -182,6 +182,7 @@ describe("app route check", () => {
     expect(appRouteExists(appDir, "/guides/5-to-9-builder")).toBe(true);
     expect(appRouteExists(appDir, "/ideas/any-idea-slug")).toBe(true);
     expect(appRouteExists(appDir, "/live/build-along?ref=guide#top")).toBe(true);
+    expect(appRouteExists(appDir, "/live/2027-03-27-claude-projects")).toBe(true);
     expect(appRouteExists(appDir, "/live/no-such-page")).toBe(false);
     expect(appRouteExists(appDir, "live/build-along")).toBe(false);
   });

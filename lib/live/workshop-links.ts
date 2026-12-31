@@ -27,3 +27,8 @@ export function lumaReferralHref(theme?: string) {
   });
   return "https://www.weekendmvp.app/live?" + params;
 }
+
+/** Session IDs remain stable across operator edits, including reschedules. */
+export function workshopPath(id: string) {
+  return "/live/" + encodeURIComponent(id);
+}
