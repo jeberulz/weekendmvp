@@ -6,6 +6,7 @@ import {
 } from "@/lib/signup-attribution";
 import { isTenantHost } from "@/lib/tenant-host";
 import { trackEvent } from "@/lib/track";
+import { forgetWorkshopVisit } from "./workshop-visit";
 import { LIVE_ATTRIB_KEY, readLiveAttribFromSearch } from "./attrib";
 
 type Tags = Record<string, string>;
@@ -150,6 +151,7 @@ export function captureWorkshopAttribution(
   if (!allowed()) {
     memory = {};
     if (!hasConsent()) {
+      forgetWorkshopVisit();
       try {
         sessionStorage.removeItem(KEY);
         sessionStorage.removeItem(LIVE_ATTRIB_KEY);

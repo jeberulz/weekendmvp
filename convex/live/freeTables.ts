@@ -23,6 +23,14 @@ export const publicAvailability = v.object({
   registrationClosesAt: v.number(),
 });
 
+export const workshopVisit = v.object({
+  browser: v.string(),
+  emailLink: v.boolean(),
+  landing: v.string(),
+  source: v.optional(v.string()),
+  campaign: v.optional(v.string()),
+});
+
 const choice = v.object({ sessionId: v.string(), revision: v.number() });
 export const reservation = v.object({
   sessionId: v.optional(v.string()),
@@ -33,6 +41,7 @@ export const reservation = v.object({
   timeZone: v.optional(v.string()),
   marketing: v.boolean(),
   attribution: v.optional(attribution),
+  visit: v.optional(workshopVisit),
   rateKey: v.string(),
   recipientKey: v.string(),
 });
@@ -121,6 +130,14 @@ export const lumaEvent = v.object({
 });
 
 export const freeWorkshopTables = {
+  free_workshop_visits: defineTable({
+    ...workshopVisit.fields,
+    day: v.string(),
+    started: v.boolean(),
+    // Each conversion row references only new seats from one submission.
+    seats: v.optional(v.array(v.id("free_registrations"))),
+  }).index("by_day_and_browser", ["day", "browser"]),
+
   // Keep only one bounded snapshot for the calendar, never raw Luma addresses.
   free_luma_reports: defineTable({
     calendarId: v.string(),

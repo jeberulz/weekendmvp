@@ -30,4 +30,5 @@ crons.cron("tenant email abandoned cleanup", "45 2 * * *",
 // Persisted privacy jobs remain recoverable even if scheduled calls are lost.
 crons.interval("tenant lead retention and closure recovery", { hours: 1 },
   internal.growth.email.retentionDriver.sweep, {});
+crons.interval("expire workshop visits", { hours: 1 }, internal.live.freeAnalytics.expire, {});
 export default crons;

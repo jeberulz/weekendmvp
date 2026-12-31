@@ -439,3 +439,30 @@ describe("Guest Saturday registration", () => {
     expect((await t.action(ops.report, {})).totals.confirmed).toBe(2);
   });
 });
+
+it("accepts only a fresh purpose-signed visit and never creates bookings from it", async () => {
+  const { t, guests, queue } = await setup();
+  const payload = JSON.stringify({
+    issuedAt: Date.now(),
+    visit: { browser: "private-key", landing: "/live", emailLink: false },
+    started: false,
+    rateKey: "test",
+  });
+  const observe = (prefix: string) =>
+    t.action(api.live.freeBridge.visit, {
+      payload,
+      signature: createHmac("sha256", secret)
+        .update(prefix + payload)
+        .digest("base64url"),
+    });
+  const visits = () => t.run((ctx) => ctx.db.query("free_workshop_visits").take(5));
+  await observe("");
+  vi.setSystemTime(Date.now() + 61_000);
+  await observe("visit:");
+  expect(await visits()).toHaveLength(0);
+  vi.setSystemTime(Date.now() - 61_000);
+  await observe("visit:");
+  expect(await visits()).toHaveLength(1);
+  expect(await guests()).toHaveLength(0);
+  expect(await queue()).toHaveLength(0);
+});

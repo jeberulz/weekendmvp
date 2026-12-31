@@ -6,6 +6,7 @@ import { workshopFixture } from "@/lib/live/availability";
 import { Q1_SESSIONS } from "@/lib/live/q1";
 import { campaignParams, campaignValue } from "@/lib/signup-attribution";
 import { clientRateLimitKey, isAllowedPreviewOrigin } from "../../platform/preview/_server";
+import { measurement, readForm } from "../_measurement";
 
 const choice = z.strictObject({
   sessionId: z.string().refine((id) => Q1_SESSIONS.some((session) => session.id === id)),
@@ -34,6 +35,7 @@ const guest = {
     .regex(/^[^\r\n<>]*$/)
     .optional(),
   marketing: z.boolean(),
+  visit: z.unknown().optional(),
   analyticsConsent: z.boolean().optional(),
   attribution: z
     .object({
@@ -72,26 +74,7 @@ function respond(body: object, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 }
 
-// Bound chunked requests as well as those that declare a Content-Length.
 const maxBodyBytes = 12_288;
-async function readForm(request: Request) {
-  const reader = request.body?.getReader();
-  if (!reader) return null;
-  const body = new Uint8Array(maxBodyBytes);
-  let size = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value.length + size > maxBodyBytes) {
-      await reader.cancel();
-      return null;
-    }
-    body.set(value, size);
-    size += value.length;
-  }
-  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body.subarray(0, size)));
-}
-
 export async function POST(request: Request) {
   const headers = request.headers;
   const invalid = () => respond({ ok: false, error: "invalid" }, 400);
@@ -103,7 +86,7 @@ export async function POST(request: Request) {
     return invalid();
   let raw: unknown;
   try {
-    raw = await readForm(request);
+    raw = await readForm(request, maxBodyBytes);
   } catch {
     return invalid();
   }
@@ -165,6 +148,9 @@ export async function POST(request: Request) {
         timeZone,
         marketing,
         attribution,
+        visit: cookie === "true" && analyticsConsent === true
+          ? measurement(result.data.visit, key)
+          : undefined,
         rateKey,
         recipientKey: sign("recipient:" + email),
       },

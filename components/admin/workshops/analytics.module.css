@@ -1,0 +1,583 @@
+.analytics {
+  --ink: var(--ed-text);
+  --sub: var(--ed-text-2);
+  --edge: var(--ed-border);
+  --panel: var(--ed-surface);
+  --faint: #20252209;
+  --green: #147352;
+  --mist: #ecf5f1;
+  --amber: #a24d0e;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.analytics button,
+.analytics select,
+.analytics summary {
+  cursor: pointer;
+}
+.analytics :is(button, select, summary, .plot):focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+}
+.analytics svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  stroke-width: 1.7;
+}
+.analytics header h2 {
+  font-size: clamp(24px, 4vw, 32px);
+  letter-spacing: -0.052em;
+  line-height: 1.15;
+  font-weight: 635;
+}
+.analytics h2 {
+  font-size: 18px;
+  letter-spacing: -0.035em;
+  font-weight: 625;
+}
+.analytics h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.analytics p,
+.analytics small,
+.period,
+.analytics footer,
+.more {
+  color: var(--sub);
+  font-size: 12px;
+}
+.analytics p {
+  margin-top: 4px;
+}
+.row,
+.flex,
+.filter,
+.datebox,
+.analytics summary,
+.measure,
+.stat span,
+.chart h3,
+.foot,
+.show,
+.foot button,
+.scope button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.row,
+.analytics summary,
+.scope {
+  justify-content: space-between;
+}
+.row,
+.foot,
+.scope {
+  flex-wrap: wrap;
+}
+.analytics header {
+  margin-bottom: 18px;
+  gap: 12px;
+}
+.filter {
+  position: relative;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 540;
+}
+.filter select {
+  z-index: 1;
+  appearance: none;
+  padding: 9px 31px 9px 34px;
+  border-radius: 7px;
+  border: 1px solid var(--ed-input);
+  background: transparent;
+}
+.filter svg {
+  position: absolute;
+  left: 10px;
+}
+.filter svg:last-child {
+  left: auto;
+  right: 9px;
+}
+.board,
+.filter {
+  background: var(--panel);
+}
+.board {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  overflow: auto;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--edge);
+}
+.stat {
+  text-align: left;
+  padding: 15px clamp(10px, 2.2vw, 24px) 16px;
+  line-height: 1.2;
+}
+.stat + .stat {
+  border-left: 1px solid var(--edge);
+}
+.stat:hover,
+.action:hover,
+.show:hover,
+.analytics summary:hover {
+  background: var(--faint);
+}
+.stat span {
+  font-size: 13px;
+  font-weight: 540;
+  gap: 6px;
+  letter-spacing: -0.01em;
+}
+.stat b {
+  display: block;
+  font-size: clamp(26px, 4.5vw, 38px);
+  margin: 7px 0 2px;
+  font-weight: 570;
+  letter-spacing: -0.055em;
+}
+.stat[aria-pressed="true"] {
+  background: var(--mist);
+  color: var(--green);
+  box-shadow: inset 0 -3px var(--green);
+}
+.chart {
+  padding: 20px 24px 15px;
+}
+.period,
+.scope,
+.analytics td:first-child {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.dot {
+  background: var(--green);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.plot {
+  position: relative;
+  height: 150px;
+  margin: 35px 10px 32px 41px;
+  touch-action: pan-y;
+  color: var(--sub);
+  font-size: 11px;
+}
+.plot svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+.grid {
+  position: absolute;
+  width: 100%;
+  border-top: 1px dashed var(--edge);
+}
+.grid span {
+  position: absolute;
+  right: calc(100% + 7px);
+  transform: translateY(-50%);
+}
+.column,
+.marker {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  white-space: nowrap;
+}
+.column span {
+  position: absolute;
+  top: calc(100% + 9px);
+}
+.marker {
+  border-left: 1px dashed var(--amber);
+  color: var(--amber);
+  font-weight: 550;
+}
+.marker span {
+  position: absolute;
+  bottom: calc(100% + 7px);
+}
+.column i {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--panel);
+  border: 2px solid var(--green);
+  transform: translate(-50%, -50%);
+}
+.column[data-active="true"] {
+  box-shadow: 0 0 0 0.5px var(--green);
+}
+.column[data-active="true"] i {
+  background: var(--green);
+  border-color: var(--panel);
+  width: 12px;
+  height: 12px;
+}
+.tip {
+  position: absolute;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--panel);
+  font-size: 12px;
+  padding: 6px 10px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+}
+.foot {
+  border-top: 1px solid var(--edge);
+  padding: 13px 18px;
+  font-size: 12px;
+}
+.foot svg {
+  width: 15px;
+  color: var(--sub);
+}
+.foot button,
+.scope button {
+  margin-left: auto;
+  font-weight: 570;
+  color: var(--green);
+  gap: 4px;
+  white-space: nowrap;
+}
+.foot button:hover,
+.scope button:hover {
+  text-decoration: underline;
+}
+.explain {
+  padding: 0 18px 15px;
+  line-height: 1.65;
+}
+.block {
+  margin-top: 26px;
+}
+.block > .row {
+  margin-bottom: 13px;
+  gap: 10px;
+}
+.toggle {
+  padding: 3px;
+  background: var(--faint);
+  border: 1px solid var(--edge);
+  display: flex;
+  border-radius: 8px;
+  font-size: 12px;
+  gap: 2px;
+}
+.toggle button {
+  padding: 5px 12px;
+  border-radius: 5px;
+  font-weight: 520;
+  color: var(--sub);
+}
+.toggle button[aria-pressed="true"] {
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 1px 3px #0002;
+}
+.analytics table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.analytics :is(td, th) {
+  padding: 12px 14px;
+  text-align: right;
+}
+.analytics th {
+  font-size: 12px;
+  font-weight: 520;
+  color: var(--sub);
+  background: var(--faint);
+}
+.analytics tbody tr,
+.show {
+  border-top: 1px solid var(--edge);
+}
+.analytics :is(td, th):first-child {
+  text-align: left;
+  padding-left: 20px;
+  width: 43%;
+  min-width: 130px;
+}
+.analytics td button {
+  text-align: left;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.action {
+  cursor: pointer;
+}
+.action:hover button {
+  color: var(--green);
+}
+.icon {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  background: var(--faint);
+  border-radius: 7px;
+  color: var(--sub);
+  flex: none;
+}
+.icon[data-email="true"] {
+  background: var(--mist);
+  color: var(--green);
+}
+.meter {
+  height: 6px;
+  width: clamp(44px, 8vw, 100px);
+  border-radius: 3px;
+  background: var(--faint);
+  overflow: hidden;
+}
+.meter i {
+  display: block;
+  background: var(--green);
+  height: 100%;
+  border-radius: 3px;
+}
+.measure {
+  justify-content: flex-end;
+}
+.measure b {
+  min-width: 22px;
+  font-weight: 600;
+}
+.analytics .desc {
+  margin-top: 9px;
+  line-height: 1.5;
+}
+.scope:not(:empty) {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 14px;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  background: var(--mist);
+  font-size: 13px;
+  color: var(--green);
+}
+.scope:focus {
+  outline: none;
+}
+.dates .meter {
+  width: clamp(60px, 14vw, 150px);
+}
+.datebox {
+  gap: 12px;
+  font-weight: 510;
+  line-height: 1.35;
+}
+.datebox time {
+  font-size: 12px;
+  color: var(--sub);
+  width: 45px;
+  flex: none;
+}
+.show {
+  justify-content: center;
+  width: 100%;
+  padding: 11px 0;
+  font-size: 12px;
+  color: var(--green);
+  font-weight: 580;
+}
+.analytics details {
+  margin-top: 12px;
+}
+.analytics summary {
+  padding: 13px 16px;
+  font-weight: 550;
+  font-size: 13px;
+  list-style: none;
+}
+.analytics summary::-webkit-details-marker {
+  display: none;
+}
+.analytics summary b {
+  color: var(--green);
+  margin-left: auto;
+  font-weight: 610;
+}
+.analytics details[open] summary > svg {
+  transform: rotate(180deg);
+}
+.more {
+  padding: 0 16px 15px;
+}
+.more .meter {
+  margin: 9px 0;
+  width: 100%;
+  display: flex;
+  height: 9px;
+  gap: 2px;
+}
+.more .meter i {
+  border-radius: 0;
+}
+.analytics footer {
+  border-top: 1px solid var(--edge);
+  margin: 21px 0 0;
+  padding-top: 11px;
+}
+.noResults {
+  padding: 18px;
+}
+@media (max-width: 850px) {
+  .analytics :is(td, th) {
+    padding: 11px 7px;
+  }
+  .analytics :is(td, th):first-child {
+    padding-left: 10px;
+  }
+  .measure .meter {
+    display: none;
+  }
+  .dates .meter {
+    display: block;
+  }
+}
+@media (max-width: 675px) {
+  .chart {
+    padding: 14px 12px 9px;
+  }
+  .foot {
+    padding: 12px;
+    gap: 5px;
+  }
+  .foot button {
+    margin-left: 0;
+  }
+  .stat span,
+  .analytics td,
+  .analytics th {
+    font-size: 12px;
+  }
+  .stat svg,
+  .wideLabel {
+    display: none;
+  }
+  .datebox {
+    display: block;
+  }
+  .datebox time {
+    display: block;
+    width: auto;
+    font-size: 11px;
+    margin-bottom: 3px;
+  }
+  .dates .measure {
+    flex-direction: column-reverse;
+    gap: 3px;
+    align-items: end;
+  }
+  .dates .meter {
+    width: 54px;
+  }
+}
+@media (max-width: 560px) {
+  .stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .stat {
+    padding: 12px;
+  }
+  .stat svg {
+    display: block;
+  }
+  .stat:nth-child(3) {
+    border-left: 0;
+  }
+  .stat:nth-child(n + 3) {
+    border-top: 1px solid var(--edge);
+  }
+  .analytics small,
+  .period {
+    font-size: 11px;
+  }
+  .block {
+    margin-top: 21px;
+  }
+  .analytics :is(td, th) {
+    font-size: 11.5px;
+    padding: 10px 5px;
+  }
+  .icon {
+    display: none;
+  }
+  .analytics summary {
+    font-size: 12px;
+    padding: 12px;
+    gap: 6px;
+  }
+  .analytics .dates :is(td, th):first-child {
+    min-width: 100px;
+  }
+  .plot {
+    font-size: 10px;
+    margin-left: 33px;
+  }
+}
+
+.mobileTotals {
+  display: none;
+}
+@media (max-width: 560px) {
+  .channels :is(td, th):nth-child(2),
+  .channels :is(td, th):nth-child(4) {
+    display: none;
+  }
+  .analytics .channels :is(td, th):first-child {
+    min-width: 96px;
+  }
+  .mobileTotals {
+    display: block;
+    margin-top: 4px;
+    font-size: 10.5px;
+  }
+  .channels :is(td, th):last-child {
+    width: 18px;
+    padding-inline: 0 4px;
+  }
+}
+@media (max-width: 360px) {
+  .channels :is(td, th):last-child {
+    display: none;
+  }
+  .analytics :is(td, th) {
+    padding-inline: 3px;
+  }
+  .analytics .channels :is(td, th):first-child,
+  .analytics .dates :is(td, th):first-child {
+    min-width: 85px;
+  }
+  .analytics .dates :is(td, th):last-child {
+    white-space: normal;
+  }
+}

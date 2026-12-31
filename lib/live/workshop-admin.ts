@@ -33,6 +33,7 @@ export type AdminWorkshop = {
 };
 
 export type WorkshopData = {
+  analytics?: import("./workshop-analytics").RegistrationReport;
   luma?: import("./luma").LumaReport;
   asOf: number;
   bookingReady: boolean;
@@ -99,7 +100,7 @@ const londonDay = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
   timeZone: "Europe/London",
 });
-function signupDay(instant: number) {
+export function signupDay(instant: number) {
   const parts = londonDay.formatToParts(instant);
   return ["year", "month", "day"]
     .map((key) => parts.find((p) => p.type === key)?.value)
@@ -109,7 +110,7 @@ function signupDay(instant: number) {
 // Count people by normalized email, using the earliest remaining signup for
 // acquisition and the latest observation for current subscription status.
 // A later request for tips never counts as evidence of an active subscription.
-export function workshopMetrics(data: WorkshopData) {
+export function workshopPeople(sessions: AdminWorkshop[]) {
   const people = new Map<
     string,
     {
@@ -125,7 +126,7 @@ export function workshopMetrics(data: WorkshopData) {
   let confirmed = 0,
     attended = 0,
     noShow = 0;
-  for (const session of data.sessions) {
+  for (const session of sessions) {
     if (session.status !== "open" && session.status !== "closed") continue;
     for (const guest of session.guests) {
       confirmed++;
@@ -160,6 +161,11 @@ export function workshopMetrics(data: WorkshopData) {
       }
     }
   }
+  return { people, confirmed, attended, noShow };
+}
+
+export function workshopMetrics(data: WorkshopData) {
+  const { people, confirmed, attended, noShow } = workshopPeople(data.sessions);
   // Step calendar dates, not elapsed hours, across changes of the UK clock.
   const today = Date.parse(signupDay(data.asOf) + "T00:00:00Z");
   const trend = Array.from({ length: 7 }, (_, i) => ({

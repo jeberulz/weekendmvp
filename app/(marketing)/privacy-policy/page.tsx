@@ -146,6 +146,13 @@ export default function PrivacyPolicyPage() {
           </SectionRow>
 
           <SectionRow id="live-workshops" heading="Live workshops">
+            If you accept analytics, we use a random browser identifier for up
+            to 14 days to count workshop visits and form starts. We link a
+            protected version of that identifier, the first workshop page and
+            campaign labels to confirmed bookings to measure registration
+            rates. We schedule deletion of these measurement records after
+            15 days. You can book without accepting analytics.
+            <br /><br />
             Live workshops (including the Build-Along) may be recorded. We may
             reuse the recording in a paid self-paced course. Unless you tell us
             you are happy to be shown, we blur or cut your name, camera, and

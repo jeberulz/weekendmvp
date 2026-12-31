@@ -1,4 +1,5 @@
 import { ConvexError, v } from "convex/values";
+import { registrationReport, reportDays, type Visit } from "../../lib/live/workshop-analytics";
 import { Q1_SESSIONS } from "../../lib/live/q1";
 import type {
   AdminCommand,
@@ -106,11 +107,33 @@ export const overview = action({
     const remaining = await Promise.all(Q1_SESSIONS.slice(1).map(read));
     const sessions = [first, ...remaining];
     const luma = await lumaReport(ctx, sessions);
+    let analytics: WorkshopData["analytics"];
+    try {
+      const visits: Visit[] = [];
+      let cursor: string | null = null;
+      const firstDay = reportDays(asOf)[0];
+      // Bound fan-out and suppress incomplete denominators on overload.
+      for (let i = 0; i < 20; i++) {
+        const result: { page: Visit[]; isDone: boolean; continueCursor: string } =
+          await ctx.runQuery(internal.live.freeAnalytics.read, {
+            now: Date.now(), firstDay, paginationOpts: { cursor, numItems: 1000 },
+          });
+        visits.push(...result.page);
+        if (result.isDone) {
+          analytics = registrationReport(sessions, asOf, visits);
+          break;
+        }
+        cursor = result.continueCursor;
+      }
+    } catch {
+      // Keep guest management available if measurement reads fail.
+    }
     const failed = await ctx.runQuery(internal.live.freeAdmin.authorizedFailures, {
       now: Date.now(),
     });
     return {
       asOf,
+      analytics,
       bookingReady: readiness(),
       bookingSetup: bookingSetup(),
       beehiivReady: Boolean(env.BEEHIIV_API_KEY?.trim() && env.BEEHIIV_PUBLICATION_ID?.trim()),

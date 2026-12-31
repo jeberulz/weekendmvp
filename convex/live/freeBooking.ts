@@ -229,6 +229,16 @@ export const reserve = internalMutation({
     for (const choice of choices) results.push(await reserveSeat(ctx, args, choice, newSeats));
 
     if (newSeats.length) {
+      if (args.visit) {
+        try {
+          await ctx.runMutation(internal.live.freeAnalytics.convert, {
+            visit: args.visit,
+            seats: newSeats.map(({ registrationId }) => registrationId),
+          });
+        } catch {
+          // A failed measurement subtransaction must not lose a seat or its mail.
+        }
+      }
       const [primary, ...other] = newSeats.map(({ registrationId, row }) => ({
         registrationId,
         inviteRevision: row.inviteRevision,
