@@ -212,5 +212,7 @@ One coordinated feature branch with isolated story boundaries. The two Claude St
 | 1A | Public Live UI, editorial contract, sessions, availability display and confirmation | Preserve HydroTrail. Test exact boundaries, themed rollover, no-open and inaccessible states. |
 | 1B | Guest registration API, Convex schema, private operations, delivery queue | Authoritative transactional counts, replay-safe writes, fail closed without operator open. Isolated concurrency and lifecycle tests. |
 | 1C | Site links, Starter, archives and attribution | Preserved Starter hero and end, consent, no stale event markup. |
-| 2 | Transactional delivery, opt-in Beehiiv segmentation and paid order join | Test doubles only, verified identities and idempotence. No credentials in public output. |
+| 2 | Transactional delivery, opt-in Beehiiv segmentation and attendance follow-up | Test doubles only, verified identities and idempotence. No credentials in public output. |
 | 3 | Integration, QA and operating notes | Full quality checks, isolated clock and mobile journeys, reconciliation and rollback. External activation stays separate. |
+
+Scope amendment before the multi-date extension. John chose a date checklist and “Select all open workshops”. Preserve each approved revision, return per-date outcomes, send a single summary for new seats and retain separate reminders and attendance for each workshop. Gate on mixed availability, duplicate retries, cancelled seats, local dates and one calendar file.
