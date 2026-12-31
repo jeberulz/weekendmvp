@@ -5,7 +5,7 @@ Work Package on `codex/wp124-evergreen-live`, registered in [Project Strategy](.
 - [x] WP124-S1 · Resolve session availability from the request clock
   - Scope covers the live schedule and catalogue helpers in `lib/live` and focused tests in `tests/home`.
   - Separate scheduled and active events from past builds, honour configured URLs and availability, and expire the final workshop. Verify exact boundaries and missing links.
-- [ ] WP124-S2 · Update the public hub
+- [x] WP124-S2 · Update the public hub
   - Scope covers `app/(marketing)/live`, the Live hub copy and reader, shared live presentation components, and hub tests.
   - Keep the CMS sections editable. Align the opening, schedule, FAQ, metadata and closing links. Show the HydroTrail plan and actual replay status. Provide the newsletter frequency and open Starter Kit. Verify the rendered states, keyboard access and responsive widths.
 - [ ] WP124-S3 · Align the two destinations and verify

@@ -1,24 +1,16 @@
-import type { ReactNode } from "react";
-
-import { LocalTime } from "@/components/live/LocalTime";
 import type { LiveFaqItem } from "@/components/live/LiveFaq";
 import type { LiveHubBlock } from "@/lib/landing/read-live-hub";
-import { liveHubText } from "@/lib/landing/live-hub-schedule";
+import { liveHubText, timeLabel } from "@/lib/landing/live-hub-schedule";
 import {
   BUILD_ALONG,
   FREE_WEBINAR,
-  freeWebinarTitlePlain,
   LIVE_ASSETS,
-  NEXT_BUILD_ALONG,
-  STARTUP_IDEAS_HREF,
+  NEXT_SESSION_CHECKOUT_ENABLED,
+  SALES_OPEN_AT,
 } from "@/lib/live/config";
-import type { LivePrice } from "@/lib/live/pricing";
-import type {
-  BuildAlongPhase,
-  FreeWebinarPhase,
-} from "@/lib/live/schedule";
-import type { SeatsInfo } from "@/lib/live/seats";
-import { seatsLine } from "@/lib/live/seats";
+import type { HubEvent } from "@/lib/live/hub";
+import { livePriceAt } from "@/lib/live/pricing";
+import { seatsLine, type SeatsInfo } from "@/lib/live/seats";
 
 export const LIVE_HUB_PATH = "/live";
 export const FREE_HUB_HREF = "/live/48-hours";
@@ -31,436 +23,123 @@ export function hostBody(text: string): string {
     : text;
 }
 
-export function hubFaqItems(copy: LiveHubBlock<"faq">): LiveFaqItem[] {
-  return copy.items.map(({ discriminant, value }) => {
-    const answer = liveHubText(value.answer);
-    return {
-      question: value.question,
-      answer: discriminant === "timezones" ? (
-        <>
-          <p>{answer}</p>
-          <LocalTime
-            startMs={FREE_WEBINAR.startAt}
-            className="mt-2 font-mono text-xs text-[#6B6457]"
-          />
-          <LocalTime
-            startMs={BUILD_ALONG.startAt}
-            endMs={BUILD_ALONG.endAt}
-            className="font-mono text-xs text-[#6B6457]"
-          />
-        </>
-      ) : answer,
-    };
-  });
+const date = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+export function sessionDate(ms: number) {
+  return date.format(ms);
 }
 
-export type ChipTone = "default" | "live" | "ok" | "warn" | "off";
+export function eventTime(event: HubEvent) {
+  return `${sessionDate(event.startAt)} · ${timeLabel(event.startAt)}–${timeLabel(event.endAt)} GMT`;
+}
 
-export type HubChip = { label: string; tone: ChipTone };
-
-export type SessionSideCta =
-  | {
-      kind: "link";
-      href: string;
-      label: string;
-      variant: "primary" | "secondary" | "ghost";
-      external?: boolean;
-      hint?: string;
-      secondaryLink?: { href: string; label: string };
-    }
-  | {
-      kind: "disabled";
-      label: string;
-      reminderHref?: string;
-      reminderLabel?: string;
-      hint?: string;
-    };
-
-export type HubSessionCard = {
-  id: string;
-  featured: boolean;
-  month: string;
-  day: string;
-  weekday: string;
-  chips: HubChip[];
+export type HubAction = {
+  href: string;
+  label: string;
+  external?: boolean;
+  luma?: boolean;
+};
+export type SessionCardData = {
+  event: HubEvent;
   title: string;
-  subline?: string;
-  dateLine: string;
-  cityLine: string;
-  startMs: number;
-  endMs?: number;
-  /** Skip visitor-local time (e.g. TBD coming-soon card). */
-  showLocalTime?: boolean;
-  oneLine: string;
-  replayLine?: string;
-  seatsLine?: string;
-  sidePrice: ReactNode;
-  sideExtra?: ReactNode;
-  cta: SessionSideCta;
+  status: string;
+  detail: string;
+  action?: HubAction;
 };
 
-export function freeSeatsHubLine(
-  salesAreOpen: boolean,
+export function sessionCard(
+  event: HubEvent,
+  now: number,
   seats: SeatsInfo,
-): string {
-  if (!salesAreOpen || seats.sold === null) return "20 seats only.";
-  return seatsLine(seats);
-}
-
-function freeCard(
-  phase: FreeWebinarPhase,
-  urls: { youtubeLiveUrl: string; youtubeReplayUrl: string },
-): HubSessionCard | null {
-  const base = {
-    id: "free",
-    month: "OCT",
-    day: "31",
-    weekday: "SAT",
-    // Plain title — chips / sidePrice already say Free.
-    title: freeWebinarTitlePlain(),
-    dateLine: "Sat 31 Oct 2026 · 16:00 GMT · 60 min",
-    cityLine: "12:00 New York · 09:00 Los Angeles",
-    startMs: FREE_WEBINAR.startAt,
-    oneLine:
-      "The weekend test, one real idea taken to its first screen live, and the 48-hour plan.",
-  } as const;
-
-  if (phase === "open") {
-    return {
-      ...base,
-      featured: true,
-      chips: [
-        { label: "Free webinar · YouTube Live", tone: "live" },
-        { label: "Registration open", tone: "ok" },
-      ],
-      replayLine:
-        "Free to watch live on YouTube, no sign-up needed. Register for reminders and the 7-day replay. After that, an edited version goes up on YouTube.",
-      sidePrice: "Free",
-      cta: {
-        kind: "link",
+): SessionCardData {
+  if (event.kind === "webinar") {
+    const { session, registration, stream } = event;
+    const hasOutline = session.id === FREE_WEBINAR.sessionId;
+    const live = event.phase === "live";
+    let action: HubAction | undefined;
+    if (live && stream) {
+      action = { href: stream, label: "Watch live on YouTube", external: true };
+    } else if (hasOutline) {
+      action = {
         href: FREE_HUB_HREF,
-        label: "Save my free seat",
-        variant: "primary",
-        hint: "Goes to the webinar page; registration is on Luma",
-      },
+        label:
+          !live && registration ? "Save my free seat" : "See webinar details",
+      };
+    } else if (registration && !live) {
+      action = { href: registration, label: "Save my free seat", luma: true };
+    }
+    return {
+      event,
+      title: session.ideaName,
+      status: live
+        ? "Live now"
+        : registration
+          ? "Registration open"
+          : "Registration coming soon",
+      detail: `Watch John build ${session.oneLiner}${session.tool ? " with " + session.tool : ""}.`,
+      action,
     };
   }
 
-  if (phase === "live") {
-    const watchHref = urls.youtubeLiveUrl || FREE_HUB_HREF;
+  const base = { event, title: BUILD_ALONG.title };
+  const action = { href: PAID_HUB_HREF, label: "See the build-along" };
+  if (event.kind === "announcement") {
+    const live = event.phase === "live";
     return {
       ...base,
-      featured: true,
-      chips: [
-        { label: "LIVE NOW", tone: "live" },
-        { label: "YouTube Live", tone: "ok" },
-      ],
-      replayLine:
-        "The YouTube link is public during the live hour. Register for the 7-day replay.",
-      sidePrice: "Free",
-      cta: {
-        kind: "link",
-        href: watchHref,
-        label: urls.youtubeLiveUrl
-          ? "Watch live on YouTube"
-          : "Save my free seat",
-        variant: "primary",
-        external: Boolean(urls.youtubeLiveUrl),
-        secondaryLink: {
-          href: FREE_HUB_HREF,
-          label: "Register for the 7-day replay",
-        },
-      },
+      status: live ? "In progress" : "Date announced",
+      detail: "Bring one idea and build your first screen with John on Zoom.",
+      action: !live && NEXT_SESSION_CHECKOUT_ENABLED ? action : undefined,
     };
   }
 
-  if (phase === "replay") {
-    return {
-      ...base,
-      featured: false,
-      chips: [
-        { label: "Free webinar · YouTube Live", tone: "default" },
-        { label: "Replay for registrants", tone: "ok" },
-      ],
-      replayLine:
-        "Replay available to registrants for 7 days. After that, an edited version goes up on YouTube.",
-      sidePrice: "Ended",
-      cta: {
-        kind: "disabled",
-        label: "Replay for registrants",
-        hint: "Check your email if you registered",
-      },
-    };
-  }
-
-  // ended
-  if (urls.youtubeReplayUrl) {
-    return {
-      ...base,
-      featured: false,
-      chips: [
-        { label: "Free webinar", tone: "off" },
-        { label: "Public replay", tone: "ok" },
-      ],
-      replayLine: "An edited replay is on YouTube.",
-      sidePrice: "Replay",
-      cta: {
-        kind: "link",
-        href: urls.youtubeReplayUrl,
-        label: "Watch the replay on YouTube",
-        variant: "secondary",
-        external: true,
-      },
-    };
-  }
-
+  const price = livePriceAt(now);
+  const preSale = event.phase === "pre_sale";
+  const soldOut = !preSale && seats.soldOut;
   return {
     ...base,
-    featured: false,
-    chips: [
-      { label: "Free webinar", tone: "off" },
-      { label: "Ended", tone: "off" },
-    ],
-    replayLine:
-      "This session has ended. An edited replay is coming to YouTube.",
-    sidePrice: "Ended",
-    cta: {
-      kind: "link",
-      href: STARTUP_IDEAS_HREF,
-      label: "Browse free ideas",
-      variant: "secondary",
-    },
+    status: preSale
+      ? `Tickets open ${sessionDate(SALES_OPEN_AT)}`
+      : soldOut
+        ? "Sold out"
+        : event.phase === "live"
+          ? "Live now"
+          : "On sale",
+    detail: soldOut
+      ? "All seats are taken. Ticket holders will receive the replay by email."
+      : `${price.priceLine} USD · ${preSale ? seats.total + " seats." : seatsLine(seats)} Replay included.`,
+    action: preSale || soldOut ? undefined : action,
   };
 }
 
-function paidCard(
-  phase: BuildAlongPhase,
-  price: LivePrice,
-  seats: SeatsInfo,
-  salesAreOpen: boolean,
-): HubSessionCard | null {
-  const seatsText = freeSeatsHubLine(salesAreOpen, seats);
-  const priceNode =
-    price.earlyBird ? (
-      <>
-        {price.amountLabel}{" "}
-        <span className="font-sans text-sm font-normal text-[#6B6457]">
-          {price.untilLine}
-        </span>
-      </>
-    ) : (
-      price.amountLabel
-    );
-
-  const base = {
-    id: "paid",
-    month: "NOV",
-    day: "14",
-    weekday: "SAT",
-    title: BUILD_ALONG.title,
-    subline: BUILD_ALONG.subline,
-    dateLine: "Sat 14 Nov 2026 · 15:00–17:00 GMT · 2 hours",
-    cityLine: "10:00–12:00 New York · 07:00–09:00 Los Angeles",
-    startMs: BUILD_ALONG.startAt,
-    endMs: BUILD_ALONG.endAt,
-    oneLine:
-      "Bring an idea (or pick one from the library). We scope it and build it together, live, and you build yours alongside me.",
-    replayLine: "Replay included, yours to keep.",
-    seatsLine: seatsText,
-    sideExtra: (
-      <>
-        <p className="text-center text-xs text-[#6B6457]">
-          Price shown in USD. Any tax is shown at checkout.
-        </p>
-      </>
+export function hubFaqItems(
+  copy: LiveHubBlock<"faq">,
+  events: HubEvent[],
+): LiveFaqItem[] {
+  const workshop = events.find(
+    (event) => event.kind !== "webinar" && event.phase !== "live",
+  );
+  const times = events.map(
+    (event) =>
+      `${event.kind === "webinar" ? event.session.ideaName : "Build-along"} · ${eventTime(event)}.`,
+  );
+  return copy.items.map(({ value }) => ({
+    question: value.question,
+    answer: liveHubText(
+      value.answer
+        .replaceAll(
+          "{sessionTimes}",
+          times.join(" ") || "We’ll post times here when the next date is set.",
+        )
+        .replaceAll(
+          "{nextBuildAlongLabel}",
+          workshop ? eventTime(workshop) : "yet to be scheduled",
+        ),
     ),
-  };
-
-  if (phase === "ended") {
-    return {
-      ...base,
-      featured: false,
-      chips: [
-        { label: "Paid build-along · Zoom", tone: "off" },
-        { label: "Ended", tone: "off" },
-      ],
-      sidePrice: price.amountLabel,
-      oneLine:
-        "This build-along has ended. Ticket holders: your replay is in your email.",
-      cta: {
-        kind: "link",
-        href: STARTUP_IDEAS_HREF,
-        label: "Browse free ideas",
-        variant: "secondary",
-        secondaryLink: {
-          href: STARTER_KIT_HREF,
-          label: "Get the free Starter Kit",
-        },
-      },
-    };
-  }
-
-  if (phase === "pre_sale") {
-    return {
-      ...base,
-      featured: false,
-      chips: [
-        { label: "Paid build-along · Zoom", tone: "default" },
-        { label: "Tickets open Sun 1 Nov", tone: "warn" },
-      ],
-      sidePrice: priceNode,
-      cta: {
-        kind: "disabled",
-        label: "Tickets open Sun 1 Nov",
-        reminderHref: FREE_HUB_HREF,
-        reminderLabel: "Get a reminder",
-      },
-    };
-  }
-
-  if (seats.soldOut) {
-    return {
-      ...base,
-      featured: true,
-      chips: [
-        { label: "Paid build-along · Zoom", tone: "default" },
-        { label: "Sold out", tone: "off" },
-      ],
-      sidePrice: priceNode,
-      seatsLine: "Sold out",
-      oneLine: `All 20 seats are taken. The next build-along is ${NEXT_BUILD_ALONG.label}. Same 2 hours, same price rules, 20 seats.`,
-      cta: {
-        kind: "disabled",
-        label: "Sold out",
-        hint: `Next: ${NEXT_BUILD_ALONG.shortLabel}`,
-      },
-    };
-  }
-
-  if (phase === "live") {
-    return {
-      ...base,
-      featured: true,
-      chips: [
-        { label: "Paid build-along · Zoom", tone: "live" },
-        { label: "Live now", tone: "live" },
-      ],
-      sidePrice: priceNode,
-      cta: {
-        kind: "link",
-        href: PAID_HUB_HREF,
-        label: "See the build-along",
-        variant: "primary",
-      },
-    };
-  }
-
-  // on_sale
-  return {
-    ...base,
-    featured: true,
-    chips: [
-      { label: "Paid build-along · Zoom", tone: "default" },
-      { label: "On sale", tone: "ok" },
-    ],
-    sidePrice: priceNode,
-    cta: {
-      kind: "link",
-      href: PAID_HUB_HREF,
-      label: "See the build-along",
-      variant: "primary",
-    },
-  };
-}
-
-function nextBuildAlongCard(): HubSessionCard {
-  return {
-    id: "next-paid",
-    featured: true,
-    month: "DEC",
-    day: "5",
-    weekday: "SAT",
-    chips: [
-      { label: "Paid build-along · Zoom", tone: "default" },
-      { label: "Next session", tone: "ok" },
-    ],
-    title: "Next build-along",
-    subline: BUILD_ALONG.subline,
-    dateLine: `${NEXT_BUILD_ALONG.label} · 2 hours`,
-    cityLine: "",
-    startMs: NEXT_BUILD_ALONG.startAt,
-    endMs: NEXT_BUILD_ALONG.endAt,
-    oneLine: `Next build-along: ${NEXT_BUILD_ALONG.label}. Same 2 hours, same price rules, 20 seats.`,
-    seatsLine: "20 seats only.",
-    sidePrice: "Soon",
-    cta: {
-      kind: "link",
-      href: STARTUP_IDEAS_HREF,
-      label: "Browse free ideas",
-      variant: "secondary",
-      secondaryLink: {
-        href: STARTER_KIT_HREF,
-        label: "Get the free Starter Kit",
-      },
-    },
-  };
-}
-
-function nextFreeComingSoonCard(): HubSessionCard {
-  return {
-    id: "next-free",
-    featured: false,
-    month: "—",
-    day: "·",
-    weekday: "TBD",
-    chips: [
-      { label: "Free webinar", tone: "off" },
-      { label: "Coming soon", tone: "warn" },
-    ],
-    title: "Next free webinar coming soon",
-    dateLine: "Date to be announced",
-    cityLine: "",
-    startMs: FREE_WEBINAR.startAt,
-    showLocalTime: false,
-    oneLine:
-      "New free webinar dates will be listed here and sent to the newsletter once they're set.",
-    sidePrice: "Free",
-    cta: {
-      kind: "link",
-      href: STARTUP_IDEAS_HREF,
-      label: "Browse free ideas",
-      variant: "ghost",
-    },
-  };
-}
-
-/**
- * Upcoming cards in display order. After the free session ends, paid moves
- * first. After paid ends, show next build-along + coming-soon free.
- */
-export function upcomingCards(opts: {
-  nowMs: number;
-  freePhase: FreeWebinarPhase;
-  paidPhase: BuildAlongPhase;
-  price: LivePrice;
-  seats: SeatsInfo;
-  salesAreOpen: boolean;
-  urls: { youtubeLiveUrl: string; youtubeReplayUrl: string };
-}): HubSessionCard[] {
-  const { freePhase, paidPhase, price, seats, salesAreOpen, urls } = opts;
-
-  if (paidPhase === "ended") {
-    return [nextBuildAlongCard(), nextFreeComingSoonCard()];
-  }
-
-  const free = freeCard(freePhase, urls);
-  const paid = paidCard(paidPhase, price, seats, salesAreOpen);
-  const cards = [free, paid].filter(Boolean) as HubSessionCard[];
-
-  // After free ends (replay/ended), paid first.
-  if (freePhase === "replay" || freePhase === "ended") {
-    cards.sort((a, b) => (a.id === "paid" ? -1 : b.id === "paid" ? 1 : 0));
-  }
-
-  return cards;
+  }));
 }
