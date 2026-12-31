@@ -2,16 +2,11 @@
 
 import type { SubscriberObservation } from "./freeTables";
 import { workshopCalendarFile } from "../../lib/live/calendar";
+import type { NoticeKind } from "../../lib/live/workshop-notices";
 import { guestLink } from "../../lib/live/guest-link";
-import { confirmationEmail } from "./freeConfirmation";
+import { confirmationEmail, noticeEmail } from "./freeConfirmation";
 
-type Message =
-  | "confirmation"
-  | "reminder24"
-  | "reminder1"
-  | "update"
-  | "cancel"
-  | "replay";
+type Message = "confirmation" | Exclude<NoticeKind, "postponed">;
 type Lifecycle = "registered" | "attended" | "no-show" | "cancelled";
 type WorkshopDetails = {
   sessionId: string;
@@ -47,31 +42,56 @@ export type WorkshopDeliveryConfig = {
   automations?: string;
 };
 
-const subjects = {
-  confirmation: "You're registered",
-  reminder24: "Tomorrow",
-  reminder1: "Starting in one hour",
-  update: "Workshop details updated",
-  cancel: "Workshop booking cancelled",
-  replay: "Your workshop replay",
-};
-
 function httpsOnly(url?: string) {
   if (!url || new URL(url).protocol !== "https:")
     throw new Error("Missing workshop access");
   return url;
 }
 
-function workshopTimes(session: WorkshopDetails, local?: string) {
+function workshopTimes(
+  session: WorkshopDetails,
+  local?: string,
+  compact = false,
+) {
+  const start = new Date(session.startsAt);
+  const end = new Date(session.endsAt);
   const range = (timeZone: string) =>
     new Intl.DateTimeFormat("en-GB", {
       timeZone,
       dateStyle: "full",
       timeStyle: "short",
-    }).formatRange(new Date(session.startsAt), new Date(session.endsAt));
+    }).formatRange(start, end);
   const uk = `${range("Europe/London")} UK time`;
   if (!local || local === "Europe/London") return { uk };
   try {
+    // Only omit the second date if the whole event falls on the same day.
+    // Keep the full range across midnight or when the guest is a day ahead.
+    if (compact) {
+      const londonDay = start.toLocaleDateString("en-GB", {
+        timeZone: "Europe/London",
+      });
+      const localDay = new Intl.DateTimeFormat("en-GB", { timeZone: local });
+      if (
+        localDay.format(start) === londonDay &&
+        localDay.format(end) === londonDay
+      ) {
+        const hours = new Intl.DateTimeFormat("en-GB", {
+          timeZone: local,
+          hour: "numeric",
+          minute: "2-digit",
+          hour12: true,
+        })
+          .formatRange(start, end)
+          .replace(/:00\b/g, "")
+          .replace(/\s*–\s*/g, "–")
+          .replace(/\s+/g, " ");
+        const city = local.split("/").at(-1)!.replaceAll("_", " ");
+        return {
+          uk,
+          local: hours + " in " + (local.startsWith("Etc/") ? local : city),
+        };
+      }
+    }
     return { uk, local: `${range(local)} (${local})` };
   } catch {
     // The sending runtime can have an older time-zone database than the form.
@@ -79,52 +99,73 @@ function workshopTimes(session: WorkshopDetails, local?: string) {
   }
 }
 
-function workshopMail(w: WorkshopDelivery, kind: Message, from: string, accessKey?: string) {
-  const manage = kind !== "cancel" && accessKey && accessKey.length >= 32
-    ? guestLink(accessKey, w.registrationId, w.generatedAt) : undefined;
+function bookingEmail(
+  sessions: Parameters<typeof confirmationEmail>[0],
+  firstName?: string,
+  manage?: string,
+) {
+  const schedule = sessions
+    .map((session) => {
+      const { uk, local } = session.times;
+      const summary = [session.title, uk, local].filter(Boolean).join("\n");
+      return `${summary}\nJoin the workshop\n${httpsOnly(session.joinUrl)}`;
+    })
+    .join("\n\n");
+  const note =
+    sessions.length > 1
+      ? "You can add all these dates to your calendar with the attached file.\n\n"
+      : "";
+  const details =
+    "Bring your project idea, or follow along with John's example. If a replay is available, we’ll email you the link.";
+  const { html, images, seriesSubject } = confirmationEmail(
+    sessions,
+    firstName,
+    manage,
+  );
+  return {
+    html,
+    images,
+    subject: seriesSubject ?? `You're registered | ${sessions[0].title}`,
+    text: `Hi${firstName ? " " + firstName : ""},\n\n${note}${schedule}\n\n${details}\n\nJohn\nWeekend MVP${manage ? "\n\nMy workshops (private link)\n" + manage : ""}`,
+  };
+}
+
+function workshopMail(
+  w: WorkshopDelivery,
+  kind: Message,
+  from: string,
+  accessKey?: string,
+) {
+  const manage =
+    kind !== "cancel" && accessKey && accessKey.length >= 32
+      ? guestLink(accessKey, w.registrationId, w.generatedAt)
+      : undefined;
   const sessions =
     kind === "confirmation" ? [w, ...(w.additionalSessions ?? [])] : [w];
   sessions.sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
   const multiple = sessions.length > 1;
   const timed = sessions.map((session) => ({
     ...session,
-    times: workshopTimes(session, w.timeZone),
+    times: workshopTimes(session, w.timeZone, kind !== "confirmation"),
   }));
-  const schedule = timed
-    .map((session) => {
-      const { uk, local } = session.times;
-      const summary = [session.title, uk, local].filter(Boolean).join("\n");
-      return kind === "cancel" || kind === "replay"
-        ? summary
-        : `${summary}\nJoin the workshop\n${httpsOnly(session.joinUrl)}`;
-    })
-    .join("\n\n");
-  const postponed = kind === "cancel" && w.postponed;
-  const cancellation = postponed
-    ? "The previous date is cancelled. We’ll email you when a replacement date is confirmed."
-    : "Your booking has been cancelled. We’ve stopped reminders for this workshop.";
-  const details =
-    kind === "cancel"
-      ? cancellation
-      : kind === "replay"
-        ? `Watch the replay\n${httpsOnly(w.replayUrl)}`
-        : `Bring your project idea, or follow along with John's example. If a replay is available, we’ll email you the link.`;
-  const note = multiple
-    ? "You can add all these dates to your calendar with the attached file.\n\n"
-    : "";
-  const confirmation =
-    kind === "confirmation" ? confirmationEmail(timed, w.firstName, manage) : null;
-  const mail = {
-    from,
-    to: [w.email],
-    subject:
-      confirmation?.seriesSubject ??
-      `${postponed ? "Workshop postponed" : subjects[kind]} | ${w.title}`,
-    ...(confirmation && { html: confirmation.html }),
-    text: `Hi${w.firstName ? " " + w.firstName : ""},\n\n${note}${schedule}\n\n${details}\n\nJohn\nWeekend MVP${manage ? "\n\nMy workshops (private link)\n" + manage : ""}`,
-  };
+  const content =
+    kind === "confirmation"
+      ? bookingEmail(timed, w.firstName, manage)
+      : noticeEmail(
+          timed[0],
+          kind === "cancel"
+            ? { kind: w.postponed ? "postponed" : "cancel" }
+            : {
+                kind,
+                url: httpsOnly(kind === "replay" ? w.replayUrl : w.joinUrl),
+                manage,
+              },
+          w.firstName,
+        );
+  const { images, ...message } = content;
+  const mail = { from, to: [w.email], ...message };
   if (kind === "replay" || kind === "reminder1" || kind === "reminder24")
-    return mail;
+    return { ...mail, attachments: images };
   const organizer = from.match(/<([^>]+)>$/)?.[1] ?? from;
   const calendar = workshopCalendarFile(
     sessions.map((session) => ({
@@ -147,7 +188,7 @@ function workshopMail(w: WorkshopDelivery, kind: Message, from: string, accessKe
         ),
         content_type: `text/calendar; charset=utf-8${multiple ? "" : "; method=" + method}`,
       },
-      ...(confirmation?.images ?? []),
+      ...images,
     ],
   };
 }
@@ -343,14 +384,13 @@ export async function deliverWorkshop(
 ): Promise<void> {
   // Never propagate provider responses or request URLs (including email) to job logs.
   try {
-    if (!Object.hasOwn(subjects, w.kind)) {
-      return await syncBeehiiv(
-        w,
-        w.kind as Lifecycle,
-        config,
-        transport,
-        observe,
-      );
+    if (
+      w.kind === "registered" ||
+      w.kind === "attended" ||
+      w.kind === "no-show" ||
+      w.kind === "cancelled"
+    ) {
+      return await syncBeehiiv(w, w.kind, config, transport, observe);
     }
     if (!config.resendKey || !config.from) throw new Error("Missing sender");
     const sent = await transport("https://api.resend.com/emails", {
@@ -361,7 +401,9 @@ export async function deliverWorkshop(
         "Idempotency-Key": `wmvp-live-${w.idempotencyKey}`,
       },
       signal: AbortSignal.timeout(12000),
-      body: JSON.stringify(workshopMail(w, w.kind as Message, config.from, config.accessKey)),
+      body: JSON.stringify(
+        workshopMail(w, w.kind, config.from, config.accessKey),
+      ),
     });
     if (!sent.ok || typeof (await sent.json())?.id !== "string")
       throw new Error("Send failed");

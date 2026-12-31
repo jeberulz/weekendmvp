@@ -200,3 +200,7 @@ The [stories](wp/wp127-stories.md) and [progress](wp/wp127-progress.md) track fr
 ### WP135 · My workshops
 
 [Stories](wp/wp135-stories.md) and [progress](wp/wp135-progress.md) cover passwordless self-service for free Saturday workshop guests.
+
+### WP136 · Workshop emails
+
+[Stories](wp/wp136-stories.md) and [progress](wp/wp136-progress.md) cover branded Resend reminders, changes, cancellations, postponements and replays.
