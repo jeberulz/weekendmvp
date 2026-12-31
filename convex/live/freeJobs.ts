@@ -74,6 +74,7 @@ async function deliveryInput(
     const details = {
       sessionId: row.sessionId,
       title: info.title,
+      agendaTitle: info.agendaTitle,
       revision: inviteRevision,
       joinUrl: row.joinUrl,
       startsAt: new Date(row.startsAt).toISOString(),

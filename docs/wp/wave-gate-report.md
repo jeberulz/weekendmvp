@@ -254,3 +254,15 @@ The hosted rehearsal exercised a text fallback. Final catalogue-art acceptance u
 - Both TypeScript projects, lint (43 existing warnings), prompt lock, idea tags, production build, server traces and 13 local smoke routes passed. Tested local signed and unsigned calendars and a simulated admin view at 320, 390, 768 and 1366 pixels. No horizontal overflow or automated accessibility violations on the tested phone and desktop views.
 - Captured the production environment inventory before adding the approved signing key. Convex accepted a signed read and returned no open dates. Verified the new production setting in Vercel is sensitive. No switch changes, email sends, registrations or room edits. The existing CI dependency audit failure remains.
 - The engine corpus test exceeded its five-second timeout while the build and lint were running. Reran the engine suite separately without changing the timeout. All 1,114 engine tests passed.
+
+## WP131 · Workshop confirmation email · 31 December 2026
+
+- Compared the combined design and the eleven-date confirmation at 390 and 600 pixels. Checked phone layouts for one, two and three dates as well as the HTML received in Gmail with images disabled at 320 pixels. See [design QA](../../design-qa.md).
+- Resend accepted one owner-only test from the local delivery adapter. The Gmail inbox contained the HTML, plain text, eight inline images, eleven distinct public links and one calendar with eleven test events. No production registration, invitation request, newsletter enrollment or deployment.
+- The first platform test run flagged a private URL field in a shared library. Moved the template and artwork into the Convex mail worker and regenerated the API types. Kept the private-link test unchanged. All 53 focused tests passed and the eleven-date HTML with embedded artwork matched the tested version byte for byte.
+- The isolated final run passed both TypeScript projects, lint (43 existing warnings), the full suite (7,802 passed, 7 skipped), the 543-page production build and server trace checks. The prompt lock, idea tags and whitespace checks passed. No new dependencies.
+
+### WP131 follow-up · Light and dark email rendering
+
+- All 54 focused tests passed, including the light fallback, dark selectors, artwork and booking links. Checked the [rendered layouts and contrast](../../design-qa.md#light-and-dark-email-clients). The light-mode comparison showed no layout change. No additional inbox send or production changes.
+- Both TypeScript projects, lint (43 existing warnings), the 543-page production build, server traces, prompt versions, idea tags and diff checks passed. The editorial fixture scan exceeded its five-second timeout during concurrent checks. Reran the editorial suite with the original timeout and ran all remaining suites. The 17 suites recorded 7,803 passes and 7 skips across the completed runs.

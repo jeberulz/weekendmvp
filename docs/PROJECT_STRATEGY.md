@@ -180,3 +180,7 @@ The [stories](wp/wp127-stories.md) and [progress](wp/wp127-progress.md) track fr
 
 ### WP130 · Workshop launch readiness
 [Stories](wp/wp130-stories.md) and [progress](wp/wp130-progress.md) cover the live calendar and website setup diagnostics after #418.
+
+### WP131 · Workshop confirmations
+
+[Stories](wp/wp131-stories.md) and [progress](wp/wp131-progress.md) cover branded single and multi-date confirmations and inbox verification.

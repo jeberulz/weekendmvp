@@ -2,6 +2,7 @@
 
 import type { SubscriberObservation } from "./freeTables";
 import { workshopCalendarFile } from "../../lib/live/calendar";
+import { confirmationEmail } from "./freeConfirmation";
 
 type Message =
   | "confirmation"
@@ -14,6 +15,7 @@ type Lifecycle = "registered" | "attended" | "no-show" | "cancelled";
 type WorkshopDetails = {
   sessionId: string;
   title: string;
+  agendaTitle?: string;
   startsAt: string;
   endsAt: string;
   revision: number;
@@ -66,12 +68,12 @@ function workshopTimes(session: WorkshopDetails, local?: string) {
       timeStyle: "short",
     }).formatRange(new Date(session.startsAt), new Date(session.endsAt));
   const uk = `${range("Europe/London")} UK time`;
-  if (!local || local === "Europe/London") return uk;
+  if (!local || local === "Europe/London") return { uk };
   try {
-    return `${uk}\n${range(local)} (${local})`;
+    return { uk, local: `${range(local)} (${local})` };
   } catch {
     // The sending runtime can have an older time-zone database than the form.
-    return uk;
+    return { uk };
   }
 }
 
@@ -80,9 +82,14 @@ function workshopMail(w: WorkshopDelivery, kind: Message, from: string) {
     kind === "confirmation" ? [w, ...(w.additionalSessions ?? [])] : [w];
   sessions.sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
   const multiple = sessions.length > 1;
-  const schedule = sessions
+  const timed = sessions.map((session) => ({
+    ...session,
+    times: workshopTimes(session, w.timeZone),
+  }));
+  const schedule = timed
     .map((session) => {
-      const summary = `${session.title}\n${workshopTimes(session, w.timeZone)}`;
+      const { uk, local } = session.times;
+      const summary = [session.title, uk, local].filter(Boolean).join("\n");
       return kind === "cancel" || kind === "replay"
         ? summary
         : `${summary}\nJoin the workshop\n${httpsOnly(session.joinUrl)}`;
@@ -101,12 +108,15 @@ function workshopMail(w: WorkshopDelivery, kind: Message, from: string) {
   const note = multiple
     ? "You can add all these dates to your calendar with the attached file.\n\n"
     : "";
+  const confirmation =
+    kind === "confirmation" ? confirmationEmail(timed, w.firstName) : null;
   const mail = {
     from,
     to: [w.email],
-    subject: multiple
-      ? `You're registered for ${sessions.length} free Saturday workshops`
-      : `${postponed ? "Workshop postponed" : subjects[kind]} | ${w.title}`,
+    subject:
+      confirmation?.seriesSubject ??
+      `${postponed ? "Workshop postponed" : subjects[kind]} | ${w.title}`,
+    ...(confirmation && { html: confirmation.html }),
     text: `Hi${w.firstName ? " " + w.firstName : ""},\n\n${note}${schedule}\n\n${details}\n\nJohn\nWeekend MVP`,
   };
   if (kind === "replay" || kind === "reminder1" || kind === "reminder24")
@@ -133,6 +143,7 @@ function workshopMail(w: WorkshopDelivery, kind: Message, from: string) {
         ),
         content_type: `text/calendar; charset=utf-8${multiple ? "" : "; method=" + method}`,
       },
+      ...(confirmation?.images ?? []),
     ],
   };
 }
