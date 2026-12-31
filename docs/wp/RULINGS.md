@@ -205,3 +205,5 @@ John requested tracking for the existing Weekend MVP Live acquisition channel. T
 **31 December 2026 · WP133.** John requested that the workshop newsletter box start checked again, superseding the WP132 default. Guests can clear it and register without subscribing. The request covers the form only.
 
 **31 December 2026 · WP134.** John approved the registration analytics mockup for Admin → Workshops. Keep website bookings and Luma RSVPs separate. Count visitors who permit measurement, distinguish registrants from seats, and compare tagged campaigns and their landing pages. The dashboard uses actual booking and subscriber evidence. The email marker denotes measured traffic because the website has no verified email send timestamp.
+
+**31 December 2026 · WP135.** John approved the My workshops mockup. Use a private email link without account creation for website bookings. Show the next date, local calendar options, preparation notes, per-date cancellation, available replays and extra dates. Keep Luma separate.

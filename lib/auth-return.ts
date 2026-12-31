@@ -73,6 +73,7 @@ export function isAuthManagedPath(pathname: string) {
 /** Sensitive auth URLs must never load consented analytics scripts. */
 export function isSensitiveAuthPath(pathname: string) {
   return (
+    pathname === "/live/my-workshops" ||
     pathname === "/email-signin" ||
     pathname.startsWith("/email-signin/") ||
     pathname === "/auth/callback" ||

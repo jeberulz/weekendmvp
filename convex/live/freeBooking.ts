@@ -50,7 +50,7 @@ export function readiness() {
   return Object.values(bookingSetup()).every(Boolean);
 }
 
-function statusAt(row: Settings, now: number) {
+export function statusAt(row: Settings, now: number) {
   if (row.status !== "open") return row.status;
   if (now >= row.registrationClosesAt || now >= row.endsAt) return "closed";
   return row.confirmed >= row.capacity ? "full" : "open";
@@ -111,6 +111,7 @@ export async function enqueue(
 ) {
   const jobId = await ctx.db.insert("free_delivery_jobs", {
     registrationId,
+    calendarOffset: (await ctx.db.get("free_registrations", registrationId))?.calendarOffset,
     inviteRevision,
     kind,
     dueAt,
@@ -175,6 +176,7 @@ async function reserveSeat(
   args: Request,
   { sessionId, revision }: Selection,
   newSeats: NewSeat[],
+  privateBooking: boolean,
 ): Promise<SeatResult> {
   const row = await settings(ctx, sessionId);
   if (!row) return { sessionId, ok: false, error: "closed" };
@@ -192,18 +194,35 @@ async function reserveSeat(
     .unique();
 
   // Retries do not reveal private access, edit consent or consume another seat.
-  if (previous?.cancelledAt !== undefined) return { sessionId, ok: false, error: "closed" };
-  if (previous) return { sessionId, ok: true, created: false };
+  if (previous) {
+    if (previous.cancelledAt === undefined) return { sessionId, ok: true, created: false };
+    if (!privateBooking || !previous.releasedByGuest)
+      return { sessionId, ok: false, error: "closed" };
+  }
   if (status !== "open") return { sessionId, ok: false, error: status };
-  const registrationId = await ctx.db.insert("free_registrations", {
-    sessionId,
-    email,
-    firstName,
-    timeZone,
-    marketing,
-    attribution,
-    confirmedAt: now,
-  });
+  // A rebooking supersedes all jobs for the previous seat and its CANCEL sequence.
+  const registrationId =
+    previous?._id ??
+    (await ctx.db.insert("free_registrations", {
+      sessionId,
+      email,
+      firstName,
+      timeZone,
+      marketing,
+      attribution,
+      confirmedAt: now,
+    }));
+  if (previous) {
+    await ctx.db.patch("free_registrations", registrationId, {
+      cancelledAt: undefined,
+      releasedByGuest: undefined,
+      confirmedAt: now,
+      calendarOffset: (previous.calendarOffset ?? 0) + row.revision + 2,
+      attended: undefined,
+      marketing,
+      timeZone,
+    });
+  }
   await ctx.db.patch("free_session_settings", row._id, { confirmed: row.confirmed + 1 });
   newSeats.push({ row, registrationId });
   return { sessionId, ok: true, created: true };
@@ -212,50 +231,57 @@ async function reserveSeat(
 export const reserve = internalMutation({
   args: reservation,
   returns: receipt,
-  handler: async (ctx, args): Promise<Infer<typeof receipt>> => {
-    if (!readiness()) return { ok: false, error: "unavailable" };
-    const choices = selections(args);
-    if (!choices) return { ok: false, error: "invalid" };
-    // Charge one request per browser network and one per normalized address,
-    // regardless of the number of dates selected in this transaction.
-    if (
-      !(await limiter.limit(ctx, "liveGuest", { key: args.rateKey })).ok ||
-      !(await limiter.limit(ctx, "liveRecipient", { key: args.recipientKey })).ok
-    ) {
-      return { ok: false, error: "limited" };
-    }
-    const newSeats: NewSeat[] = [];
-    const results: SeatResult[] = [];
-    for (const choice of choices) results.push(await reserveSeat(ctx, args, choice, newSeats));
-
-    if (newSeats.length) {
-      if (args.visit) {
-        try {
-          await ctx.runMutation(internal.live.freeAnalytics.convert, {
-            visit: args.visit,
-            seats: newSeats.map(({ registrationId }) => registrationId),
-          });
-        } catch {
-          // A failed measurement subtransaction must not lose a seat or its mail.
-        }
-      }
-      const [primary, ...other] = newSeats.map(({ registrationId, row }) => ({
-        registrationId,
-        inviteRevision: row.inviteRevision,
-      }));
-      await enqueue(ctx, primary.registrationId, primary.inviteRevision, "confirmation", 0, {
-        additionalInvites: other.length ? other : undefined,
-      });
-      for (const [index, { registrationId, row }] of newSeats.entries()) {
-        await reminders(ctx, row, registrationId, row.confirmed);
-        // Avoid several simultaneous lookups/creates for the same new subscriber.
-        if (args.marketing)
-          await enqueue(ctx, registrationId, row.inviteRevision, "registered", index * 5);
-      }
-    }
-    if (args.sessions) return { ok: true, results };
-    const [single] = results;
-    if (single.ok) return { ok: true, created: single.created };
-    return { ok: false, error: single.error === "changed" ? "closed" : single.error };
-  },
+  handler: (ctx, args): Promise<Infer<typeof receipt>> => reserveDates(ctx, args, false),
 });
+
+export async function reserveDates(
+  ctx: MutationCtx,
+  args: Request,
+  privateBooking: boolean,
+): Promise<Infer<typeof receipt>> {
+  if (!readiness()) return { ok: false, error: "unavailable" };
+  const choices = selections(args);
+  if (!choices) return { ok: false, error: "invalid" };
+  // Charge one request per browser network and one per normalized address,
+  // regardless of the number of dates selected in this transaction.
+  if (
+    !(await limiter.limit(ctx, "liveGuest", { key: args.rateKey })).ok ||
+    !(await limiter.limit(ctx, "liveRecipient", { key: args.recipientKey })).ok
+  ) {
+    return { ok: false, error: "limited" };
+  }
+  const newSeats: NewSeat[] = [];
+  const results: SeatResult[] = [];
+  for (const choice of choices)
+    results.push(await reserveSeat(ctx, args, choice, newSeats, privateBooking));
+
+  if (newSeats.length) {
+    if (args.visit) {
+      try {
+        await ctx.runMutation(internal.live.freeAnalytics.convert, {
+          visit: args.visit,
+          seats: newSeats.map(({ registrationId }) => registrationId),
+        });
+      } catch {
+        // A failed measurement subtransaction must not lose a seat or its mail.
+      }
+    }
+    const [primary, ...other] = newSeats.map(({ registrationId, row }) => ({
+      registrationId,
+      inviteRevision: row.inviteRevision,
+    }));
+    await enqueue(ctx, primary.registrationId, primary.inviteRevision, "confirmation", 0, {
+      additionalInvites: other.length ? other : undefined,
+    });
+    for (const [index, { registrationId, row }] of newSeats.entries()) {
+      await reminders(ctx, row, registrationId, row.confirmed);
+      // Avoid several simultaneous lookups/creates for the same new subscriber.
+      if (args.marketing)
+        await enqueue(ctx, registrationId, row.inviteRevision, "registered", index * 5);
+    }
+  }
+  if (args.sessions) return { ok: true, results };
+  const [single] = results;
+  if (single.ok) return { ok: true, created: single.created };
+  return { ok: false, error: single.error === "changed" ? "closed" : single.error };
+}

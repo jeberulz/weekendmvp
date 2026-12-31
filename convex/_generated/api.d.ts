@@ -116,6 +116,7 @@ import type * as live_freeBooking from "../live/freeBooking.js";
 import type * as live_freeBridge from "../live/freeBridge.js";
 import type * as live_freeConfirmation from "../live/freeConfirmation.js";
 import type * as live_freeDelivery from "../live/freeDelivery.js";
+import type * as live_freeGuest from "../live/freeGuest.js";
 import type * as live_freeJobs from "../live/freeJobs.js";
 import type * as live_freeOperator from "../live/freeOperator.js";
 import type * as live_freeSubscribers from "../live/freeSubscribers.js";
@@ -350,6 +351,7 @@ declare const fullApi: ApiFromModules<{
   "live/freeBridge": typeof live_freeBridge;
   "live/freeConfirmation": typeof live_freeConfirmation;
   "live/freeDelivery": typeof live_freeDelivery;
+  "live/freeGuest": typeof live_freeGuest;
   "live/freeJobs": typeof live_freeJobs;
   "live/freeOperator": typeof live_freeOperator;
   "live/freeSubscribers": typeof live_freeSubscribers;

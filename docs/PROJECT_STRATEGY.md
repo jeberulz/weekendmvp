@@ -196,3 +196,7 @@ The [stories](wp/wp127-stories.md) and [progress](wp/wp127-progress.md) track fr
 ### WP134 · Workshop registration analytics
 
 [Stories](wp/wp134-stories.md) and [progress](wp/wp134-progress.md) cover the website funnel, campaign attribution, capacity and attendance in Admin → Workshops.
+
+### WP135 · My workshops
+
+[Stories](wp/wp135-stories.md) and [progress](wp/wp135-progress.md) cover passwordless self-service for free Saturday workshop guests.
