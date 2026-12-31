@@ -1,6 +1,8 @@
 # WP128 · Luma acquisition reporting
 
-- S1 · Verify the calendar identity, fetch managed events and guests with pagination, normalize the guest CSV equivalent, and keep only the fields needed for reporting.
-- S2 · Store complete snapshots in Convex with an automatic refresh, manual refresh, fail-safe access and auditable imports.
-- S3 · Show source overlap, additional audience, waitlist, pending, check-ins, join clicks and freshness in Workshop admin. Keep website counts separate.
-- S4 · Test the provider boundary, access controls, privacy, failure handling and accessible UI. Record setup and recovery steps.
+John chose to keep Luma on the free plan. This supersedes the proposed calendar API reader.
+
+- S1 · Normalize the Luma guest CSV in the browser and keep only reporting fields.
+- S2 · Store bounded, private reports in Convex. Replace a previous import for the same event and support removal with confirmation.
+- S3 · Offer a tracked site link, report signups and newsletter growth attributed to Luma, and compare unique audiences and attendance signals against imports.
+- S4 · Test access controls, privacy, consent, deduplication, malformed imports, replacement, dashboard states, build and documentation. Record the manual refresh step.

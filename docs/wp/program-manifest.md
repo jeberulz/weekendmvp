@@ -233,3 +233,7 @@ John identified Weekend MVP Live as an additional acquisition channel. The exist
 1. Add a GET-only, calendar-bound, paginated reader and guest CSV fallback to protected Workshop administration. Keep Luma registrations distinct from site seat inventory and email jobs.
 2. Compare approved people by normalized, keyed email fingerprint across Luma and site registrations. Keep waitlist and pending counts, ticket check-ins and online join clicks distinct. Discard raw guest data and private event fields.
 3. Schedule bounded refreshes, preserve the previous complete result on failure and provide explicit freshness and operator controls. Gate anonymous denial, malformed and partial results, cross-channel and ticket deduplication, dashboard states, build and documentation. No production deployment or Luma mutations.
+
+### WP128 owner amendment · Free Luma only
+
+John ruled out Luma Plus. This supersedes the API key, scheduled pulls, and manual provider refresh above. Use built-in CSV downloads for Luma guest reporting and a tracked website link in Admin for signups originating on Luma. Preserve consent, first-touch credit, deduplication, inventory isolation and separate attendance signals. No new provider credentials, paid plan, browser scraping, or public listing changes.
