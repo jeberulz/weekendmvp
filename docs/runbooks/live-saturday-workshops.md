@@ -84,6 +84,8 @@ Resend delivers one booking email covering all new dates. It contains private li
 
 The HTML confirmation features the earliest booking, followed by instructions for importing `weekend-mvp.ics` and a note from John. Other selected dates each have a separate Join link. The compact titles come from `agendaTitle` in `lib/live/q1.ts`. The server-only template in `convex/live/freeConfirmation.ts` embeds artwork from `convex/live/confirmation-images.json` as inline parts. The links remain readable with images blocked. The message also includes a plain-text copy.
 
+When checking appearance, look for the wordmark, signature, calendar icon and Join links on both light and dark backgrounds. The template offers a dark palette to clients that accept it and keeps the light styles inline. [Gmail may adjust the colors itself](https://developers.google.com/workspace/gmail/design/css#dark_theme), so check readability in the recipient’s app when investigating a report.
+
 For a design test, send a single `[TEST]` message to the agreed inbox with public calendar links and unique test calendar IDs. Do this outside the registration queue. Verify the actual number of links and events on receipt. For several dates, import the attachment into a disposable calendar only if needed. Importing the test file creates independent events.
 
 ## Beehiiv setup

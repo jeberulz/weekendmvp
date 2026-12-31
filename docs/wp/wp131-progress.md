@@ -9,3 +9,7 @@
 - S3 · Verified the owner’s eleven-date test in Gmail. All eight image references resolved to inline mail parts. The message included eleven distinct links to the public calendar and one calendar attachment with eleven test events, each at 15:00 UTC from 16 January through 27 March 2027. No attendee invitation, guest room link or marketing request was included.
 
 See the [operator runbook](../runbooks/live-saturday-workshops.md#what-people-receive) for rehearsal and key rotation and the [gate report](wave-gate-report.md#wp131--workshop-confirmation-email--31-december-2026) for verification. The inbox test used the local delivery code. Deploying the Convex changes and opening registration are separate actions.
+
+## Light and dark appearance
+
+S4 · Added an explicit dark palette and an Outlook selector fallback. Kept the light palette inline, put a light backing behind transparent ink and left the portrait and illustration in their original colors. Checked the rendered layouts and contrast in [design QA](../../design-qa.md#light-and-dark-email-clients). Only the original light version was sent to the owner.

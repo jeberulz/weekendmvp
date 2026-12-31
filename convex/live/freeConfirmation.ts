@@ -23,6 +23,51 @@ const table =
 const label = `font:700 13px/1.3 ${sans};letter-spacing:1.5px;text-transform:uppercase;color:${accent}`;
 const heading = `margin:0;font:700 30px/1.1 ${serif};letter-spacing:-1px;color:${ink}`;
 
+// Some clients recolor backgrounds without adjusting the transparent artwork.
+// A solid gradient behind the ink keeps the fallback legible in those clients.
+function backing(color: string) {
+  return `background-color:${color};background-image:linear-gradient(${color},${color})`;
+}
+
+// Share the palette between color-scheme clients and Outlook's dark-mode selectors.
+// Keep it separate from the mobile rules so unsupported CSS can be discarded.
+function darkStyles(prefix = "") {
+  const rules = [
+    [".canvas", "background:#121110!important"],
+    [".sheet", "background:#1b1917!important"],
+    [
+      ".sheet,.mast,.hero,.intro,.headline,.copy,.day,.month,.topic,.join",
+      "color:#fbf5ed!important",
+    ],
+    [".hero em,.eyebrow,.when", "color:#ffad70!important"],
+    [".slot,.local", "color:#d6c9b9!important"],
+    [".feature", "background:#292520!important;border-color:#786550!important"],
+    [".month", "background:#42362b!important"],
+    [
+      ".divider,.date,.details,.when,.topic,.access",
+      "border-color:#695a4a!important",
+    ],
+    [".button", "background:#bc5000!important;color:#ffffff!important"],
+    [".save", "background:#303c2c!important"],
+    [".save .copy", "color:#edf6e5!important;border-color:#809476!important"],
+    // Match the inverted backing to its surrounding panel. A client without
+    // filters still shows dark ink on a light surface. Never invert the photo.
+    [
+      ".ink-art",
+      "background:#e4e6e8!important;color:#1a1814!important;filter:invert(1)",
+    ],
+    [".brand .ink-art,.sign .ink-art", "box-shadow:0 0 0 5px #e4e6e8"],
+    [".save .ink-art", "background:#cfc3d3!important;border-radius:4px"],
+    [".join .ink-art", "border-radius:50%"],
+  ];
+  return rules
+    .map(([selectors, style]) => {
+      const targets = selectors.split(",").map((selector) => prefix + selector);
+      return `${targets.join(",")}{${style}}`;
+    })
+    .join("\n");
+}
+
 function escape(value: string) {
   return value
     .replaceAll("&", "&amp;")
@@ -67,7 +112,9 @@ function row(session: Session) {
 
 type ImageName = keyof typeof artwork;
 function image(name: ImageName, width: number, alt = "", display = "block") {
-  return `<img src="cid:wmvp-${name}" width="${width}" alt="${alt}" style="display:${display};width:${width}px;max-width:100%;height:auto;vertical-align:middle;border:0">`;
+  const darkInk = ["logo", "signature", "join", "calendar"].includes(name);
+  const surface = name === "calendar" ? "#dfe7d4" : paper;
+  return `<img src="cid:wmvp-${name}" width="${width}" alt="${alt}"${darkInk ? ' class="ink-art"' : ""} style="display:${display};width:${width}px;max-width:100%;height:auto;vertical-align:middle;border:0;${darkInk ? backing(surface) : ""}">`;
 }
 
 function schedule(others: ReturnType<typeof row>[]) {
@@ -89,14 +136,14 @@ function schedule(others: ReturnType<typeof row>[]) {
         .join("<br>");
       return `<tr>
       <td class="when" width="76" style="border-top:1px solid ${rule};padding:14px 6px 14px 0;font:700 16px/1.3 ${sans};color:${accent};white-space:nowrap">${item.day} ${item.month}</td>
-      <td class="topic" style="border-top:1px solid ${rule};padding:14px 8px 14px 0;font:18px/1.22 ${serif};color:${ink}">${item.shortTitle}${when ? `<div style="margin-top:4px;font:14px/1.4 ${sans};color:#50473b;overflow-wrap:anywhere">${when}</div>` : ""}</td>
-      <td width="54" align="right" style="border-top:1px solid ${rule};white-space:nowrap"><a href="${item.href}" aria-label="Join ${item.shortTitle} on ${item.date}" style="display:inline-block;padding:14px 0;font:700 14px/1.4 ${sans};color:${ink};text-decoration:underline">Join&nbsp;${image("join", 15, "", "inline-block")}</a></td>
+      <td class="topic" style="border-top:1px solid ${rule};padding:14px 8px 14px 0;font:18px/1.22 ${serif};color:${ink}">${item.shortTitle}${when ? `<div class="local" style="margin-top:4px;font:14px/1.4 ${sans};color:#50473b;overflow-wrap:anywhere">${when}</div>` : ""}</td>
+      <td class="access" width="54" align="right" style="border-top:1px solid ${rule};white-space:nowrap"><a class="join" href="${item.href}" aria-label="Join ${item.shortTitle} on ${item.date}" style="display:inline-block;padding:14px 0;font:700 14px/1.4 ${sans};color:${ink};text-decoration:underline">Join&nbsp;${image("join", 15, "", "inline-block")}</a></td>
     </tr>`;
     })
     .join("");
-  return `<tr><td style="border-top:1px solid #ae977c;padding-top:24px">
+  return `<tr><td class="divider" style="border-top:1px solid #ae977c;padding-top:24px">
     <h2 class="headline" style="${heading}">${title}</h2>
-    <p style="margin:6px 0 14px;font:15px/1.4 ${sans};color:#50473b">${sameSlot ? `${next.weekday}s · ${next.time} · Online` : "Online · Use the join link for each date."}</p>
+    <p class="slot" style="margin:6px 0 14px;font:15px/1.4 ${sans};color:#50473b">${sameSlot ? `${next.weekday}s · ${next.time} · Online` : "Online · Use the join link for each date."}</p>
     ${table}${rows}</table>
   </td></tr>`;
 }
@@ -125,6 +172,8 @@ export function confirmationEmail(sessions: Session[], firstName?: string) {
   const html = `<!doctype html><html lang="en"><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="x-apple-disable-message-reformatting">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
   <title>Weekend MVP · Booking confirmed</title>
   <style>
     @media screen and (max-width:480px) {
@@ -145,17 +194,22 @@ export function confirmationEmail(sessions: Session[], firstName?: string) {
       .topic {font-size:16px!important}
       .sign {max-width:85px!important}
     }
-  </style></head>
-  <body style="margin:0;padding:0;background:#ffffff;color:${ink};font:16px/1.4 ${sans}">
+  </style>
+  <style>
+    :root {color-scheme:light dark;supported-color-schemes:light dark}
+    @media (prefers-color-scheme: dark) {${darkStyles()}}
+  </style>
+  <style>${darkStyles("[data-ogsc] ")}</style></head>
+  <body class="canvas" style="margin:0;padding:0;background:#ffffff;color:${ink};font:16px/1.4 ${sans}">
   <div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${intro} ${first.date} · ${first.time}. Your calendar file is attached.</div>
   <!--[if mso]><table role="presentation" width="600" align="center"><tr><td><![endif]-->
-  <table role="presentation" border="0" cellpadding="0" cellspacing="0" align="center" width="100%" bgcolor="${paper}" style="max-width:600px;margin:auto;background:${paper};table-layout:fixed">
+  <table class="sheet" role="presentation" border="0" cellpadding="0" cellspacing="0" align="center" width="100%" bgcolor="${paper}" style="max-width:600px;margin:auto;background:${paper};color:${ink};table-layout:fixed">
   <tr><td class="page" style="padding:0 24px 22px">
     ${table}
-    <tr><td style="padding:22px 0;border-bottom:1px solid #cbb89d">
-      ${table}<tr><td width="36%">${image("logo", 190, "Weekend MVP")}</td>
+    <tr><td class="divider" style="padding:22px 0;border-bottom:1px solid #cbb89d">
+      ${table}<tr><td class="brand" width="36%">${image("logo", 190, "Weekend MVP")}</td>
       <td align="right" class="mast" style="font:600 16px/1.3 ${sans};color:${ink}">
-        <span style="display:inline-block;vertical-align:middle;background:#d4dfc6;border-radius:50%;padding:4px;line-height:1">${image("check", 16)}</span>&nbsp; Booking confirmed
+        <span style="display:inline-block;vertical-align:middle;${backing("#d4dfc6")};border-radius:50%;padding:4px;line-height:1">${image("check", 16)}</span>&nbsp; Booking confirmed
       </td></tr></table>
     </td></tr>
     <tr><td style="padding:24px 0">
@@ -167,7 +221,7 @@ export function confirmationEmail(sessions: Session[], firstName?: string) {
     <tr><td class="feature" bgcolor="#fffaf4" style="background:#fffaf4;border:1px solid #cdb79a;border-radius:14px;padding:20px">
       <p class="eyebrow" style="margin:0 0 16px;${label}">${multiple ? "First" : "Your"} workshop</p>
       ${table}<tr><td class="tile" valign="top" width="23%" style="padding-right:16px">
-        <div style="border:1px solid #ceb699;border-radius:10px;text-align:center">
+        <div class="date" style="border:1px solid #ceb699;border-radius:10px;text-align:center">
           <div class="month" style="font:700 23px/1.15 ${serif};text-transform:uppercase;background:#f6ead7;border-radius:10px 10px 0 0;padding:7px 0">${first.month}</div>
           <div class="day" style="font:700 60px/1.1 ${serif};padding:4px 0 9px">${first.day}</div>
         </div>
@@ -178,7 +232,7 @@ export function confirmationEmail(sessions: Session[], firstName?: string) {
       </td></tr></table>
     </td></tr>
     <tr><td style="padding-top:16px">
-      <div style="border-radius:10px;background:#dfe7d4;padding:14px">
+      <div class="save" style="border-radius:10px;background:#dfe7d4;padding:14px">
       ${table}<tr><td width="32" style="padding:0 12px 0 2px">${image("calendar", 32)}</td>
       <td class="copy" style="padding-left:14px;border-left:1px solid #93a483;font:16px/1.4 ${sans}">
         <strong style="font-size:1.12em">${save}</strong><br>Open the attached weekend-mvp.ics file in your calendar app.

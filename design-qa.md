@@ -15,14 +15,19 @@ Compared the approved combined design and the rendered confirmation side by side
 - **Colour and assets.** The cream background, warm rules, burnt orange actions and sage calendar panel match the preview. The wordmark, laptop illustration, portrait, signature and four icons are inline images. The lighter status icon is vertically aligned with the confirmation label.
 - **Content and actions.** The first workshop and ten remaining rows match the approved order. The email app presents the actual calendar attachment in place of the mock attachment bar. The received HTML retained all eleven links and eight image references. A 320-pixel rendering with images replaced by alt text kept all dates and Join actions readable.
 
-## Open questions
+## Light and dark email clients
 
-None for this design. The visual comparison covered rendered HTML. The Gmail check verified delivery and message parts. Other clients and automatic dark mode were outside this check.
+The dark theme uses warm charcoal, cream text, orange accents and a sage calendar panel. The primary button has white text with a calculated contrast ratio of 4.90 to 1 in dark mode and 5.76 to 1 in light mode. Dark styling targets only the monochrome artwork for inversion. John’s photo and the laptop illustration retain their original colors.
+
+Compared the light rendering to the approved test at 390 and 600 pixels. Geometry and text stayed the same. Only the antialiased edge of the status check differed by one color level. Checked the dark HTML at 320, 390 and 600 pixels, including the alternate Outlook selector, blocked images and disabled filters. All eleven links remained present. The 320-pixel layout with images hidden had no horizontal overflow. Without filters, dark ink sits on a light backing.
+
+These are HTML rendering checks. The earlier Gmail delivery verified the light message and its attachments. Actual dark-mode rendering in Gmail, Apple Mail and Outlook remains unverified. [Gmail handles dark mode differently across clients](https://developers.google.com/workspace/gmail/design/css#dark_theme).
 
 ## Implementation checklist
 
 - [x] Align the confirmation check and retain a legible calendar icon on a narrow phone.
 - [x] Check the first-date action, agenda, note and attachment across booking sizes.
 - [x] Confirm the plain-text version, individual links and calendar survive delivery.
+- [x] Check both palettes and the inline fallback with the style blocks removed.
 
 final result: passed

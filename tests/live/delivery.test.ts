@@ -109,6 +109,31 @@ describe("Workshop delivery", () => {
     expect($("a").attr("href")).toBe(joinUrl);
   });
 
+  it("offers dark styling without requiring it for artwork, booking information or links", async () => {
+    const send = provider();
+    await deliverWorkshop({ ...input, firstName: "John" }, config, send);
+    const $ = load(JSON.parse(String(send.mock.calls[0][1]?.body)).html);
+    for (const name of ["color-scheme", "supported-color-schemes"]) {
+      expect($(`meta[name="${name}"]`).attr("content")).toBe("light dark");
+    }
+    const styles = $("head style").text();
+    expect(styles).toContain("@media (prefers-color-scheme: dark)");
+    expect(styles).toContain("[data-ogsc] .sheet");
+    expect(styles).toContain("[data-ogsc] .button");
+    $("head style").remove();
+    for (const name of ["logo", "signature", "calendar"]) {
+      const art = $(`img[src="cid:wmvp-${name}"]`);
+      expect(art.hasClass("ink-art")).toBe(true);
+      expect(art.attr("style")).toContain("background-color:");
+    }
+    expect($('img[src="cid:wmvp-portrait"]').hasClass("ink-art")).toBe(false);
+    expect($(".sheet").attr("style")).toMatch(
+      /background:#[a-f0-9]+;color:#[a-f0-9]+/,
+    );
+    expect($(".button").attr("href")).toBe(input.joinUrl);
+    expect($("h1").text()).toBe("You’re in, John.");
+  });
+
   it("features the earliest actual date when a booking moves and lists only the other selected date", async () => {
     const send = provider();
     const second = Q1_SESSIONS[1];
@@ -173,6 +198,7 @@ describe("Workshop delivery", () => {
     );
     expect($("body").text()).toContain("Save all 11 dates");
     expect($("body").text()).toContain("Your other 10 workshops");
+    expect($(".join img.ink-art")).toHaveLength(10);
     expect($("body").text()).toContain("Sunday, 17 January");
     expect(
       $("body")

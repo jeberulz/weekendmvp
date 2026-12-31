@@ -261,3 +261,8 @@ The hosted rehearsal exercised a text fallback. Final catalogue-art acceptance u
 - Resend accepted one owner-only test from the local delivery adapter. The Gmail inbox contained the HTML, plain text, eight inline images, eleven distinct public links and one calendar with eleven test events. No production registration, invitation request, newsletter enrollment or deployment.
 - The first platform test run flagged a private URL field in a shared library. Moved the template and artwork into the Convex mail worker and regenerated the API types. Kept the private-link test unchanged. All 53 focused tests passed and the eleven-date HTML with embedded artwork matched the tested version byte for byte.
 - The isolated final run passed both TypeScript projects, lint (43 existing warnings), the full suite (7,802 passed, 7 skipped), the 543-page production build and server trace checks. The prompt lock, idea tags and whitespace checks passed. No new dependencies.
+
+### WP131 follow-up · Light and dark email rendering
+
+- All 54 focused tests passed, including the light fallback, dark selectors, artwork and booking links. Checked the [rendered layouts and contrast](../../design-qa.md#light-and-dark-email-clients). The light-mode comparison showed no layout change. No additional inbox send or production changes.
+- Both TypeScript projects, lint (43 existing warnings), the 543-page production build, server traces, prompt versions, idea tags and diff checks passed. The editorial fixture scan exceeded its five-second timeout during concurrent checks. Reran the editorial suite with the original timeout and ran all remaining suites. The 17 suites recorded 7,803 passes and 7 skips across the completed runs.
