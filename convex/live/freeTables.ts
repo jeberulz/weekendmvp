@@ -37,7 +37,11 @@ export const reservation = v.object({
 });
 
 const seatResult = v.union(
-  v.object({ sessionId: v.string(), ok: v.literal(true), created: v.boolean() }),
+  v.object({
+    sessionId: v.string(),
+    ok: v.literal(true),
+    created: v.boolean(),
+  }),
   v.object({
     sessionId: v.string(),
     ok: v.literal(false),
@@ -88,6 +92,21 @@ const inviteSnapshot = v.object({
 });
 export type InviteSnapshot = Infer<typeof inviteSnapshot>;
 
+const beehiivStatus = v.union(
+  v.literal("active"),
+  v.literal("pending"),
+  v.literal("inactive"),
+  v.literal("missing"),
+);
+// A failed observation has a timestamp but no status. Never infer a provider
+// result from delivery success, an opt-in request or a transport failure.
+export const subscriberObservation = v.object({
+  at: v.number(),
+  status: v.optional(beehiivStatus),
+  created: v.optional(v.boolean()),
+});
+export type SubscriberObservation = Infer<typeof subscriberObservation>;
+
 export const freeWorkshopTables = {
   // Operator-owned overrides and the seat counter serialize final-seat contention.
   free_session_settings: defineTable({
@@ -112,6 +131,10 @@ export const freeWorkshopTables = {
     marketing: v.boolean(),
     attribution: v.optional(attribution),
     confirmedAt: v.number(),
+    beehiivStatus: v.optional(beehiivStatus),
+    beehiivCheckedAt: v.optional(v.number()),
+    beehiivFailedAt: v.optional(v.number()),
+    beehiivCreated: v.optional(v.boolean()),
     cancelledAt: v.optional(v.number()),
     attended: v.optional(v.boolean()),
   })

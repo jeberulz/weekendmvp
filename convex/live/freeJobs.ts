@@ -2,13 +2,14 @@ import { v } from "convex/values";
 import { Q1_SESSIONS } from "../../lib/live/q1";
 import type { WorkshopDelivery } from "./freeDelivery";
 import { internal } from "../_generated/api";
-import type { Doc } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import { internalMutation, internalQuery, type MutationCtx } from "../_generated/server";
 import { settings } from "./freeBooking";
+import { subscriberObservation, type SubscriberObservation } from "./freeTables";
 
 const jobArgs = { jobId: v.id("free_delivery_jobs") };
 const retryDelays = [60_000, 300_000, 900_000];
-// The publication can require confirmation before a subscriber becomes active.
+// Beehiiv may return pending or validating while processing a new address.
 // Keep checking the opt-in independently of short-lived workshop reminders.
 const optInDelays = [...retryDelays, 3600_000, 6 * 3600_000, 24 * 3600_000];
 const lease = 120_000;
@@ -44,6 +45,15 @@ function eligible(
     default:
       return current && Date.now() < session.endsAt;
   }
+}
+
+function subscriberAlreadyKnown(guest: Doc<"free_registrations">) {
+  // False records an existing subscriber. Keep that knowledge even if a
+  // later GET says the address has been removed.
+  return (
+    guest.beehiivCreated !== undefined ||
+    (guest.beehiivStatus !== undefined && guest.beehiivStatus !== "missing")
+  );
 }
 
 // A confirmation can cover a whole selection. Re-evaluate every seat on
@@ -85,6 +95,7 @@ async function deliveryInput(
       postponed: row.status === "postponed" && guest.cancelledAt === undefined,
       replayUrl: row.replayUrl,
       marketing: guest.marketing,
+      subscriberAlreadyKnown: subscriberAlreadyKnown(guest),
       timeZone: guest.timeZone,
     };
   }
@@ -102,7 +113,10 @@ export const claim = internalMutation({
       return null;
     }
     const attempt = job.attempts + 1;
-    await ctx.db.patch("free_delivery_jobs", jobId, { state: "sending", attempts: attempt });
+    await ctx.db.patch("free_delivery_jobs", jobId, {
+      state: "sending",
+      attempts: attempt,
+    });
     // If the provider action exits unexpectedly, recover using the same provider key.
     await ctx.scheduler.runAfter(lease, internal.live.freeJobs.finish, {
       jobId,
@@ -113,19 +127,67 @@ export const claim = internalMutation({
   },
 });
 
+// Preserve the last good status during a provider outage. A slow response
+// must not override a newer manual refresh or a later verification attempt.
+export async function recordSubscriber(
+  ctx: MutationCtx,
+  registrationId: Id<"free_registrations">,
+  observation: SubscriberObservation,
+) {
+  const guest = await ctx.db.get("free_registrations", registrationId);
+  if (!guest?.marketing) return false;
+  const { at, status, created } = observation;
+  const stale = at < Math.max(guest.beehiivCheckedAt ?? 0, guest.beehiivFailedAt ?? 0);
+  if (stale) {
+    if (created === true && !guest.beehiivCreated) {
+      await ctx.db.patch("free_registrations", registrationId, {
+        beehiivCreated: true,
+      });
+    }
+    return false;
+  }
+  if (status === undefined) {
+    await ctx.db.patch("free_registrations", registrationId, {
+      beehiivFailedAt: at,
+    });
+  } else {
+    await ctx.db.patch("free_registrations", registrationId, {
+      beehiivStatus: status,
+      beehiivCheckedAt: at,
+      beehiivFailedAt: undefined,
+      // A later GET can confirm activation, never claim a new subscriber.
+      beehiivCreated:
+        status === "missing" && !subscriberAlreadyKnown(guest)
+          ? undefined
+          : guest.beehiivCreated === true || created === true,
+    });
+  }
+  return true;
+}
+
 export const finish = internalMutation({
-  args: { ...jobArgs, attempt: v.number(), ok: v.boolean() },
-  handler: async (ctx, { jobId, attempt, ok }) => {
+  args: {
+    ...jobArgs,
+    attempt: v.number(),
+    ok: v.boolean(),
+    observation: v.optional(subscriberObservation),
+  },
+  handler: async (ctx, { jobId, attempt, ok, observation }) => {
     const job = await ctx.db.get("free_delivery_jobs", jobId);
     if (!job || job.state !== "sending" || job.attempts !== attempt) return;
+    if (observation) await recordSubscriber(ctx, job.registrationId, observation);
     const delays = job.kind === "registered" ? optInDelays : retryDelays;
     const delay = delays[attempt - 1];
     if (ok || delay === undefined) {
-      await ctx.db.patch("free_delivery_jobs", jobId, { state: ok ? "sent" : "failed" });
+      await ctx.db.patch("free_delivery_jobs", jobId, {
+        state: ok ? "sent" : "failed",
+      });
       return;
     }
     await ctx.db.patch("free_delivery_jobs", jobId, { state: "pending" });
-    await ctx.scheduler.runAfter(delay, internal.live.freeBridge.deliver, { jobId });
+    await ctx.scheduler.runAfter(delay, internal.live.freeBridge.deliver, {
+      jobId,
+    });
   },
 });
 
@@ -144,7 +206,9 @@ export const retry = internalMutation({
     const job = await ctx.db.get("free_delivery_jobs", jobId);
     if (!job || job.state !== "failed") return false;
     await ctx.db.patch("free_delivery_jobs", jobId, { state: "pending" });
-    await ctx.scheduler.runAfter(0, internal.live.freeBridge.deliver, { jobId });
+    await ctx.scheduler.runAfter(0, internal.live.freeBridge.deliver, {
+      jobId,
+    });
     return true;
   },
 });

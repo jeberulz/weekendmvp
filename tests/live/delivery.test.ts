@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { deliverWorkshop, type WorkshopDelivery } from "@/convex/live/freeDelivery";
+import {
+  checkWorkshopSubscriber,
+  deliverWorkshop,
+  type WorkshopDelivery,
+} from "@/convex/live/freeDelivery";
 import { workshopCalendar, workshopCalendarFile } from "@/lib/live/calendar";
 import { Q1_SESSIONS } from "@/lib/live/q1";
 
@@ -173,7 +177,7 @@ describe("Workshop delivery", () => {
     expect(gone).toHaveBeenCalledTimes(1);
   });
 
-  it("requests email confirmation and uses session-specific tags after activation", async () => {
+  it("auto-confirms a new opt-in and uses session-specific tags after activation", async () => {
     const send = provider("missing");
     await deliverWorkshop(
       { ...input, kind: "registered", marketing: true },
@@ -183,7 +187,7 @@ describe("Workshop delivery", () => {
     const [, create, tag] = send.mock.calls;
     expect(JSON.parse(String(create[1]?.body))).toMatchObject({
       reactivate_existing: false,
-      double_opt_override: "on",
+      double_opt_override: "off",
       send_welcome_email: false,
     });
     expect(JSON.parse(String(tag[1]?.body)).tags).toEqual([
@@ -193,6 +197,66 @@ describe("Workshop delivery", () => {
     ]);
     expect(JSON.stringify(send.mock.calls)).not.toContain(input.joinUrl);
     expect(send).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    ["existing", false],
+    ["conflict", false],
+    ["older", false],
+    ["different campaign", false],
+    ["created", true],
+  ] as const)(
+    "counts only verified newly created subscriptions (%s)",
+    async (scenario, expected) => {
+      const send = vi.fn<typeof fetch>();
+      const existing = () =>
+        Response.json({ data: { id: "sub_existing", status: "active" } });
+      if (scenario === "existing") send.mockResolvedValueOnce(existing());
+      else {
+        send.mockResolvedValueOnce(new Response(null, { status: 404 }));
+        if (scenario === "conflict") {
+          send
+            .mockResolvedValueOnce(new Response(null, { status: 409 }))
+            .mockResolvedValueOnce(existing());
+        } else {
+          send.mockResolvedValueOnce(
+            Response.json({
+              data: {
+                id: "sub_test",
+                status: "active",
+                created: scenario === "older" ? 123 : input.generatedAt / 1000,
+                utm_campaign:
+                  scenario === "different campaign" ? "other" : session.id,
+              },
+            }),
+          );
+        }
+      }
+      send.mockResolvedValueOnce(new Response());
+      const observed = vi.fn();
+      await deliverWorkshop(
+        { ...input, kind: "registered", marketing: true },
+        config,
+        send,
+        observed,
+      );
+      expect(observed).toHaveBeenCalledTimes(1);
+      expect(observed.mock.calls[0][0].status).toBe("active");
+      expect(observed.mock.calls[0][0].created === true).toBe(expected);
+    },
+  );
+
+  it("does not turn an invalid response or authorization error into an unsubscribed or missing address", async () => {
+    for (const response of [
+      Response.json({ data: { id: "sub_test", status: "unrecognized" } }),
+      new Response(null, { status: 401 }),
+    ]) {
+      const send = vi.fn<typeof fetch>().mockResolvedValue(response);
+      const result = await checkWorkshopSubscriber(input.email, config, send);
+      expect(result.observation).toEqual({ at: expect.any(Number) });
+      expect(send.mock.calls[0][1]?.method).toBe("GET");
+      expect(send.mock.calls[0][1]?.redirect).toBe("error");
+    }
   });
 
   it.each([

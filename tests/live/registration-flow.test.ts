@@ -43,7 +43,6 @@ it.each([false, true])(
     );
     const tagged = new Set<string>();
     let subscriptions = 0;
-    let verified = false;
     const mail: Array<{
       text: string;
       attachments: Array<{ content: string }>;
@@ -56,11 +55,16 @@ it.each([false, true])(
       }
       if (url.includes("/by_email/") && !subscriptions)
         return new Response(null, { status: 404 });
-      if (url.endsWith("/subscriptions") && body.double_opt_override === "on")
+      if (url.endsWith("/subscriptions") && body.double_opt_override === "off")
         subscriptions++;
       if (url.endsWith("/tags")) for (const tag of body.tags) tagged.add(tag);
       return Response.json({
-        data: { id: "sub_test", status: verified ? "active" : "pending" },
+        data: {
+          id: "sub_test",
+          status: "active",
+          created: Date.now() / 1000,
+          utm_campaign: body?.utm_campaign,
+        },
       });
     });
     vi.stubGlobal("fetch", transport);
@@ -116,14 +120,7 @@ it.each([false, true])(
       atob(mail[0].attachments[0].content).match(/BEGIN:VEVENT/g),
     ).toHaveLength(11);
     expect(subscriptions).toBe(marketing ? 1 : 0);
-    expect(tagged.size).toBe(0);
     if (marketing) {
-      verified = true;
-      vi.setSystemTime(Date.now() + 60_000);
-      for (const job of jobs.filter((job) => job.kind === "registered")) {
-        await t.action(freeBridge.deliver, { jobId: job._id });
-      }
-      expect(subscriptions).toBe(1);
       expect(tagged).toContain("wmvp-live");
       for (const { sessionId } of sessions)
         expect(tagged).toContain("wmvp-" + sessionId + "-registered");

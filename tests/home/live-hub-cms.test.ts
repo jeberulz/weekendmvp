@@ -104,7 +104,8 @@ test("the calendar, form, social metadata and event graph agree", async () => {
       ?.hasAttribute("checked"),
   ).toBe(true);
   expect(page.text).not.toMatch(/paid|offers|checkout|beehiiv/i);
-  expect(page.text).toContain("New subscribers confirm by email.");
+  expect(page.text).toContain("Register free and subscribe");
+  expect(page.text).not.toContain("confirm by email");
   expect(page.metadata.description).toContain(page.heading);
   expect(page.metadata.openGraph?.description).toBe(page.metadata.description);
   expect(page.metadata.twitter?.description).toBe(page.metadata.description);
@@ -215,6 +216,9 @@ test("a closed date stays selected until the visitor chooses another date", asyn
     "6 March",
   );
   expect(email.value).toBe("guest@example.com");
+  expect(ui.container.querySelector("button[type=submit]")?.textContent).toBe(
+    "Register free",
+  );
 
   const post = vi
     .fn<(url: string, init: RequestInit) => Promise<Response>>()

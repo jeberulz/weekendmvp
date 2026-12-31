@@ -138,6 +138,7 @@ export function WorkshopBooking({
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem>();
+  const [newsletter, setNewsletter] = useState(true);
   const dates = choice?.dates ?? workshops.slice(0, 1);
   const selected =
     confirmed?.find((item) => item.id === choice?.lead.id) ??
@@ -400,11 +401,14 @@ export function WorkshopBooking({
                       <input
                         type="checkbox"
                         name="marketing"
-                        defaultChecked
+                        checked={newsletter}
+                        onChange={(event) =>
+                          setNewsletter(event.target.checked)
+                        }
                         className="mt-1 size-4 shrink-0 accent-home-orange-ink"
                       />
-                      Send me the Weekend MVP newsletter and workshop tips.
-                      New subscribers confirm by email. Unsubscribe anytime.
+                      Send me the Weekend MVP newsletter and workshop tips. I
+                      can unsubscribe anytime.
                     </label>
                     <DateChecklist
                       dates={dates}
@@ -446,11 +450,16 @@ export function WorkshopBooking({
                       disabled={busy || !dates.length}
                       className="mt-4 min-h-[52px] w-full rounded-full bg-home-orange-ink px-4 font-semibold text-white hover:bg-[#8f3f00] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-home-orange-ink disabled:opacity-60"
                     >
-                      {busy
-                        ? "Registering…"
-                        : dates.length > 1
-                          ? `Register free for ${dates.length} workshops`
-                          : "Register free"}
+                      {busy ? (
+                        "Registering…"
+                      ) : (
+                        <>
+                          {dates.length > 1
+                            ? `Register for ${dates.length} free workshops`
+                            : "Register free"}
+                          {newsletter && " and subscribe"}
+                        </>
+                      )}
                     </button>
                   )}
                   {outage ? (

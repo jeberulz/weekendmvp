@@ -1,6 +1,6 @@
 // Operator-only controls. Opening a date is an explicit action after room and mail checks.
 import { paginationOptsValidator } from "convex/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { Q1_SESSIONS } from "../../lib/live/q1";
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
@@ -16,7 +16,7 @@ import { sessionStatus } from "./freeTables";
 
 // One revision schedules at most three messages per seat, in the same transaction.
 const MAX_CAPACITY = 150;
-function roster(ctx: QueryCtx, sessionId: string) {
+export function roster(ctx: QueryCtx, sessionId: string) {
   return ctx.db
     .query("free_registrations")
     .withIndex("by_sessionId_and_cancelledAt", (q) =>
@@ -25,8 +25,13 @@ function roster(ctx: QueryCtx, sessionId: string) {
     .take(MAX_CAPACITY);
 }
 
+// Safe operator feedback only. Never include a private link, email or the raw input.
+function invalidCommand(message: string) {
+  return new ConvexError({ code: "INVALID_WORKSHOP", message });
+}
+
 function privateLink(value: string) {
-  const invalid = new Error("Expected a private HTTPS link");
+  const invalid = invalidCommand("Enter a private HTTPS link.");
   if (value.length > 2048 || /\s/.test(value) || !/^https:\/\//i.test(value)) throw invalid;
   let url: URL;
   try {
@@ -61,11 +66,12 @@ export const configure = internalMutation({
   handler: async (ctx, args) => {
     const { sessionId, status } = args;
     const item = Q1_SESSIONS.find((s) => s.id === sessionId);
-    if (!item) throw new Error("Unknown workshop");
+    if (!item) throw invalidCommand("Choose a workshop in the current series.");
     const previous = await settings(ctx, sessionId);
     if ((previous?.revision ?? 0) !== args.expectedRevision)
-      throw new Error("Stale workshop revision");
-    if (previous?.status === "cancelled") throw new Error("Cancelled workshops cannot be reopened");
+      throw invalidCommand("This workshop has changed. Refresh before editing it.");
+    if (previous?.status === "cancelled")
+      throw invalidCommand("Cancelled workshops cannot be reopened.");
     const capacity = args.capacity ?? previous?.capacity;
     if (
       !capacity ||
@@ -73,7 +79,7 @@ export const configure = internalMutation({
       capacity < (previous?.confirmed || 1) ||
       capacity > MAX_CAPACITY
     ) {
-      throw new Error("Invalid workshop capacity");
+      throw invalidCommand("Capacity must cover the confirmed seats and be between 1 and 150.");
     }
     const joinUrl = privateLink(args.joinUrl ?? previous?.joinUrl ?? "");
     const startsAt = args.startsAt ?? previous?.startsAt ?? Date.parse(item.startsAt);
@@ -93,7 +99,7 @@ export const configure = internalMutation({
       (status === "open" && registrationClosesAt <= Date.now()) ||
       (previous && previous.endsAt <= Date.now() && previous.status !== "postponed")
     ) {
-      throw new Error("Invalid session or cutoff time");
+      throw invalidCommand("Check the workshop time and registration cutoff.");
     }
     const suspended = status === "cancelled" || status === "postponed";
     const revised =
@@ -201,17 +207,25 @@ export const attendance = internalMutation({
       row.status === "postponed" ||
       entries.length > MAX_CAPACITY
     )
-      throw new Error("Attendance requires a finished workshop");
+      throw invalidCommand("Attendance requires a finished workshop.");
+    if (
+      !entries.length ||
+      new Set(entries.map((entry) => entry.registrationId)).size !== entries.length
+    )
+      throw invalidCommand("Select each guest at most once.");
+    let changed = 0;
     for (const [index, { registrationId, attended }] of entries.entries()) {
       const guest = await ctx.db.get("free_registrations", registrationId);
       if (!guest || guest.sessionId !== sessionId || guest.cancelledAt)
-        throw new Error("Invalid registration");
+        throw invalidCommand("Choose current registrations from this workshop.");
       if (guest.attended === attended) continue;
       await ctx.db.patch("free_registrations", guest._id, { attended });
+      changed++;
       if (guest.marketing) {
         await enqueue(ctx, guest._id, row.inviteRevision, attended ? "attended" : "no-show", index);
       }
     }
+    return changed;
   },
 });
 
@@ -225,7 +239,7 @@ export const shareReplay = internalMutation({
       row.status === "cancelled" ||
       row.status === "postponed"
     ) {
-      throw new Error("Replay requires a finished workshop");
+      throw invalidCommand("Replay requires a finished workshop.");
     }
     if (row.replayUrl) return false;
     await ctx.db.patch("free_session_settings", row._id, { replayUrl: privateLink(replayUrl) });

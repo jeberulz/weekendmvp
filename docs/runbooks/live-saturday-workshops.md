@@ -12,7 +12,19 @@ The public entry point is `/live`. Visitors can book a single workshop, choose a
 
 The proposal in `lib/live/q1.ts` contains eleven one-hour Saturdays from 16 January through 27 March 2027, at 15:00 London time. Keep the identifier fixed when moving a workshop. The catalogue supplies public copy and initial times. Convex owns approvals, times, seats and revisions. The landing editor cannot open registration.
 
-## Private operator actions
+## Using Admin → Workshops
+
+Open `/admin/workshops` with the bound super-admin account. The page loads the eleven dates from Convex, including dates still to set up. The roster and search terms stay off the public site and out of URLs.
+
+1. Start with **Confirmed seats** and **Unique people**. A person who reserves three Saturdays fills three seats. The seven-day chart counts each person's earliest remaining reservation on the London calendar. The source table credits their first recorded signup and counts them once if they attended any date. Unmeasured sources stay unattributed.
+2. Compare the capacity bars before adding another session. For attendance, divide marked attendees by all marked outcomes. Leave uncertain guests unmarked. Cancelled bookings and cancelled or postponed sessions are excluded from series totals.
+3. **Active on Beehiiv** counts unique people whose latest observed provider status is active. **New via workshops** requires creation evidence from registration and an active status. Newsletter requests include existing readers and people awaiting validation. A failed check leaves the last successful status intact and flags the failed check. These counts cover workshop guests only.
+4. Select a date, then **Settings** to set the capacity, private room and cutoff. Times in the summary use London time. Editable date and time fields use UTC. Keep the room field empty when editing a configured workshop to retain the existing link. Review the date and effect of the change in the confirmation dialog.
+5. In **Guests**, search by name, email or source and filter by provider status. Cancel a seat when a guest asks to withdraw. After the workshop, filter and select only verified guests for each bulk attendance action. Check the selected count before confirming.
+6. **Check Beehiiv** queues a read-only check for newsletter requests on this date. It does not create subscriptions, change tags or send mail. Requests are staggered and limited to one refresh per workshop per five minutes. Use **Refresh data** after processing to see the updated checks. Membership changes made directly in Beehiiv appear after the next check or workshop sync.
+7. Use **Delivery** to investigate failed jobs and retry after checking the provider. A retry rechecks eligibility. After the workshop, share an approved replay through **Settings**. The dashboard records changes in the admin audit log without email addresses or room links.
+
+## Private operator functions
 
 Use the Convex dashboard with operator access. Select the intended deployment before each change. The functions below are internal. The example is a closed rehearsal with a placeholder room and an illustrative capacity.
 
@@ -41,7 +53,7 @@ Resend delivers one booking email covering all new dates. It contains private li
 
 ## Beehiiv setup
 
-The newsletter checkbox starts checked. Clearing it skips the newsletter workflow for this registration. Leaving it checked queues synchronization for each newly booked date. For a new address the worker requests Beehiiv email confirmation. It waits for active status before adding tags or enrolling anyone. Existing active subscribers can get workshop tags immediately. Inactive subscriptions are left alone. No private links or roster identifiers are sent to Beehiiv.
+The newsletter checkbox starts checked. Clearing it skips the newsletter workflow for this registration. Leaving it checked queues synchronization for each newly booked date. The checked form explicitly says “Register free and subscribe”. The worker requests automatic confirmation for new addresses and applies tags when Beehiiv reports active status. No second confirmation click is required. Existing active subscribers can get workshop tags immediately. Inactive subscriptions are left alone. No private links or roster identifiers are sent to Beehiiv.
 
 The following dynamic audiences were saved and checked in WeekendMVP. They count unique active subscribers and refresh daily. Recalculate in Beehiiv for a current count. The old paused Live Workshops segment was left untouched.
 
@@ -74,5 +86,5 @@ All eleven workshops support subscription, welcome and segment updates. Only the
 
 - Book a later date, several dates, then all open dates using controlled inboxes. Verify a single summary, local dates, private access and calendar imports. Fill one date before submitting a batch. Verify the others still succeed. Retry without duplicating seats or emails. Test a reschedule, cancellation and a late signup.
 - Test newsletter consent on and off separately from analytics. With analytics consent, `workshop_register` counts new seats. `workshop_session_id` distinguishes the workshop from an analytics session. Acquisition, internal placements and email touches remain separate. Use `live/freeOperator:report` with `{}` to compare seat totals, unique people, unique attendees, recorded attendance, unresolved guests, opt-ins and first sources. It excludes cancelled guests and cancelled or postponed sessions. An opt-in count does not establish a new active subscription.
-- Use `live/freeJobs:failed` with `{}` for the first 100 failed jobs. Verify provider history before invoking `live/freeJobs:retry` with a `jobId`, especially for an ambiguous send or a delayed manual retry. A successful API handoff is not proof of inbox delivery. The worker rechecks eligibility on retry. Initial subscriber sync retries for about 31 hours and expires at 48 hours. Reconcile late pending confirmations with the publication.
+- Use `live/freeJobs:failed` with `{}` for the first 100 failed jobs. Verify provider history before invoking `live/freeJobs:retry` with a `jobId`, especially for an ambiguous send or a delayed manual retry. A successful API handoff is not proof of inbox delivery. The worker rechecks eligibility on retry. Initial subscriber sync retries for about 31 hours and expires at 48 hours. Reconcile unresolved provider validation with the publication.
 - For rollback, switch registration off in Convex, close affected rooms, pause related Beehiiv flows and stop promotion. Existing guests still receive essential mail. Explicitly postpone or cancel if the workshop will not proceed. Preserve the operator tables and scheduled worker until outstanding jobs have been reconciled. Reverting a page alone cannot withdraw a calendar invitation.

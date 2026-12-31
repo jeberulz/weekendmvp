@@ -190,4 +190,4 @@ For WP107, the owner approved immediate Beehiiv activation after an explicit new
 
 **31 December 2026 · WP126 dates.** John requested a date checklist and Select all open workshops. One submission can book multiple independent seats. Count people separately from registrations.
 
-**31 December 2026 · WP126 newsletter.** John requested a checked default and no provider name in the form. Confirmation by email activates a new subscription. A cleared choice skips newsletter sync and workshop access remains independent.
+**31 December 2026 · WP126 newsletter.** John requested a checked default and no provider name in the form. John confirmed automatic activation for new subscribers. The submission label reflects whether newsletter signup is selected. A cleared choice skips newsletter sync and workshop access remains independent.

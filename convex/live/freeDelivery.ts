@@ -1,5 +1,6 @@
 "use node";
 
+import type { SubscriberObservation } from "./freeTables";
 import { workshopCalendarFile } from "../../lib/live/calendar";
 
 type Message =
@@ -31,6 +32,7 @@ export type WorkshopDelivery = WorkshopDetails & {
   replayUrl?: string;
   postponed?: boolean;
   marketing: boolean;
+  subscriberAlreadyKnown?: boolean;
 };
 
 export type WorkshopDeliveryConfig = {
@@ -135,27 +137,37 @@ function workshopMail(w: WorkshopDelivery, kind: Message, from: string) {
   };
 }
 
-type Subscriber = { id: string; status: string };
+type Subscriber = {
+  id: string;
+  status: "active" | "pending" | "inactive";
+  created?: number;
+  utm_campaign?: string;
+};
+
 async function readSubscriber(response: Response): Promise<Subscriber> {
   if (!response.ok) throw new Error("Beehiiv subscription unavailable");
   const data = (await response.json())?.data;
-  if (typeof data?.id !== "string" || typeof data?.status !== "string") {
-    throw new Error("Missing subscriber state");
+  if (typeof data?.id !== "string" || !data.id)
+    throw new Error("Missing subscriber");
+  const status =
+    data.status === "validating"
+      ? "pending"
+      : ["unsubscribed", "bounced", "suppressed"].includes(data.status)
+        ? "inactive"
+        : data.status;
+  if (!["active", "pending", "inactive"].includes(status)) {
+    throw new Error("Unknown subscriber state");
   }
-  return data;
+  return {
+    id: data.id,
+    status,
+    created: data.created,
+    utm_campaign: data.utm_campaign,
+  };
 }
 
-// Each API-triggered journey is scoped to one session and one attendance
-// segment. A later workshop cannot overwrite a subscriber's earlier booking.
-async function syncBeehiiv(
-  w: WorkshopDelivery,
-  kind: Lifecycle,
-  config: WorkshopDeliveryConfig,
-  transport: typeof fetch,
-) {
-  if (!w.marketing) return;
-  if (!config.beehiivKey || !config.publicationId)
-    throw new Error("Missing Beehiiv settings");
+function beehiiv(config: WorkshopDeliveryConfig, transport: typeof fetch) {
+  if (!config.beehiivKey?.trim() || !config.publicationId?.trim()) return null;
   const base = `https://api.beehiiv.com/v2/publications/${encodeURIComponent(config.publicationId)}`;
   const request = (path: string, payload?: object) =>
     transport(base + path, {
@@ -165,31 +177,114 @@ async function syncBeehiiv(
         "Content-Type": "application/json",
       },
       body: payload ? JSON.stringify(payload) : undefined,
+      redirect: "error",
       signal: AbortSignal.timeout(10000),
     });
-  const lookup = () =>
-    request("/subscriptions/by_email/" + encodeURIComponent(w.email));
-  let response = await lookup();
-  if (response.status === 404) {
-    // Only the initial, affirmative registration may create a subscriber.
-    if (kind !== "registered") return;
-    response = await request("/subscriptions", {
-      email: w.email,
-      reactivate_existing: false,
-      // A preselected preference is only a request for verification. Wait
-      // for Beehiiv to confirm the address before applying any audience tags.
-      double_opt_override: "on",
-      send_welcome_email: false,
-      utm_source: "weekendmvp",
-      utm_medium: "website",
-      utm_campaign: w.sessionId,
-    });
-    if (response.status === 409) response = await lookup();
+  return {
+    request,
+    lookup: (email: string) =>
+      request("/subscriptions/by_email/" + encodeURIComponent(email)),
+  };
+}
+
+// The admin refresh never enters the registration, tags or automation paths.
+export async function checkWorkshopSubscriber(
+  email: string,
+  config: WorkshopDeliveryConfig,
+  transport: typeof fetch = fetch,
+): Promise<{ observation: SubscriberObservation; retryAfterMs?: number }> {
+  const at = Date.now();
+  const client = beehiiv(config, transport);
+  if (!client) return { observation: { at } };
+  try {
+    const response = await client.lookup(email);
+    if (response.status === 404)
+      return { observation: { at, status: "missing" } };
+    if (!response.ok) {
+      if (
+        response.status !== 429 &&
+        response.status !== 408 &&
+        response.status < 500
+      )
+        return { observation: { at } };
+      const retry = response.headers.get("Retry-After");
+      const wait =
+        retry && !/^\d+$/.test(retry)
+          ? Date.parse(retry) - at
+          : Number(retry) * 1000;
+      return { observation: { at }, retryAfterMs: Math.max(60_000, wait || 0) };
+    }
+    return {
+      observation: { at, status: (await readSubscriber(response)).status },
+    };
+  } catch {
+    // Never log subscriber addresses, provider payloads or credentials.
+    return { observation: { at }, retryAfterMs: 60_000 };
   }
-  const subscriber = await readSubscriber(response);
-  if (subscriber.status === "pending" || subscriber.status === "validating") {
-    throw new Error("Awaiting subscriber confirmation");
+}
+
+// Each API-triggered journey is scoped to one session and one attendance
+// segment. A later workshop cannot overwrite a subscriber's earlier booking.
+async function syncBeehiiv(
+  w: WorkshopDelivery,
+  kind: Lifecycle,
+  config: WorkshopDeliveryConfig,
+  transport: typeof fetch,
+  observe?: (snapshot: SubscriberObservation) => void,
+) {
+  if (!w.marketing) return;
+  const observation: SubscriberObservation = { at: Date.now() };
+  const client = beehiiv(config, transport);
+  if (!client) {
+    observe?.(observation);
+    throw new Error("Missing Beehiiv settings");
   }
+  const { request, lookup } = client;
+  let subscriber: Subscriber;
+  try {
+    let response = await lookup(w.email);
+    let attemptedCreate = false;
+    if (response.status === 404) {
+      // Never re-create an address that disappeared during verification.
+      if (kind !== "registered" || w.subscriberAlreadyKnown) {
+        observation.status = "missing";
+        return;
+      }
+      response = await request("/subscriptions", {
+        email: w.email,
+        reactivate_existing: false,
+        double_opt_override: "off",
+        send_welcome_email: false,
+        utm_source: "weekendmvp",
+        utm_medium: "website",
+        utm_campaign: w.sessionId,
+      });
+      if (response.status === 409) response = await lookup(w.email);
+      else attemptedCreate = true;
+    }
+    subscriber = await readSubscriber(response);
+    observation.status = subscriber.status;
+    // A 200 can also describe an existing address. Do not claim a new
+    // subscriber from another campaign, an older account or an ambiguous
+    // already-active result. A conflict is always resolved as an existing GET.
+    if (attemptedCreate && subscriber.status !== "inactive") {
+      const created = subscriber.created;
+      const recent =
+        typeof created === "number" &&
+        created >= Math.floor(w.generatedAt / 1000);
+      const matches = subscriber.utm_campaign === w.sessionId;
+      observation.created =
+        (!subscriber.utm_campaign || matches) &&
+        (created === undefined || recent) &&
+        (response.status === 201 || (matches && recent));
+    }
+  } finally {
+    // Save the observed status even if address validation is still pending
+    // or a later tag/journey fails and the delivery job must retry.
+    observe?.(observation);
+  }
+  if (subscriber.status === "pending")
+    throw new Error("Subscriber verification pending");
   if (subscriber.status !== "active") return;
   // Only registration can trigger the once-per-reader welcome. The other
   // tags are historical so someone can attend one date and miss another.
@@ -229,11 +324,18 @@ export async function deliverWorkshop(
   w: WorkshopDelivery,
   config: WorkshopDeliveryConfig,
   transport: typeof fetch = fetch,
+  observe?: (snapshot: SubscriberObservation) => void,
 ): Promise<void> {
   // Never propagate provider responses or request URLs (including email) to job logs.
   try {
     if (!Object.hasOwn(subjects, w.kind)) {
-      return await syncBeehiiv(w, w.kind as Lifecycle, config, transport);
+      return await syncBeehiiv(
+        w,
+        w.kind as Lifecycle,
+        config,
+        transport,
+        observe,
+      );
     }
     if (!config.resendKey || !config.from) throw new Error("Missing sender");
     const sent = await transport("https://api.resend.com/emails", {

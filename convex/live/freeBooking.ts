@@ -34,7 +34,7 @@ export function settings(ctx: Pick<QueryCtx, "db">, sessionId: string) {
     .unique();
 }
 
-function readiness() {
+export function readiness() {
   return (
     env.LIVE_REGISTRATION_ENABLED === "true" &&
     Boolean(env.LIVE_RESEND_API_KEY?.trim() && env.LIVE_RESEND_FROM?.trim()) &&

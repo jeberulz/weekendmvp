@@ -2,10 +2,10 @@
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { v, type Infer } from "convex/values";
-import { deliverWorkshop } from "./freeDelivery";
+import { checkWorkshopSubscriber, deliverWorkshop } from "./freeDelivery";
 import { internal } from "../_generated/api";
 import { action, env, internalAction } from "../_generated/server";
-import { publicAvailability, receipt, reservation } from "./freeTables";
+import { publicAvailability, receipt, reservation, type SubscriberObservation } from "./freeTables";
 
 // A signed request prevents bypassing Next's input checks or choosing a rate bucket.
 // The private signing secret never crosses the network.
@@ -39,29 +39,65 @@ export const availability = action({
     { signature },
   ): Promise<Record<string, Infer<typeof publicAvailability>>> => {
     if (!valid("availability", signature)) throw new Error("Registration service unavailable");
-    return ctx.runQuery(internal.live.freeBooking.availability, { now: Date.now() });
+    return ctx.runQuery(internal.live.freeBooking.availability, {
+      now: Date.now(),
+    });
   },
 });
 
 export const deliver = internalAction({
   args: { jobId: v.id("free_delivery_jobs") },
   handler: async (ctx, { jobId }): Promise<void> => {
-    const claimed = await ctx.runMutation(internal.live.freeJobs.claim, { jobId });
+    const claimed = await ctx.runMutation(internal.live.freeJobs.claim, {
+      jobId,
+    });
     if (!claimed) return;
     let ok = false;
+    let observation: SubscriberObservation | undefined;
     try {
-      await deliverWorkshop(claimed.input, {
-        resendKey: env.LIVE_RESEND_API_KEY,
-        from: env.LIVE_RESEND_FROM,
-        beehiivKey: env.BEEHIIV_API_KEY,
-        publicationId: env.BEEHIIV_PUBLICATION_ID,
-        automations: env.LIVE_BEEHIIV_AUTOMATIONS,
-      });
+      await deliverWorkshop(
+        claimed.input,
+        {
+          resendKey: env.LIVE_RESEND_API_KEY,
+          from: env.LIVE_RESEND_FROM,
+          beehiivKey: env.BEEHIIV_API_KEY,
+          publicationId: env.BEEHIIV_PUBLICATION_ID,
+          automations: env.LIVE_BEEHIIV_AUTOMATIONS,
+        },
+        fetch,
+        (snapshot) => {
+          observation = snapshot;
+        },
+      );
       ok = true;
     } catch {
       // The job state, not a logged recipient, provider response or room link,
       // is available for operator reconciliation.
     }
-    await ctx.runMutation(internal.live.freeJobs.finish, { jobId, attempt: claimed.attempt, ok });
+    await ctx.runMutation(internal.live.freeJobs.finish, {
+      jobId,
+      attempt: claimed.attempt,
+      ok,
+      observation,
+    });
+  },
+});
+
+export const refreshSubscriber = internalAction({
+  args: {
+    registrationId: v.id("free_registrations"),
+    retryFor: v.optional(v.number()),
+  },
+  handler: async (ctx, args): Promise<void> => {
+    const email: string | null = await ctx.runQuery(internal.live.freeSubscribers.recipient, args);
+    if (!email) return;
+    const result = await checkWorkshopSubscriber(email, {
+      beehiivKey: env.BEEHIIV_API_KEY,
+      publicationId: env.BEEHIIV_PUBLICATION_ID,
+    });
+    await ctx.runMutation(internal.live.freeSubscribers.complete, {
+      ...args,
+      ...result,
+    });
   },
 });
