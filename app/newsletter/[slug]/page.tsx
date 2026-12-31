@@ -27,8 +27,7 @@ type IssueFrontmatter = {
 type Issue = { frontmatter: IssueFrontmatter; content: string };
 
 /* ------------------------------------------------------------------ */
-/* Data (filesystem renders the issue; Convex owns archive/sitemap     */
-/* freshness via the newsletter:<slug> tag → revalidate hook)          */
+/* Legacy issues and their sitemap entries come from local MDX.        */
 /* ------------------------------------------------------------------ */
 
 async function getIssueSlugs(): Promise<string[]> {
@@ -256,10 +255,7 @@ async function CachedIssue({ slug }: { slug: string }) {
           >
             Get the next one in your inbox
           </h2>
-          <p className="mb-6 text-[15px] text-home-ink-2">
-            Free. 2 emails a day. Unsubscribe anytime.
-          </p>
-          <NewsletterSignupForm utmCampaign={`newsletter-web-${edition}`} />
+          <NewsletterSignupForm utmCampaign={`newsletter-web-${edition}`} className="mt-6" />
         </section>
 
         {/* Footer row: back to the archive */}
@@ -269,7 +265,7 @@ async function CachedIssue({ slug }: { slug: string }) {
             className="inline-flex min-h-11 items-center gap-2 text-[15px] font-medium text-home-orange-ink underline underline-offset-4 transition-colors hover:text-home-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-home-orange-ink motion-reduce:transition-none"
           >
             <Icon name="arrow" size={16} strokeWidth={1.75} className="rotate-180" />
-            <span>All newsletters</span>
+            <span>More newsletters</span>
           </Link>
         </div>
       </Container>

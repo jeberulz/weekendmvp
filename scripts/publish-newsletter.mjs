@@ -27,8 +27,8 @@
  *     --seed      also upsert newsletter_issues metadata via
  *                 `npx convex run seed:seedNewsletters` (add --prod for prod)
  *
- * Without --seed it prints the exact seed command to run, since /newsletter
- * archive cards + sitemap read Convex.
+ * The newsletter index reads Beehiiv. The sitemap discovers deployed MDX.
+ * Neither needs the legacy --seed option.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -194,15 +194,7 @@ async function publish(file) {
   fs.writeFileSync(out, doc);
   console.log(`✓ Wrote ${path.relative(root, out)}`);
 
-  if (seed) {
-    runSeed(meta);
-  } else {
-    console.log(
-      `  Reminder — upsert archive/sitemap metadata in Convex:\n` +
-        `    npx convex run seed:seedNewsletters '${JSON.stringify(seedPayload(meta))}'${prod ? ' --prod' : ''}\n` +
-        `  (or re-run: node scripts/publish-newsletter.mjs ${path.relative(root, file)} --seed${prod ? ' --prod' : ''})`,
-    );
-  }
+  if (seed) runSeed(meta);
 }
 
 if (!files.length) {

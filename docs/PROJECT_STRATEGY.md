@@ -173,3 +173,7 @@ The [stories](wp/wp127-stories.md) and [progress](wp/wp127-progress.md) track fr
 
 ### WP128 · Luma workshop acquisition
 [Stories](wp/wp128-stories.md) and [progress](wp/wp128-progress.md) cover read-only calendar tracking alongside direct signups on the Q1 branch.
+
+### WP129 · Newsletter archive
+
+`codex/wp129-newsletter-archive` shows recent public Beehiiv issues on the newsletter signup page and sends readers to Beehiiv for the full archive. [Stories](wp/wp129-stories.md) and [progress](wp/wp129-progress.md) cover the change.
