@@ -170,3 +170,6 @@ Branch `codex/wp126-q1-live`. [Stories](wp/wp126-stories.md) and [progress](wp/w
 
 ### WP127 · Workshop administration
 The [stories](wp/wp127-stories.md) and [progress](wp/wp127-progress.md) track free workshop management and Beehiiv reporting on `codex/wp126-q1-live`.
+
+### WP128 · Luma workshop acquisition
+[Stories](wp/wp128-stories.md) and [progress](wp/wp128-progress.md) cover read-only calendar tracking alongside direct signups on the Q1 branch.

@@ -225,3 +225,11 @@ John requested signup management and insights inside the existing admin dashboar
 2. Record Beehiiv status at sync time. Provide a refresh that reads the provider without subscribing, tagging, reactivating or sending. Retain an explicit unknown state and timestamp.
 3. Add /admin/workshops with the existing admin navigation, signup and attendance insights, session controls, searchable roster, email status and recovery.
 4. Gate anonymous and ordinary member denial, correctness of aggregates and changes, private data boundaries, accessibility, production build and full tests.
+
+## WP128 · Luma acquisition reporting · 31 December 2026
+
+John identified Weekend MVP Live as an additional acquisition channel. The existing site only links to Luma. The public calendar identifies cal-4uocICaFyJvslvM, and the current Luma API requires a calendar-scoped key. No calendar credentials were present in local configuration or the Vercel environment listing. A full guest CSV export can support accounts without API access.
+
+1. Add a GET-only, calendar-bound, paginated reader and guest CSV fallback to protected Workshop administration. Keep Luma registrations distinct from site seat inventory and email jobs.
+2. Compare approved people by normalized, keyed email fingerprint across Luma and site registrations. Keep waitlist and pending counts, ticket check-ins and online join clicks distinct. Discard raw guest data and private event fields.
+3. Schedule bounded refreshes, preserve the previous complete result on failure and provide explicit freshness and operator controls. Gate anonymous denial, malformed and partial results, cross-channel and ticket deduplication, dashboard states, build and documentation. No production deployment or Luma mutations.
