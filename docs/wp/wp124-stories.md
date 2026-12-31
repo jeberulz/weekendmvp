@@ -2,7 +2,7 @@
 
 Work Package on `codex/wp124-evergreen-live`, registered in [Project Strategy](../PROJECT_STRATEGY.md). A visitor should be able to find an available session or explore past work and get updates when booking is closed.
 
-- [ ] WP124-S1 · Resolve session availability from the request clock
+- [x] WP124-S1 · Resolve session availability from the request clock
   - Scope covers the live schedule and catalogue helpers in `lib/live` and focused tests in `tests/home`.
   - Separate scheduled and active events from past builds, honour configured URLs and availability, and expire the final workshop. Verify exact boundaries and missing links.
 - [ ] WP124-S2 · Update the public hub
