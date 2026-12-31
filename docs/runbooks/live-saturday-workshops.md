@@ -96,7 +96,7 @@ For a design test, send a single `[TEST]` message to the agreed inbox with publi
 
 ## Beehiiv setup
 
-The newsletter checkbox starts unchecked. Leaving it unchecked skips the newsletter workflow for this registration. Selecting it adds “and subscribe” to the registration button and queues synchronization for each newly booked date. The worker requests automatic confirmation for new addresses and applies tags when Beehiiv reports active status. No second confirmation click is required. Existing active subscribers can get workshop tags immediately. Inactive subscriptions are left alone. No private links or roster identifiers are sent to Beehiiv.
+The newsletter checkbox starts checked on single and multi-date bookings. The submit button includes “and subscribe” while checked. Clearing the box removes that wording and skips newsletter enrollment without affecting registration. Submitting with the box checked queues synchronization for each newly booked date. The worker requests automatic confirmation for new addresses and applies tags when Beehiiv reports active status. No second confirmation click is required. Existing active subscribers can get workshop tags immediately. Inactive subscriptions are left alone. No private links or roster identifiers are sent to Beehiiv.
 
 The following dynamic audiences were saved and checked in WeekendMVP. They count unique active subscribers and refresh daily. Recalculate in Beehiiv for a current count. The old paused Live Workshops segment was left untouched.
 

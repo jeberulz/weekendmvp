@@ -188,3 +188,7 @@ The [stories](wp/wp127-stories.md) and [progress](wp/wp127-progress.md) track fr
 ### WP132 · Workshop calendar and direct landing pages
 
 [Stories](wp/wp132-stories.md) and [progress](wp/wp132-progress.md) for the free workshop pages on `codex/wp132-workshop-pages`.
+
+### WP133 · Workshop newsletter default
+
+[Stories](wp/wp133-stories.md) and [progress](wp/wp133-progress.md) cover the initial selection and guest opt-out on free workshop forms.

@@ -201,3 +201,5 @@ John requested tracking for the existing Weekend MVP Live acquisition channel. T
 **31 December 2026 · WP131.** John subsequently authorized reuse of Weekend MVP’s existing Convex login sender and Resend key for workshop email. This supersedes the dedicated-key choice above. The approved confirmation combines the first workshop card with John’s note and a schedule of any remaining bookings. The owner requested one test email. Registration stays closed.
 
 **31 December 2026 · WP132.** John approved the interactive calendar and individual workshop mockup. Each existing session ID gets a direct page. The approved form starts newsletter signup unchecked, superseding the WP126 workshop default only. Booking stays separate from marketing. WP130 opening controls remain in force.
+
+**31 December 2026 · WP133.** John requested that the workshop newsletter box start checked again, superseding the WP132 default. Guests can clear it and register without subscribing. The request covers the form only.
