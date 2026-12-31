@@ -177,3 +177,6 @@ The [stories](wp/wp127-stories.md) and [progress](wp/wp127-progress.md) track fr
 ### WP129 · Newsletter archive
 
 `codex/wp129-newsletter-archive` shows recent public Beehiiv issues on the newsletter signup page and sends readers to Beehiiv for the full archive. [Stories](wp/wp129-stories.md) and [progress](wp/wp129-progress.md) cover the change.
+
+### WP130 · Workshop launch readiness
+[Stories](wp/wp130-stories.md) and [progress](wp/wp130-progress.md) cover the live calendar and website setup diagnostics after #418.

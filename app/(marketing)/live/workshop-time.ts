@@ -18,7 +18,10 @@ const label = new Intl.DateTimeFormat("en-GB", {
   timeZoneName: "shortOffset",
 });
 
-export function workshopTime({ startsAt, endsAt }: WorkshopCard) {
+export function workshopTime({
+  startsAt,
+  endsAt,
+}: Pick<WorkshopCard, "startsAt" | "endsAt">) {
   const offset = label
     .formatToParts(startsAt)
     .find((part) => part.type === "timeZoneName")?.value;

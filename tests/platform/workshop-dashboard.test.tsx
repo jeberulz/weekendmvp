@@ -231,3 +231,52 @@ test("free Luma links, CSV replacement and removal stay separate from booking an
   expect(manage).not.toHaveBeenCalled();
   expect(refresh).not.toHaveBeenCalled();
 });
+
+test("booking setup identifies the missing systems and only shows a warning when action is needed", () => {
+  const data: WorkshopData = {
+    asOf: now, bookingReady: false, beehiivReady: true, failed: [],
+    sessions: [{ ...workshop(23), status: "unconfigured" }],
+    bookingSetup: { signingKey: false, deliveryKey: false, sender: false, enabled: false },
+    websiteConnection: "missing",
+  };
+  const props = { manage: vi.fn(), refresh: vi.fn() };
+  const ui = render(<WorkshopDashboard data={data} {...props} />);
+  const region = screen.getByRole("region", { name: "Website booking setup" });
+  expect(region.textContent).toContain("3 setup steps remaining");
+  expect(region.textContent).toContain("Vercel and Convex");
+  expect(region.textContent).toContain("LIVE_RESEND_API_KEY");
+  expect(region.textContent).toContain("LIVE_RESEND_FROM");
+  expect(region.textContent).toContain("LIVE_REGISTRATION_ENABLED");
+  expect(screen.queryByText(/Online registration is unavailable/)).toBeNull();
+  const configured: WorkshopData = {
+    ...data, websiteConnection: "unverified",
+    bookingSetup: { signingKey: true, deliveryKey: true, sender: true, enabled: true },
+  };
+  ui.rerender(<WorkshopDashboard data={configured} {...props} />);
+  expect(region.textContent).toContain("1 setup step remaining");
+  expect(region.textContent).toContain("couldn’t verify the connection");
+  expect(region.textContent).not.toContain("LIVE_RESEND_API_KEY");
+  ui.rerender(<WorkshopDashboard data={{ ...configured, bookingReady: true, websiteConnection: "connected" }} {...props} />);
+  expect(screen.getByText("Website booking is set up")).toBeTruthy();
+  ui.rerender(<WorkshopDashboard data={{ ...configured, bookingReady: true, websiteConnection: "connected", sessions: [workshop(23)] }} {...props} />);
+  expect(screen.queryByText("Website booking is set up")).toBeNull();
+});
+
+test("first room setup defaults to an announcement without opening the date", async () => {
+  const session = { ...workshop(23), status: "unconfigured" as const, guests: [], revision: 0, capacity: 0 };
+  const data = { asOf: now, bookingReady: false, beehiivReady: true, sessions: [session], failed: [] };
+  const manage = vi.fn().mockResolvedValue({ ok: true });
+  render(<WorkshopDashboard data={data} manage={manage} refresh={vi.fn()} />);
+  const status = screen.getByLabelText("Registration") as HTMLSelectElement;
+  expect(status.value).toBe("announced");
+  expect(status.querySelector('option[value="open"]')?.hasAttribute("disabled")).toBe(true);
+  const room = "https://example.test/guest";
+  fireEvent.change(screen.getByLabelText(/Private room link/), { target: { value: room } });
+  fireEvent.change(screen.getByLabelText(/Seat limit/), { target: { value: "32" } });
+  fireEvent.click(button("Review settings"));
+  expect(screen.getByRole("dialog").textContent).not.toContain(room);
+  confirm("Save announcement");
+  await waitFor(() => expect(manage).toHaveBeenCalledWith(expect.objectContaining({
+    status: "announced", room, capacity: 32, expectedRevision: 0,
+  })));
+});

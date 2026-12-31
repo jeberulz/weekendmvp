@@ -30,7 +30,7 @@ import { dateTile, workshopTime } from "./workshop-time";
 
 type Props = Pick<
   ReturnType<typeof hubScheduleAt>,
-  "unavailable" | "nextRefreshAt" | "bookable"
+  "unavailable" | "nextRefreshAt" | "bookable" | "announced"
 > & {
   workshops: WorkshopCard[];
   outage: boolean;
@@ -113,6 +113,7 @@ function FallbackLinks({ filtered }: { filtered: boolean }) {
 
 export function WorkshopBooking({
   workshops,
+  announced,
   bookable,
   unavailable,
   nextRefreshAt,
@@ -145,6 +146,8 @@ export function WorkshopBooking({
     confirmed?.[0] ??
     choice?.lead ??
     workshops[0];
+  const featured = selected ? undefined : announced[0];
+  const upcoming = featured ? announced.slice(1) : announced;
   const issues: DateIssue[] = [];
   if (!confirmed && !outage) {
     for (const workshop of dates) {
@@ -490,6 +493,47 @@ export function WorkshopBooking({
               )}
             </div>
           </div>
+        ) : featured ? (
+          <div className="mt-5 grid items-start gap-7 lg:grid-cols-[1fr_38%] lg:gap-14">
+            <div id={featured.id} className="min-w-0 scroll-mt-28">
+              <h1 className="font-editorial text-[clamp(38px,5vw,68px)] leading-[1.02] font-medium tracking-[-0.03em] text-balance">
+                {featured.title}
+              </h1>
+              <p className="mt-5 max-w-lg text-lg leading-snug text-home-ink-2 sm:text-xl">
+                {featured.outcome}
+              </p>
+              <div className="mt-6 flex items-center gap-4 border-y border-home-rule py-5">
+                <DateTile {...dateTile(featured.startsAt)} />
+                <SessionTime workshop={featured} />
+              </div>
+            </div>
+            <div className="rounded-[22px] border border-home-rule bg-home-card p-6 sm:p-8">
+              <h2 className="font-editorial text-3xl font-medium">
+                Registration opens soon
+              </h2>
+              <p className="my-4 leading-relaxed text-home-ink-2">
+                {hero.exercise}
+              </p>
+              <LiveButton
+                href="/newsletter"
+                className="h-auto min-h-[52px] py-2 whitespace-normal"
+              >
+                Get workshop updates
+              </LiveButton>
+              {(hasOtherDates || upcoming.length > 0) && (
+                <div className="mt-2">
+                  <Link
+                    className={link}
+                    href={hasOtherDates ? "/live" : "#calendar"}
+                  >
+                    {hasOtherDates
+                      ? "See the full workshop calendar"
+                      : "See all upcoming dates"}
+                  </Link>
+                </div>
+              )}
+            </div>
+          </div>
         ) : (
           <div className="mt-5 max-w-3xl">
             <h1 className="font-editorial text-[clamp(38px,6vw,76px)] leading-[1.02] font-medium tracking-tight text-balance">
@@ -562,6 +606,41 @@ export function WorkshopBooking({
                       : "Register for this session"}{" "}
                     <span className="sr-only">on {workshopTime(session)}</span>
                   </LiveButton>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+      {upcoming.length > 0 && (
+        <section
+          id={alternatives.length ? "upcoming" : "calendar"}
+          className="mx-auto max-w-[1120px] scroll-mt-24 px-5 py-6 sm:px-10"
+        >
+          <h2 className="font-editorial text-4xl font-medium tracking-tight sm:text-5xl">
+            {featured ? calendarHeading : "Registration opens soon"}
+          </h2>
+          <p className="mt-3 text-home-ink-2">
+            These dates aren’t open for booking yet.
+          </p>
+          <div className="mt-6 divide-y divide-home-rule border-y border-home-rule">
+            {upcoming.map((session) => (
+              <article
+                key={session.id}
+                id={session.id}
+                className="grid scroll-mt-24 grid-cols-[auto_1fr] items-start gap-4 py-6 sm:gap-6 lg:grid-cols-[auto_1fr_260px] lg:items-center"
+              >
+                <DateTile {...dateTile(session.startsAt)} />
+                <div>
+                  <h3 className="mb-2 font-editorial text-2xl leading-tight font-medium sm:text-3xl">
+                    {session.title}
+                  </h3>
+                  <p className="leading-relaxed text-home-ink-2">
+                    {session.outcome}
+                  </p>
+                </div>
+                <div className="col-start-2 text-sm lg:col-start-3">
+                  <SessionTime workshop={session} />
                 </div>
               </article>
             ))}

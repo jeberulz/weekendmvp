@@ -17,12 +17,13 @@ import {
 const backend = vi.hoisted(() => ({
   token: vi.fn(),
   mutate: vi.fn(),
+  signedRead: vi.fn(),
   revalidate: vi.fn(),
 }));
 vi.mock("@convex-dev/auth/nextjs/server", () => ({
   convexAuthNextjsToken: backend.token,
 }));
-vi.mock("convex/nextjs", () => ({ fetchMutation: backend.mutate }));
+vi.mock("convex/nextjs", () => ({ fetchMutation: backend.mutate, fetchAction: backend.signedRead }));
 vi.mock("next/cache", () => ({ revalidatePath: backend.revalidate }));
 
 const asOf = Date.parse("2027-03-30T13:00Z");
@@ -200,6 +201,28 @@ describe("Workshop server actions", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     backend.token.mockResolvedValue("test-admin-token");
+  });
+
+  it("requires a working site connection to open dates and never passes the key to Convex", async () => {
+    const open = { ...command, status: "open" } as const;
+    const key = "registration-secret-for-test-only-12345";
+    try {
+      vi.stubEnv("LIVE_REGISTER_SECRET", "");
+      expect((await manageWorkshop(open)).ok).toBe(false);
+      expect(backend.signedRead).not.toHaveBeenCalled();
+      vi.stubEnv("LIVE_REGISTER_SECRET", key);
+      backend.signedRead.mockRejectedValueOnce(new Error(key)).mockResolvedValueOnce({});
+      const blocked = await manageWorkshop(open);
+      expect(blocked.ok).toBe(false);
+      expect(JSON.stringify(blocked)).not.toContain(key);
+      expect(backend.mutate).not.toHaveBeenCalled();
+      backend.mutate.mockResolvedValueOnce({ ok: true });
+      expect((await manageWorkshop(open)).ok).toBe(true);
+      expect(backend.signedRead.mock.calls[1][1]).toEqual({signature: expect.any(String)});
+      expect(backend.signedRead.mock.calls[1][1].signature).not.toBe(key);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("stops unsigned requests, unknown intent and untrusted fields before forwarding", async () => {

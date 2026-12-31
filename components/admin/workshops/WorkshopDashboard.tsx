@@ -32,6 +32,7 @@ import {
   when,
   type Review,
 } from "./controls";
+import { BookingSetup } from "./BookingSetup";
 import { GuestRoster } from "./GuestRoster";
 import { LumaPanel, type LumaOperation } from "./LumaPanel";
 import { SeriesSummary } from "./SeriesSummary";
@@ -63,7 +64,7 @@ export function WorkshopDashboard({ data, manage, refresh, luma }: Props) {
     ) ??
     sessions.at(-1);
   const state = session && workshopState(session, data.asOf);
-  const tab = view ?? (state === "unconfigured" ? "Settings" : "Guests");
+  const tab = view ?? (state === "unconfigured" || state === "announced" ? "Settings" : "Guests");
   const jobs = data.failed.filter(
     (job) => job.sessionId === session?.sessionId,
   );
@@ -154,16 +155,9 @@ export function WorkshopDashboard({ data, manage, refresh, luma }: Props) {
             </a>
           </div>
         </div>
-        {(!data.bookingReady ||
-          !data.beehiivReady ||
-          data.failed.length > 0) && (
+        <BookingSetup data={data} />
+        {(!data.beehiivReady || data.failed.length > 0) && (
           <div>
-            {!data.bookingReady && (
-              <Notice tone="warning">
-                Online registration is unavailable. Finish the booking setup
-                before opening dates.
-              </Notice>
-            )}
             {!data.beehiivReady && (
               <Notice tone="warning">
                 Beehiiv is disconnected. Subscription checks are unavailable.

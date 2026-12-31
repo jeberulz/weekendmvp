@@ -11,7 +11,7 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { action, env, internalQuery, mutation, type MutationCtx } from "../_generated/server";
 import { requireSuperAdmin } from "../admin/superAdmin";
-import { readiness, settings } from "./freeBooking";
+import { bookingSetup, readiness, settings } from "./freeBooking";
 import { lumaReport } from "./luma";
 import { roster } from "./freeOperator";
 import { sessionStatus } from "./freeTables";
@@ -112,6 +112,7 @@ export const overview = action({
     return {
       asOf,
       bookingReady: readiness(),
+      bookingSetup: bookingSetup(),
       beehiivReady: Boolean(env.BEEHIIV_API_KEY?.trim() && env.BEEHIIV_PUBLICATION_ID?.trim()),
       sessions,
       luma,

@@ -101,6 +101,9 @@ export const configure = internalMutation({
     ) {
       throw invalidCommand("Check the workshop time and registration cutoff.");
     }
+    if (status === "announced" && (previous?.confirmed || startsAt <= Date.now())) {
+      throw invalidCommand("Only future workshops without confirmed seats can be announced.");
+    }
     const suspended = status === "cancelled" || status === "postponed";
     const revised =
       !previous ||

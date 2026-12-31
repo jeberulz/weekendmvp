@@ -5,8 +5,8 @@ import { POST } from "@/app/api/live/register/route";
 import { readWorkshopAvailability } from "@/lib/live/availability";
 import { Q1_SESSIONS } from "@/lib/live/q1";
 
-const server = vi.hoisted(() => ({ fetch: vi.fn() }));
-vi.mock("convex/nextjs", () => ({ fetchAction: server.fetch }));
+const server = vi.hoisted(() => ({ fetch: vi.fn(), announced: vi.fn() }));
+vi.mock("convex/nextjs", () => ({ fetchAction: server.fetch, fetchQuery: server.announced }));
 const key = "test-registration-signing-key-for-routes";
 const body = {
   sessionId: Q1_SESSIONS[0].id,
@@ -162,10 +162,25 @@ describe("Registration route", () => {
       JSON.parse(server.fetch.mock.calls[3][1].payload).booking.attribution.placement.utm_content,
     ).toBe("hero");
   });
+  it("respects operator overrides without a signing key and never reads private booking details", async () => {
+    vi.stubEnv("LIVE_REGISTER_SECRET", "");
+    vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", "https://example.convex.cloud");
+    const times = { startsAt: 1000, endsAt: 2000 };
+    server.announced.mockResolvedValueOnce({ [Q1_SESSIONS[1].id]: times });
+    expect(await readWorkshopAvailability()).toMatchObject({
+      [Q1_SESSIONS[0].id]: { status: "hidden" },
+      [Q1_SESSIONS[1].id]: { status: "announced", ...times },
+    });
+    expect(server.fetch).not.toHaveBeenCalled();
+    server.announced.mockRejectedValueOnce(new Error("outage"));
+    await expect(readWorkshopAvailability()).rejects.toThrow("outage");
+  });
+
   it("fails closed on missing configuration, outage, and production fixture attempts", async () => {
     server.fetch.mockRejectedValueOnce(new Error("private provider reason"));
     expect((await post()).status).toBe(503);
     vi.stubEnv("LIVE_REGISTER_SECRET", "");
+    vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", "");
     expect(await readWorkshopAvailability()).toEqual({});
     expect((await post()).status).toBe(503);
     vi.stubEnv("WMVP_LIVE_FIXTURES", "1");

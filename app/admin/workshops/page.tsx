@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { WorkshopDashboard } from "@/components/admin/workshops/WorkshopDashboard";
 import { api } from "@/convex/_generated/api";
 import { assertEditorialRoutesEnabled } from "@/lib/editorial/runtime/route-guard";
+import { workshopConnection } from "@/lib/live/availability";
 import { manageLuma, manageWorkshop, refreshSubscribers } from "./_actions";
 
 export const instant = false;
@@ -24,9 +25,14 @@ async function Workshops() {
     {},
     { token },
   ).catch(() => notFound());
+  const websiteConnection = await workshopConnection();
   return (
     <WorkshopDashboard
-      data={data}
+      data={{
+        ...data,
+        websiteConnection,
+        bookingReady: data.bookingReady && websiteConnection === "connected",
+      }}
       manage={manageWorkshop}
       luma={manageLuma}
       refresh={refreshSubscribers}

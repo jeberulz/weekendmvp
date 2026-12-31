@@ -17,7 +17,7 @@ export type AdminGuest = {
   emailTouch?: string;
 };
 
-export type AdminStatus = "open" | "closed" | "postponed" | "cancelled";
+export type AdminStatus = "announced" | "open" | "closed" | "postponed" | "cancelled";
 export type AdminWorkshop = {
   sessionId: string;
   title: string;
@@ -36,6 +36,13 @@ export type WorkshopData = {
   luma?: import("./luma").LumaReport;
   asOf: number;
   bookingReady: boolean;
+  bookingSetup?: {
+    signingKey: boolean;
+    deliveryKey: boolean;
+    sender: boolean;
+    enabled: boolean;
+  };
+  websiteConnection?: "missing" | "unverified" | "connected";
   beehiivReady: boolean;
   sessions: AdminWorkshop[];
   failed: {
@@ -76,6 +83,8 @@ export function workshopState(
   session: AdminWorkshop,
   now: number,
 ): AdminStatus | "unconfigured" | "full" | "ended" {
+  if (session.status === "announced")
+    return now >= session.endsAt ? "ended" : now >= session.startsAt ? "closed" : "announced";
   if (session.status !== "open" && session.status !== "closed")
     return session.status;
   if (now >= session.endsAt) return "ended";

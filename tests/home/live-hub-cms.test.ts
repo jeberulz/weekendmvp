@@ -384,3 +384,66 @@ test("refresh never replaces or silently removes selected dates or adds newly-op
   );
   expect(runtime.track).not.toHaveBeenCalled();
 });
+
+test("the announced series is visible before setup without registering, exposing provider links or claiming seats", async () => {
+  runtime.seats = {};
+  const page = await render();
+  expect(page.heading).toBe(Q1_SESSIONS[0].title);
+  expect(page.text).toContain("Registration opens soon");
+  expect(page.text).toContain("16 January");
+  expect(page.text).toContain("27 March");
+  expect(page.metadata.description).toContain("Registration opens soon");
+  expect(page.doc.querySelectorAll("#calendar article")).toHaveLength(10);
+  expect(page.doc.querySelector('a[href="/newsletter"]')).not.toBeNull();
+  expect(page.doc.querySelector('a[href="/5-to-9-starter"]')).not.toBeNull();
+  expect(page.doc.querySelector('form, a[href*="luma.com"]')).toBeNull();
+  expect(page.text).not.toContain("Register free");
+  expect(page.schema).toEqual([]);
+  const themed = await render("builder-choice");
+  expect(themed.heading).toBe(Q1_SESSIONS[2].title);
+  expect(themed.text).toContain("30 January");
+  expect(themed.text).not.toContain("16 January");
+  expect(themed.doc.querySelectorAll("#calendar article")).toHaveLength(1);
+  expect(themed.doc.querySelector('a[href="/live"]')).not.toBeNull();
+  runtime.now = Date.parse(Q1_SESSIONS[0].startsAt);
+  expect((await render()).heading).toBe(Q1_SESSIONS[1].title);
+  runtime.now = Date.parse(Q1_SESSIONS[10].endsAt);
+  expect((await render()).text).not.toContain("Registration opens soon");
+});
+
+test("operator actions override announced dates, outages hide them and an open date always wins the hero", async () => {
+  const [a, b, c, d, e, f] = Q1_SESSIONS;
+  delete runtime.seats[a.id];
+  runtime.seats[b.id].status = "cancelled";
+  runtime.seats[c.id].status = "postponed";
+  runtime.seats[d.id].status = "closed";
+  runtime.seats[e.id].status = "full";
+  const mixed = await render();
+  expect(mixed.date).toContain("20 February");
+  expect(mixed.doc.querySelector("form")?.textContent).not.toContain("16 January");
+  expect(mixed.text).toContain("16 January");
+  expect(mixed.text).not.toMatch(/23 January|30 January|6 February|13 February/);
+  expect(mixed.schema[0].name).toBe(f.title);
+  expect(mixed.schema).toHaveLength(6);
+  runtime.outage = true;
+  const down = await render();
+  expect(down.text).toContain("Check availability again");
+  expect(down.text).not.toMatch(/Registration opens soon|16 January/);
+});
+
+test("saving a room keeps the new time visible without a booking option", async () => {
+  const first = Q1_SESSIONS[0];
+  const startsAt = Date.parse("2027-01-17T14:00:00Z");
+  runtime.seats = {
+    [first.id]: { ...runtime.seats[first.id], status: "announced", startsAt, endsAt: startsAt + 3_600_000 },
+  };
+  const page = await render();
+  expect(page.text).toContain("17 January");
+  expect(page.text).not.toContain("16 January");
+  expect(page.text).toContain("Registration opens soon");
+  expect(page.doc.querySelectorAll("#calendar article")).toHaveLength(10);
+  expect(page.doc.querySelector('form, a[href*="luma.com"]')).toBeNull();
+  expect(page.schema).toEqual([]);
+  runtime.now = startsAt;
+  expect((await render()).text).not.toContain("17 January");
+});

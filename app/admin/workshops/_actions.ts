@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { api } from "@/convex/_generated/api";
 import { assertEditorialRoutesEnabled } from "@/lib/editorial/runtime/route-guard";
+import { workshopConnection } from "@/lib/live/availability";
 import { Q1_SESSIONS } from "@/lib/live/q1";
 import type { LumaCommand } from "@/lib/live/luma";
 import type { AdminCommand, AdminResult } from "@/lib/live/workshop-admin";
@@ -24,7 +25,7 @@ const command = z.discriminatedUnion("kind", [
     kind: z.literal("configure"),
     sessionId,
     expectedRevision: z.number().int().nonnegative(),
-    status: z.enum(["open", "closed", "postponed", "cancelled"]),
+    status: z.enum(["announced", "open", "closed", "postponed", "cancelled"]),
     capacity: z.number().int().min(1).max(150).optional(),
     room: url.optional(),
     startsAt: instant.optional(),
@@ -62,6 +63,13 @@ export async function manageWorkshop(
   const parsed = command.safeParse(input);
   if (!parsed.success) return invalid;
   try {
+    if (
+      parsed.data.kind === "configure" &&
+      parsed.data.status === "open" &&
+      (await workshopConnection()) !== "connected"
+    ) {
+      return { ok: false, message: "Check the website connection before opening registration." };
+    }
     // Convex validates the ID table and checks the live admin binding in the
     // same transaction as the operation. No caller-provided identity is used.
     const result = await fetchMutation(

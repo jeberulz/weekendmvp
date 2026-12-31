@@ -7,6 +7,7 @@ import {
   env,
   internalMutation,
   internalQuery,
+  query,
   type MutationCtx,
   type QueryCtx,
 } from "../_generated/server";
@@ -34,12 +35,19 @@ export function settings(ctx: Pick<QueryCtx, "db">, sessionId: string) {
     .unique();
 }
 
+// Only the authenticated admin overview exposes these flags. Never pass
+// credential values, address fragments or private room URLs to the client.
+export function bookingSetup() {
+  return {
+    signingKey: (env.LIVE_REGISTER_SECRET?.length ?? 0) >= 32,
+    deliveryKey: Boolean(env.LIVE_RESEND_API_KEY?.trim()),
+    sender: Boolean(env.LIVE_RESEND_FROM?.trim()),
+    enabled: env.LIVE_REGISTRATION_ENABLED === "true",
+  };
+}
+
 export function readiness() {
-  return (
-    env.LIVE_REGISTRATION_ENABLED === "true" &&
-    Boolean(env.LIVE_RESEND_API_KEY?.trim() && env.LIVE_RESEND_FROM?.trim()) &&
-    (env.LIVE_REGISTER_SECRET?.length ?? 0) >= 32
-  );
+  return Object.values(bookingSetup()).every(Boolean);
 }
 
 function statusAt(row: Settings, now: number) {
@@ -47,6 +55,25 @@ function statusAt(row: Settings, now: number) {
   if (now >= row.registrationClosesAt || now >= row.endsAt) return "closed";
   return row.confirmed >= row.capacity ? "full" : "open";
 }
+
+// Without a signing key, expose only the dates and times of public announcements.
+// An explicit closure, cancellation or postponement always overrides the catalogue.
+export const announcements = query({
+  args: {},
+  returns: v.record(v.string(), v.object({ startsAt: v.number(), endsAt: v.number() })),
+  handler: async (ctx) => {
+    const dates: Record<string, { startsAt: number; endsAt: number }> = {};
+    for (const item of Q1_SESSIONS) {
+      const row = await settings(ctx, item.id);
+      if (row && row.status !== "announced") continue;
+      dates[item.id] = {
+        startsAt: row?.startsAt ?? Date.parse(item.startsAt),
+        endsAt: row?.endsAt ?? Date.parse(item.endsAt),
+      };
+    }
+    return dates;
+  },
+});
 
 // Only public fields cross the handoff. The clock is supplied by a server action.
 export const availability = internalQuery({
@@ -153,6 +180,7 @@ async function reserveSeat(
   if (!row) return { sessionId, ok: false, error: "closed" };
   const now = Date.now();
   const status = statusAt(row, now);
+  if (status === "announced") return { sessionId, ok: false, error: "closed" };
   if (status === "cancelled" || status === "postponed")
     return { sessionId, ok: false, error: status };
   if (row.revision !== revision) return { sessionId, ok: false, error: "changed" };

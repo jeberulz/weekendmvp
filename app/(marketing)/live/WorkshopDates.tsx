@@ -6,7 +6,11 @@ import { dateTile, workshopTime } from "./workshop-time";
 
 export type DateIssue = { workshop: WorkshopCard; message: string };
 
-export function SessionTime({ workshop }: { workshop: WorkshopCard }) {
+export function SessionTime({
+  workshop,
+}: {
+  workshop: Pick<WorkshopCard, "startsAt" | "endsAt">;
+}) {
   return (
     <div>
       <time
