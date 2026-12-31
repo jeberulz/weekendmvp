@@ -428,3 +428,22 @@ describe("Workshop delivery", () => {
     ).rejects.toThrow();
   });
 });
+
+it("adds the private schedule to confirmations and reminders, never to calendar data", async () => {
+  const send = provider();
+  const accessKey = "workshop-guest-link-signing-test-value";
+  for (const kind of ["confirmation", "reminder1"] as const) {
+    await deliverWorkshop({ ...input, kind }, { ...config, accessKey }, send);
+    const mail = JSON.parse(String(send.mock.calls.at(-1)?.[1]?.body));
+    expect(mail.text).toContain("/api/live/my/access#");
+    if (kind === "confirmation") {
+      const href = load(mail.html)("a").last().attr("href")!;
+      expect(href).toContain("/api/live/my/access#");
+      expect(href).not.toContain(input.email);
+      expect(mail.text).toContain(href);
+      expect(
+        Buffer.from(mail.attachments[0].content, "base64").toString(),
+      ).not.toContain("/api/live/my");
+    }
+  }
+});

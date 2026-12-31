@@ -178,18 +178,34 @@ export const list = internalQuery({
 
 export const cancelRegistration = internalMutation({
   args: { registrationId: v.id("free_registrations") },
-  handler: async (ctx, { registrationId }) => {
-    const guest = await ctx.db.get("free_registrations", registrationId);
-    if (!guest || guest.cancelledAt) return false;
-    const row = await settings(ctx, guest.sessionId);
-    if (!row || row.status === "cancelled" || row.endsAt <= Date.now()) return false;
-    await ctx.db.patch("free_registrations", guest._id, { cancelledAt: Date.now() });
-    await ctx.db.patch("free_session_settings", row._id, { confirmed: row.confirmed - 1 });
-    if (row.status !== "postponed") await notifyCancelled(ctx, guest, row.revision + 1);
-    else if (guest.marketing) await enqueue(ctx, guest._id, row.inviteRevision, "cancelled");
-    return true;
-  },
+  handler: (ctx, { registrationId }) => releaseSeat(ctx, registrationId, false),
 });
+
+export async function releaseSeat(
+  ctx: MutationCtx,
+  registrationId: Doc<"free_registrations">["_id"],
+  byGuest: boolean,
+) {
+  const guest = await ctx.db.get("free_registrations", registrationId);
+  if (!guest || guest.cancelledAt) return false;
+  const row = await settings(ctx, guest.sessionId);
+  if (
+    !row ||
+    row.status === "cancelled" ||
+    (row.endsAt <= Date.now() && row.status !== "postponed")
+  )
+    return false;
+  await ctx.db.patch("free_registrations", guest._id, {
+    cancelledAt: Date.now(),
+    releasedByGuest: byGuest || undefined,
+    // An old booking request must not reclaim a seat after a later release.
+    calendarOffset: byGuest ? (guest.calendarOffset ?? 0) + 1 : guest.calendarOffset,
+  });
+  await ctx.db.patch("free_session_settings", row._id, { confirmed: row.confirmed - 1 });
+  if (row.status !== "postponed") await notifyCancelled(ctx, guest, row.revision + 1);
+  else if (guest.marketing) await enqueue(ctx, guest._id, row.inviteRevision, "cancelled");
+  return true;
+}
 
 export const attendance = internalMutation({
   args: {

@@ -174,6 +174,8 @@ export const freeWorkshopTables = {
     beehiivFailedAt: v.optional(v.number()),
     beehiivCreated: v.optional(v.boolean()),
     cancelledAt: v.optional(v.number()),
+    releasedByGuest: v.optional(v.boolean()),
+    calendarOffset: v.optional(v.number()),
     attended: v.optional(v.boolean()),
   })
     .index("by_sessionId_and_email", ["sessionId", "email"])
@@ -185,6 +187,7 @@ export const freeWorkshopTables = {
     kind: deliveryKind,
     inviteRevision: v.number(),
     additionalInvites: v.optional(v.array(inviteSnapshot)),
+    calendarOffset: v.optional(v.number()),
     dueAt: v.number(),
     attempts: v.number(),
     state: v.union(

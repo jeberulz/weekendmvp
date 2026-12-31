@@ -1,5 +1,7 @@
 "use node";
 
+import type { GuestCommand, GuestResult } from "../../lib/live/guest";
+import type { Id } from "../_generated/dataModel";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { v, type Infer } from "convex/values";
 import { checkWorkshopSubscriber, deliverWorkshop } from "./freeDelivery";
@@ -81,6 +83,7 @@ export const deliver = internalAction({
       await deliverWorkshop(
         claimed.input,
         {
+          accessKey: env.LIVE_REGISTER_SECRET,
           resendKey: env.LIVE_RESEND_API_KEY,
           from: env.LIVE_RESEND_FROM,
           beehiivKey: env.BEEHIIV_API_KEY,
@@ -121,6 +124,40 @@ export const refreshSubscriber = internalAction({
     await ctx.runMutation(internal.live.freeSubscribers.complete, {
       ...args,
       ...result,
+    });
+  },
+});
+
+// The Next server verifies the HttpOnly session. Only a fresh signed request
+// from that server may supply the anchor. Never derive it from the form.
+export const guest = action({
+  args: { payload: v.string(), signature: v.string() },
+  handler: async (ctx, { payload, signature }): Promise<GuestResult> => {
+    if (!valid("my-workshops:bridge:" + payload, signature)) return { error: "access" };
+    const {
+      issuedAt,
+      anchor,
+      rateKey,
+      command,
+    }: {
+      issuedAt: number;
+      anchor: Id<"free_registrations">;
+      rateKey: string;
+      command: GuestCommand;
+    } = JSON.parse(payload);
+    const now = Date.now();
+    if (!Number.isSafeInteger(issuedAt) || Math.abs(now - issuedAt) > 60_000)
+      return { error: "access" };
+    if (command.kind === "book" || command.kind === "cancel")
+      return ctx.runMutation(internal.live.freeGuest.write, {
+        anchor,
+        rateKey,
+        command: { ...command, kind: command.kind },
+      });
+    return ctx.runQuery(internal.live.freeGuest.read, {
+      anchor,
+      now,
+      command: command.kind === "read" ? command : { ...command, kind: command.kind },
     });
   },
 });

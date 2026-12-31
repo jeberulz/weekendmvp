@@ -68,6 +68,9 @@ async function deliveryInput(
   for (const { registrationId, inviteRevision } of invites) {
     const guest = await ctx.db.get("free_registrations", registrationId);
     if (!guest || (primary && guest.email !== primary.email)) continue;
+    // Additional invitations only come from initial, public bookings.
+    const offset = registrationId === job.registrationId ? job.calendarOffset : undefined;
+    if (guest.calendarOffset !== offset) continue;
     const row = await settings(ctx, guest.sessionId);
     const info = Q1_SESSIONS.find((s) => s.id === guest.sessionId);
     if (!row || !info || !eligible({ ...job, inviteRevision }, guest, row)) continue;
@@ -75,7 +78,7 @@ async function deliveryInput(
       sessionId: row.sessionId,
       title: info.title,
       agendaTitle: info.agendaTitle,
-      revision: inviteRevision,
+      revision: inviteRevision + (guest.calendarOffset ?? 0),
       joinUrl: row.joinUrl,
       startsAt: new Date(row.startsAt).toISOString(),
       endsAt: new Date(row.endsAt).toISOString(),

@@ -64,6 +64,14 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        source: "/live/my-workshops",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
+      {
         // Every idea request passes the live Convex visibility gate. A CDN
         // must not replay a pre-removal HTML/RSC response after takedown.
         source: "/ideas/:slug",

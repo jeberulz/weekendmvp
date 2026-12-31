@@ -2,6 +2,7 @@
 
 import type { SubscriberObservation } from "./freeTables";
 import { workshopCalendarFile } from "../../lib/live/calendar";
+import { guestLink } from "../../lib/live/guest-link";
 import { confirmationEmail } from "./freeConfirmation";
 
 type Message =
@@ -38,6 +39,7 @@ export type WorkshopDelivery = WorkshopDetails & {
 };
 
 export type WorkshopDeliveryConfig = {
+  accessKey?: string;
   resendKey?: string;
   from?: string;
   beehiivKey?: string;
@@ -77,7 +79,9 @@ function workshopTimes(session: WorkshopDetails, local?: string) {
   }
 }
 
-function workshopMail(w: WorkshopDelivery, kind: Message, from: string) {
+function workshopMail(w: WorkshopDelivery, kind: Message, from: string, accessKey?: string) {
+  const manage = kind !== "cancel" && accessKey && accessKey.length >= 32
+    ? guestLink(accessKey, w.registrationId, w.generatedAt) : undefined;
   const sessions =
     kind === "confirmation" ? [w, ...(w.additionalSessions ?? [])] : [w];
   sessions.sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
@@ -109,7 +113,7 @@ function workshopMail(w: WorkshopDelivery, kind: Message, from: string) {
     ? "You can add all these dates to your calendar with the attached file.\n\n"
     : "";
   const confirmation =
-    kind === "confirmation" ? confirmationEmail(timed, w.firstName) : null;
+    kind === "confirmation" ? confirmationEmail(timed, w.firstName, manage) : null;
   const mail = {
     from,
     to: [w.email],
@@ -117,7 +121,7 @@ function workshopMail(w: WorkshopDelivery, kind: Message, from: string) {
       confirmation?.seriesSubject ??
       `${postponed ? "Workshop postponed" : subjects[kind]} | ${w.title}`,
     ...(confirmation && { html: confirmation.html }),
-    text: `Hi${w.firstName ? " " + w.firstName : ""},\n\n${note}${schedule}\n\n${details}\n\nJohn\nWeekend MVP`,
+    text: `Hi${w.firstName ? " " + w.firstName : ""},\n\n${note}${schedule}\n\n${details}\n\nJohn\nWeekend MVP${manage ? "\n\nMy workshops (private link)\n" + manage : ""}`,
   };
   if (kind === "replay" || kind === "reminder1" || kind === "reminder24")
     return mail;
@@ -357,7 +361,7 @@ export async function deliverWorkshop(
         "Idempotency-Key": `wmvp-live-${w.idempotencyKey}`,
       },
       signal: AbortSignal.timeout(12000),
-      body: JSON.stringify(workshopMail(w, w.kind as Message, config.from)),
+      body: JSON.stringify(workshopMail(w, w.kind as Message, config.from, config.accessKey)),
     });
     if (!sent.ok || typeof (await sent.json())?.id !== "string")
       throw new Error("Send failed");

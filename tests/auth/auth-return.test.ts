@@ -50,6 +50,7 @@ describe("auth redirect allowlist", () => {
 
 describe("sensitive auth route analytics policy", () => {
   test.each([
+    "/live/my-workshops",
     "/email-signin",
     "/email-signin/confirm",
     "/auth/callback",

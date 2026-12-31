@@ -150,7 +150,7 @@ function schedule(others: ReturnType<typeof row>[]) {
 
 // The delivery adapter has sorted and checked the HTTPS links. Use nested
 // presentation tables and inline styles so the email works without the CSS block.
-export function confirmationEmail(sessions: Session[], firstName?: string) {
+export function confirmationEmail(sessions: Session[], firstName?: string, manage?: string) {
   const [first, ...others] = sessions.map(row);
   const multiple = others.length > 0;
   const saturday = [first, ...others].every(
@@ -250,6 +250,10 @@ export function confirmationEmail(sessions: Session[], firstName?: string) {
       </td></tr></table>
     </td></tr>
     ${schedule(others)}
+    ${manage ? `<tr><td style="border-top:1px solid ${rule};padding:18px 0;font:15px/1.5 ${sans}">
+      <a href="${escape(manage)}" style="font-weight:700;color:${accent}">My workshops →</a><br>
+      View your dates, prepare or cancel a seat. Keep this link private.
+    </td></tr>` : ""}
     </table>
   </td></tr></table>
   <!--[if mso]></td></tr></table><![endif]-->

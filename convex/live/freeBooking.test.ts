@@ -466,3 +466,132 @@ it("accepts only a fresh purpose-signed visit and never creates bookings from it
   expect(await guests()).toHaveLength(0);
   expect(await queue()).toHaveLength(0);
 });
+
+describe("My workshops", () => {
+  const second = Q1_SESSIONS[1].id;
+  const first = { sessionId, revision: 1, version: 0 };
+  it("limits a signed view to its recipient, rechecks room times, and only reveals published replays", async () => {
+    const { t, guests } = await setup(2);
+    await t.mutation(ops.configure, { ...session, sessionId: second, capacity: 2 });
+    await t.mutation(booking.reserve, form);
+    await t.mutation(booking.reserve, { ...form, email: "other@example.test", sessionId: second });
+    const anchor = (await guests()).find((g) => g.email === form.email)!._id;
+    const payload = JSON.stringify({
+      anchor,
+      rateKey: "network",
+      issuedAt: Date.now(),
+      command: { kind: "read" },
+    });
+    const signature = createHmac("sha256", secret)
+      .update("my-workshops:bridge:" + payload)
+      .digest("base64url");
+    const read = () => t.action(api.live.freeBridge.guest, { payload, signature });
+    expect(await t.action(api.live.freeBridge.guest, { payload, signature: "wrong" })).toEqual({
+      error: "access",
+    });
+    const result = await read();
+    expect(result).toMatchObject({
+      schedule: { email: form.email, dates: [{ state: "booked" }, { state: "available" }] },
+    });
+    expect(JSON.stringify(result)).not.toMatch(
+      /other@|private-link|registrationId|joinUrl|replayUrl/,
+    );
+    const access = (now: number, kind: "join" | "replay", id = sessionId) =>
+      t.query(internal.live.freeGuest.read, {
+        anchor,
+        now,
+        command: { ...first, sessionId: id, kind },
+      });
+    expect(await access(startsAt - 600001, "join")).toEqual({ error: "changed" });
+    expect(await access(startsAt - 600000, "join")).toEqual({ url: joinUrl });
+    expect(await access(startsAt + hour, "join")).toEqual({ error: "changed" });
+    expect(await access(Date.parse(Q1_SESSIONS[1].startsAt), "join", second)).toEqual({
+      error: "changed",
+    });
+    expect(await access(startsAt + hour, "replay")).toEqual({ error: "changed" });
+    vi.setSystemTime(startsAt + hour);
+    expect(await read()).toEqual({ error: "access" });
+    await t.mutation(ops.shareReplay, { sessionId, replayUrl: "https://example.test/replay" });
+    expect(await access(startsAt + hour, "replay")).toEqual({ url: "https://example.test/replay" });
+  });
+  it("releases only one seat, invalidates stale operations and old jobs, and allows private rebooking exactly once", async () => {
+    const { t, guests, queue, availability } = await setup();
+    await t.mutation(ops.configure, { ...session, sessionId: second });
+    await t.mutation(booking.reserve, {
+      ...form,
+      sessionId: undefined,
+      revision: undefined,
+      sessions: [
+        { sessionId, revision: 1 },
+        { sessionId: second, revision: 1 },
+      ],
+    });
+    const anchor = (await guests()).find((g) => g.sessionId === sessionId)!._id;
+    const write = (kind: "book" | "cancel", version = 0, revision = 1) =>
+      t.mutation(internal.live.freeGuest.write, {
+        anchor,
+        rateKey: "guest",
+        command: { ...first, kind, version, revision },
+      });
+    expect(await write("cancel", 0, 2)).toEqual({ error: "changed" });
+    expect(await write("cancel")).toMatchObject({
+      schedule: { dates: [{ state: "available" }, { state: "booked" }] },
+    });
+    expect(await write("cancel")).toEqual({ error: "changed" });
+    expect((await availability())[sessionId].status).toBe("open");
+    expect((await availability())[second].status).toBe("full");
+    expect(await t.mutation(booking.reserve, form)).toEqual({ ok: false, error: "closed" });
+    const before = await queue();
+    expect(await write("book")).toEqual({ error: "changed" });
+    expect(await write("book", 1)).toMatchObject({
+      schedule: { dates: [{ state: "booked" }, { state: "booked" }] },
+    });
+    expect(await write("book")).toEqual({ error: "changed" });
+    expect(await write("cancel")).toEqual({ error: "changed" });
+    expect((await guests()).length).toBe(2);
+    const claim = (job: (typeof before)[number]) => t.mutation(jobs.claim, { jobId: job._id });
+    expect(await claim(before.find((j) => j.kind === "cancel")!)).toBeNull();
+    expect((await claim(before.find((j) => j.kind === "confirmation")!))?.input.sessionId).toBe(
+      second,
+    );
+    const after = await queue();
+    expect(
+      (await claim(after.filter((j) => j.kind === "confirmation").at(-1)!))?.input.revision,
+    ).toBeGreaterThan(2);
+    vi.setSystemTime(startsAt - 24 * hour);
+    expect(
+      await claim(before.find((j) => j.kind === "reminder24" && j.registrationId === anchor)!),
+    ).toBeNull();
+    expect(
+      (
+        await claim(
+          after.filter((j) => j.kind === "reminder24" && j.registrationId === anchor).at(-1)!,
+        )
+      )?.input.sessionId,
+    ).toBe(sessionId);
+  });
+  it("blocks operator-cancelled dates and respects competing bookings and postponement", async () => {
+    const { t, guests } = await setup();
+    await t.mutation(ops.configure, { ...session, sessionId: second });
+    await t.mutation(booking.reserve, form);
+    const anchor = (await guests())[0]._id;
+    const write = (kind: "book" | "cancel", id = second, revision = 1) =>
+      t.mutation(internal.live.freeGuest.write, {
+        anchor,
+        rateKey: "guest",
+        command: { ...first, kind, sessionId: id, revision },
+      });
+    expect(await write("book")).toMatchObject({
+      schedule: { dates: [{ state: "booked" }, { state: "booked" }] },
+    });
+    await t.mutation(ops.cancelRegistration, {
+      registrationId: (await guests()).find((g) => g.sessionId === second)!._id,
+    });
+    expect(await write("book")).toEqual({ error: "changed" });
+    await t.mutation(ops.configure, { sessionId, expectedRevision: 1, status: "postponed" });
+    expect(await write("cancel", sessionId, 2)).toMatchObject({ schedule: { dates: [] } });
+    await t.mutation(ops.configure, { sessionId, expectedRevision: 2, status: "open" });
+    await t.mutation(booking.reserve, { ...form, email: "someone@example.test", revision: 3 });
+    expect(await write("book", sessionId, 3)).toEqual({ error: "changed" });
+  });
+});
