@@ -1,12 +1,13 @@
 "use server";
 
 import { convexAuthNextjsToken } from "@convex-dev/auth/nextjs/server";
-import { fetchMutation } from "convex/nextjs";
+import { fetchAction, fetchMutation } from "convex/nextjs";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { api } from "@/convex/_generated/api";
 import { assertEditorialRoutesEnabled } from "@/lib/editorial/runtime/route-guard";
 import { Q1_SESSIONS } from "@/lib/live/q1";
+import type { LumaCommand } from "@/lib/live/luma";
 import type { AdminCommand, AdminResult } from "@/lib/live/workshop-admin";
 
 const sessionId = z
@@ -106,5 +107,22 @@ export async function refreshSubscribers(input: string): Promise<AdminResult> {
       message:
         "Couldn’t start the subscriber check. Verify the Beehiiv connection and refresh the dashboard.",
     };
+  }
+}
+
+export async function manageLuma(command: LumaCommand): Promise<AdminResult> {
+  assertEditorialRoutesEnabled();
+  const token = await convexAuthNextjsToken();
+  if (!token) return unavailable;
+  try {
+    const result = await fetchAction(
+      api.live.luma.manage,
+      { command },
+      { token },
+    );
+    revalidatePath("/admin/workshops");
+    return result;
+  } catch {
+    return unavailable;
   }
 }

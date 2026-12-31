@@ -33,6 +33,7 @@ export type AdminWorkshop = {
 };
 
 export type WorkshopData = {
+  luma?: import("./luma").LumaReport;
   asOf: number;
   bookingReady: boolean;
   beehiivReady: boolean;
@@ -166,6 +167,7 @@ export function workshopMetrics(data: WorkshopData) {
     newSubscribers = 0,
     pendingSubscribers = 0,
     failedSync = 0;
+  const lumaReferrals = { people: 0, seats: 0, attended: 0, newSubscribers: 0 };
   for (const person of people.values()) {
     if (person.seats > 1) repeatPeople++;
     const day = signupDay(person.first.confirmedAt);
@@ -176,6 +178,13 @@ export function workshopMetrics(data: WorkshopData) {
     row.people++;
     if (person.attended) row.attendees++;
     bySource.set(source, row);
+    if (source.trim().toLowerCase() === "luma") {
+      lumaReferrals.people++;
+      lumaReferrals.seats += person.seats;
+      if (person.attended) lumaReferrals.attended++;
+      if (person.created && person.checked?.beehiivStatus === "active")
+        lumaReferrals.newSubscribers++;
+    }
     if (person.requested) optedIn++;
     if (person.failedAt > (person.checked?.beehiivCheckedAt ?? 0)) failedSync++;
     if (person.checked?.beehiivStatus === "pending") pendingSubscribers++;
@@ -187,6 +196,7 @@ export function workshopMetrics(data: WorkshopData) {
   return {
     confirmed,
     uniquePeople: people.size,
+    lumaReferrals,
     repeatPeople,
     weekSignups: trend.reduce((sum, row) => sum + row.people, 0),
     attended,

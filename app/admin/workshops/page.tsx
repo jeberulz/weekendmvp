@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { WorkshopDashboard } from "@/components/admin/workshops/WorkshopDashboard";
 import { api } from "@/convex/_generated/api";
 import { assertEditorialRoutesEnabled } from "@/lib/editorial/runtime/route-guard";
-import { manageWorkshop, refreshSubscribers } from "./_actions";
+import { manageLuma, manageWorkshop, refreshSubscribers } from "./_actions";
 
 export const instant = false;
 export const metadata = {
@@ -28,6 +28,7 @@ async function Workshops() {
     <WorkshopDashboard
       data={data}
       manage={manageWorkshop}
+      luma={manageLuma}
       refresh={refreshSubscribers}
     />
   );

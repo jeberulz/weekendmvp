@@ -107,7 +107,27 @@ export const subscriberObservation = v.object({
 });
 export type SubscriberObservation = Infer<typeof subscriberObservation>;
 
+export const lumaEvent = v.object({
+  slug: v.string(),
+  title: v.string(),
+  startsAt: v.number(),
+  updatedAt: v.number(),
+  matches: v.array(v.string()),
+  pending: v.number(),
+  waitlist: v.number(),
+  checkedIn: v.number(),
+  joined: v.number(),
+});
+
 export const freeWorkshopTables = {
+  // Keep only one bounded snapshot for the calendar, never raw Luma addresses.
+  free_luma_reports: defineTable({
+    calendarId: v.string(),
+    events: v.array(lumaEvent),
+    keyVersion: v.string(),
+    updatedAt: v.number(),
+  }).index("by_calendarId", ["calendarId"]),
+
   // Operator-owned overrides and the seat counter serialize final-seat contention.
   free_session_settings: defineTable({
     sessionId: v.string(),

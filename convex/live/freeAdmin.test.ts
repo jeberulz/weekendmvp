@@ -288,3 +288,52 @@ describe("Workshop administration", () => {
     ]);
   });
 });
+
+describe("Luma reporting", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const endpoint = api.live.luma.manage;
+  const csv = {
+    slug: "intro", title: "Intro", startsAt: Date.parse(first.startsAt),
+    guests: [
+      { email: "Ari@example.test", status: "approved" as const, checkedIn: false, joined: true },
+      { email: "ari@example.test", status: "approved" as const, checkedIn: true, joined: false },
+      { email: "other@example.test", status: "approved" as const, checkedIn: false, joined: true },
+      { email: "waiting@example.test", status: "waitlist" as const, checkedIn: false, joined: false },
+    ],
+  };
+  it("protects both channels, merges tickets and compares unique people without changing seats or mail", async () => {
+    const { t, as, member, admin, read, edit, book, audit, jobs } = await setup();
+    const request = vi.fn();
+    vi.stubGlobal("fetch", request);
+    const upload = (event: typeof csv) => admin.action(endpoint, { command: { kind: "import", event } });
+    for (const client of [t, as(member)]) {
+      await expect(client.action(endpoint, { command: { kind: "remove", slug: "intro" } })).rejects.toThrow("FORBIDDEN");
+      await expect(client.action(endpoint, { command: { kind: "import", event: csv } })).rejects.toThrow("FORBIDDEN");
+    }
+    await edit(configure);
+    await book("ari@example.test");
+    await book("site@example.test");
+    const before = await jobs();
+    expect(await upload(csv)).toEqual({ ok: true });
+    expect(await upload({ ...csv, slug: "part-two" })).toEqual({ ok: true });
+    const data = await read();
+    expect(data.luma).toMatchObject({ people: 2, overlap: 1, combined: 3 });
+    expect(data.luma?.events[0]).toMatchObject({ approved: 2, overlap: 1, waitlist: 1, joined: 2, checkedIn: 1 });
+    expect(data.sessions[0].guests).toHaveLength(2);
+    expect(await jobs()).toEqual(before);
+    expect(request).not.toHaveBeenCalled();
+    const db = await t.run((ctx) => ctx.db.query("free_luma_reports").take(3));
+    expect(JSON.stringify([db, await audit(), data.luma])).not.toContain("@example.test");
+    expect(JSON.stringify(data.luma)).not.toContain("matches");
+    expect((await upload({ ...csv, guests: [] })).ok).toBe(false);
+    expect((await upload({ ...csv, guests: [{ ...csv.guests[0], email: "bad" }] })).ok).toBe(false);
+    expect((await read()).luma?.events).toHaveLength(2);
+    expect(await upload({ ...csv, guests: [csv.guests[2]] })).toEqual({ ok: true });
+    expect(await admin.action(endpoint, { command: { kind: "remove", slug: "part-two" } })).toEqual({ ok: true });
+    expect((await read()).luma).toMatchObject({ people: 1, overlap: 0, combined: 3 });
+    expect((await edit({ kind: "configure", sessionId, expectedRevision: 1, status: "postponed" })).ok).toBe(true);
+    expect((await read()).luma).toMatchObject({ people: 1, overlap: 0, combined: 1 });
+    vi.stubEnv("LIVE_REGISTER_SECRET", "replacement-workshop-signing-secret-12345");
+    expect((await read()).luma?.error).toContain("matching key changed");
+  });
+});

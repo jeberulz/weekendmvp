@@ -12,6 +12,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { action, env, internalQuery, mutation, type MutationCtx } from "../_generated/server";
 import { requireSuperAdmin } from "../admin/superAdmin";
 import { readiness, settings } from "./freeBooking";
+import { lumaReport } from "./luma";
 import { roster } from "./freeOperator";
 import { sessionStatus } from "./freeTables";
 
@@ -103,6 +104,8 @@ export const overview = action({
     // The final check also rejects access lost while assembling the roster.
     const first = await read(Q1_SESSIONS[0]);
     const remaining = await Promise.all(Q1_SESSIONS.slice(1).map(read));
+    const sessions = [first, ...remaining];
+    const luma = await lumaReport(ctx, sessions);
     const failed = await ctx.runQuery(internal.live.freeAdmin.authorizedFailures, {
       now: Date.now(),
     });
@@ -110,7 +113,8 @@ export const overview = action({
       asOf,
       bookingReady: readiness(),
       beehiivReady: Boolean(env.BEEHIIV_API_KEY?.trim() && env.BEEHIIV_PUBLICATION_ID?.trim()),
-      sessions: [first, ...remaining],
+      sessions,
+      luma,
       failed,
     };
   },

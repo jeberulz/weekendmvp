@@ -191,3 +191,7 @@ For WP107, the owner approved immediate Beehiiv activation after an explicit new
 **31 December 2026 · WP126 dates.** John requested a date checklist and Select all open workshops. One submission can book multiple independent seats. Count people separately from registrations.
 
 **31 December 2026 · WP126 newsletter.** John requested a checked default and no provider name in the form. John confirmed automatic activation for new subscribers. The submission label reflects whether newsletter signup is selected. A cleared choice skips newsletter sync and workshop access remains independent.
+
+### WP128 · Luma reporting boundary
+
+John requested tracking for the existing Weekend MVP Live acquisition channel. The report compares approved people across channels by normalized email. Count Luma separately from direct inventory. Luma registration alone grants no newsletter permission and cannot trigger a second confirmation. An online join click is a separate signal from a ticket check-in. John chose the free plan. Measure consented website referrals with tagged links and Luma RSVPs with manual CSV snapshots. There is no paid API dependency.

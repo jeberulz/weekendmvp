@@ -8,7 +8,7 @@ import {
   readWorkshopAttribution,
   trackWorkshopRegistration,
 } from "@/lib/live/workshop-attrib";
-import { starterHref, workshopHref } from "@/lib/live/workshop-links";
+import { lumaReferralHref, starterHref, workshopHref } from "@/lib/live/workshop-links";
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(location.search),
@@ -194,4 +194,21 @@ test("a blocked analytics client cannot turn a confirmed booking into a failure"
   expect(() =>
     trackWorkshopRegistration("2027-01-16-claude-projects", "claude-projects"),
   ).not.toThrow();
+});
+
+test("Luma referrals are external acquisition only with analytics consent", () => {
+  const link = new URL(lumaReferralHref("builder-choice"));
+  expect(link.origin).toBe("https://www.weekendmvp.app");
+  expect(link.searchParams.get("theme")).toBe("builder-choice");
+  visit(link.pathname + link.search);
+  stop = captureWorkshopAttribution(false, () => false);
+  expect(readWorkshopAttribution()).toEqual({});
+  stop?.();
+  stop = captureWorkshopAttribution(true, () => true);
+  expect(readWorkshopAttribution()).toEqual({
+    acquisition: {
+      utm_source: "luma", utm_medium: "referral",
+      utm_campaign: "q1-2027-workshops-luma", utm_content: "builder-choice",
+    },
+  });
 });

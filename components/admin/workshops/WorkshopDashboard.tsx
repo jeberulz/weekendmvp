@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   workshopState,
+  workshopMetrics,
   type AdminCommand,
   type AdminResult,
   type WorkshopData,
@@ -32,17 +33,19 @@ import {
   type Review,
 } from "./controls";
 import { GuestRoster } from "./GuestRoster";
+import { LumaPanel, type LumaOperation } from "./LumaPanel";
 import { SeriesSummary } from "./SeriesSummary";
 import { DeliveryFailures, WorkshopSettings } from "./WorkshopSettings";
 
 type Props = {
   data: WorkshopData;
+  luma?: LumaOperation;
   manage: (command: AdminCommand) => Promise<AdminResult>;
   refresh: (sessionId: string) => Promise<AdminResult>;
 };
 type Tab = "Guests" | "Settings" | "Delivery";
 
-export function WorkshopDashboard({ data, manage, refresh }: Props) {
+export function WorkshopDashboard({ data, manage, refresh, luma }: Props) {
   const router = useRouter();
   const [pending, transition] = useTransition();
   const [sessionId, setSessionId] = useState<string>();
@@ -51,6 +54,7 @@ export function WorkshopDashboard({ data, manage, refresh }: Props) {
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string }>();
   const [generation, setGeneration] = useState(0);
   const activeButton = useRef<HTMLElement | null>(null);
+  const metrics = workshopMetrics(data);
   const sessions = [...data.sessions].sort((a, b) => a.startsAt - b.startsAt);
   const session =
     sessions.find((row) => row.sessionId === sessionId) ??
@@ -182,7 +186,17 @@ export function WorkshopDashboard({ data, manage, refresh }: Props) {
             )}
           </div>
         )}
-        <SeriesSummary data={data} />
+        <div className="space-y-3">
+          <h2 className="font-semibold">Website registrations</h2>
+          <SeriesSummary metrics={metrics} />
+        </div>
+        {data.luma && luma && (
+          <LumaPanel
+            referrals={metrics.lumaReferrals}
+            report={data.luma}
+            manage={luma}
+          />
+        )}
         <section
           id="workshop-management"
           tabIndex={-1}

@@ -44,3 +44,5 @@ Append future worker, reviewer, and gate sessions before their work begins.
 ## 31 December 2026 · Free Saturday workshops
 
 WP126 and WP127 used the existing Live feature branch. Parallel boundaries covered the public hub and admin presentation, booking and operator controls, and acquisition links and Beehiiv status. Integration covered the delivery adapters, reporting, protected server actions, release checks and the shared runbook. The program includes no production deployment, registration activation, outbound messages or changes to historical ticketing.
+
+WP128 added a read-only Luma acquisition report to the same Workshop admin feature branch. Audited the public Weekend MVP Live calendar and provider contract, verified isolated CSV imports and consented referral attribution and documented activation. No Luma mutations, campaign activation or production deploy.

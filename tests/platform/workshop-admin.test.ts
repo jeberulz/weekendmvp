@@ -129,6 +129,21 @@ describe("Workshop decisions", () => {
     ]);
   });
 
+  it("credits Luma only for first-source people and verified subscriber growth", () => {
+    const signup = { ...guest, source: "luma", beehiivCreated: true };
+    const result = workshopMetrics({
+      ...series,
+      sessions: [
+        { ...room, guests: [signup, { ...guest, email: "other@example.test", source: "google" }] },
+        { ...room, guests: [
+          { ...signup, source: "site", confirmedAt: asOf, attended: true, beehiivCheckedAt: asOf, beehiivStatus: "active" },
+          { ...guest, source: "luma", email: "other@example.test", confirmedAt: asOf },
+        ] },
+      ],
+    });
+    expect(result.lumaReferrals).toEqual({ people: 1, seats: 2, attended: 1, newSubscribers: 1 });
+  });
+
   it("does not report an unknown or inactive reader as newsletter growth", () => {
     const metrics = workshopMetrics({
       ...series,

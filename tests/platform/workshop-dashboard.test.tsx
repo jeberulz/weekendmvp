@@ -190,3 +190,44 @@ test("editing the date preserves the chosen cutoff interval, keeps links private
     }),
   );
 });
+
+test("free Luma links, CSV replacement and removal stay separate from booking and newsletter actions", async () => {
+  const luma = vi.fn().mockResolvedValue({ ok: true });
+  const manage = vi.fn();
+  const refresh = vi.fn();
+  const data: WorkshopData = {
+    asOf: now, bookingReady: true, beehiivReady: true, failed: [], sessions: [workshop(16)],
+    luma: {
+      canMatch: true, updatedAt: now,
+      people: 4, overlap: 1, combined: 5,
+      events: [{
+        slug: "workshop", title: "Workshop on Luma", startsAt: now, updatedAt: now,
+        approved: 4, overlap: 1, pending: 6, waitlist: 2, checkedIn: 1, joined: 3,
+      }],
+    },
+  };
+  render(<WorkshopDashboard data={data} manage={manage} refresh={refresh} luma={luma} />);
+  const region = within(screen.getByRole("region", { name: "Luma acquisition" }));
+  expect(region.getByText("Combined reach").nextSibling?.textContent).toBe("5");
+  expect(region.getByText("Luma only").nextSibling?.textContent).toBe("3");
+  expect(region.getByText("Both channels").nextSibling?.textContent).toBe("1");
+  fireEvent.click(region.getByText("Event breakdown (1)"));
+  expect(region.getByText("Join clicks").nextSibling?.textContent).toBe("3");
+  expect(region.getByText("Check-ins").nextSibling?.textContent).toBe("1");
+  const destination = region.getByLabelText("Link destination");
+  fireEvent.change(destination, { target: { value: "builder-choice" } });
+  expect((region.getByLabelText("Website link for Luma") as HTMLInputElement).value)
+    .toContain("/live?theme=builder-choice&utm_source=luma&utm_medium=referral");
+  fireEvent.click(button("Update guest list for Workshop on Luma"));
+  expect((region.getByLabelText("Event name") as HTMLInputElement).value).toBe("Workshop on Luma");
+  expect((region.getByLabelText("Event date") as HTMLInputElement).value).toBe("2027-01-17");
+  expect((region.getByLabelText("Luma event link") as HTMLInputElement).value).toBe("https://luma.com/workshop");
+  expect(luma).not.toHaveBeenCalled();
+  fireEvent.click(button("Remove import for Workshop on Luma"));
+  expect(luma).not.toHaveBeenCalled();
+  fireEvent.click(button("Remove import"));
+  await waitFor(() => expect(reload).toHaveBeenCalled());
+  expect(luma).toHaveBeenCalledExactlyOnceWith({ kind: "remove", slug: "workshop" });
+  expect(manage).not.toHaveBeenCalled();
+  expect(refresh).not.toHaveBeenCalled();
+});

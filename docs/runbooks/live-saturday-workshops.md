@@ -24,6 +24,27 @@ Open `/admin/workshops` with the bound super-admin account. The page loads the e
 6. **Check Beehiiv** queues a read-only check for newsletter requests on this date. It does not create subscriptions, change tags or send mail. Requests are staggered and limited to one refresh per workshop per five minutes. Use **Refresh data** after processing to see the updated checks. Membership changes made directly in Beehiiv appear after the next check or workshop sync.
 7. Use **Delivery** to investigate failed jobs and retry after checking the provider. A retry rechecks eligibility. After the workshop, share an approved replay through **Settings**. The dashboard records changes in the admin audit log without email addresses or room links.
 
+## Comparing Luma with website signups
+
+Open **Admin → Workshops → Luma acquisition**. This is a read-only report for [Weekend MVP Live](https://luma.com/weekend-mvp). Website registrations and Luma RSVPs use separate inventories. Reserve an allowance for Luma in the actual room before setting the website capacity. Continue handling Luma guest communication, cancellations and capacity in Luma. No import creates a booking, queues a message or subscribes a person to Beehiiv.
+
+### Free Luma workflow
+
+[Luma includes CSV import and export in its free plan](https://luma.com/pricing?locale=en-GB). No API key or paid automation service is required. Configure the same workshop signing secret already used for website bookings. There are two independent ways to measure acquisition.
+
+1. **Website referrals.** Choose the workshop calendar or a topic in **Link destination**, select **Copy link** and put the URL in the relevant Luma listing. Topic links follow the next matching workshop. The site records Luma as the first source for visitors who allow analytics and have no earlier attributed source. The dashboard counts those people, their qualifying website seats, anyone marked present, and newly created subscribers with a confirmed active Beehiiv status. These numbers update with website registrations. Use **Refresh data** to reload them. Referral links do not report a Luma RSVP.
+2. **RSVPs in Luma.** From the event's Guests tab use [Download All Guests](https://help.luma.com/p/download-guest-csv). Avoid filtered exports. In **Import a Luma guest list**, enter the individual event link, name and London date, then choose the CSV and review the counts. **Save report** stores a snapshot in Convex. Under **Event breakdown**, use **Update CSV** to reuse the details, choose a fresh file and confirm **Replace report**. Refresh before planning capacity and again after the event. **Remove import** removes the local snapshot only.
+
+For the calendar bio or event description, use [See all free Saturday workshops](https://www.weekendmvp.app/live?utm_source=luma&utm_medium=referral&utm_campaign=q1-2027-workshops-luma&utm_content=calendar). If the same workshop accepts RSVPs on both sites, add “Already registered here? Your place is saved. Use this link for other dates.”
+
+The browser extracts email, approval status, check-in and join signals. Other fields, including private answers and ticket keys, stay in the browser. Include the email and approval status columns. Missing check-in or join columns yield no recorded signals. The importer accepts up to 2 MB and 1,500 eligible people per event, across 30 events and 5,000 approved guest entries. It rejects empty replacements. Remove an event if all its guests have withdrawn.
+
+### Reading the numbers
+
+The comparison counts approved emails once across the displayed Luma events and once across valid website bookings. **Luma only** counts approved addresses with no website reservation. **Both channels** counts the intersection and **Combined reach** counts each address once. These measures describe audience overlap. They cannot establish which channel caused a signup. Per-event **Also on site** means a booking on any qualifying website date. Pending, waitlisted, invited and declined guests do not increase approved reach. Group tickets are merged by normalized email. Check-ins and virtual join clicks are separate signals. A join click alone cannot establish attendance.
+
+Convex stores event metadata, counts and keyed fingerprints for approved addresses. Only counts and event metadata reach the report. Rotating `LIVE_REGISTER_SECRET` requires fresh CSV imports before matching can resume. The first new CSV after a rotation resets the old unmatched import set.
+
 ## Private operator functions
 
 Use the Convex dashboard with operator access. Select the intended deployment before each change. The functions below are internal. The example is a closed rehearsal with a placeholder room and an illustrative capacity.

@@ -15,3 +15,15 @@ export function workshopHref(source: string, content: string, theme?: string) {
 export function starterHref(source: string, content: string) {
   return `/5-to-9-starter?${placement(source, "5-to-9-starter", content)}`;
 }
+
+/** Public link for placement in the Weekend MVP Live calendar or event copy. */
+export function lumaReferralHref(theme?: string) {
+  const params = new URLSearchParams({
+    ...(theme ? { theme } : {}),
+    utm_source: "luma",
+    utm_medium: "referral",
+    utm_campaign: "q1-2027-workshops-luma",
+    utm_content: theme || "calendar",
+  });
+  return "https://www.weekendmvp.app/live?" + params;
+}

@@ -3,11 +3,14 @@ import {
   StatGrid,
   StatTile,
 } from "@/components/admin/ai-costs/primitives";
-import { workshopMetrics, type WorkshopData } from "@/lib/live/workshop-admin";
+import type { workshopMetrics } from "@/lib/live/workshop-admin";
 import { count, small } from "./controls";
 
-export function SeriesSummary({ data }: { data: WorkshopData }) {
-  const m = workshopMetrics(data);
+export function SeriesSummary({
+  metrics: m,
+}: {
+  metrics: ReturnType<typeof workshopMetrics>;
+}) {
   const ceiling = Math.max(1, ...m.trend.map((row) => row.people));
   const today = new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
