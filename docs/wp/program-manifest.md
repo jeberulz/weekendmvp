@@ -216,3 +216,12 @@ One coordinated feature branch with isolated story boundaries. The two Claude St
 | 3 | Integration, QA and operating notes | Full quality checks, isolated clock and mobile journeys, reconciliation and rollback. External activation stays separate. |
 
 Scope amendment before the multi-date extension. John chose a date checklist and “Select all open workshops”. Preserve each approved revision, return per-date outcomes, send a single summary for new seats and retain separate reminders and attendance for each workshop. Gate on mixed availability, duplicate retries, cancelled seats, local dates and one calendar file.
+
+## WP127 · Workshop administration (31 December 2026)
+
+John requested signup management and insights inside the existing admin dashboard. Audit found the public booking and queue in WP126, protected internal operations only, a shared /admin navigation and a super-admin binding checked by Convex. A requested newsletter preference or a successful delivery job cannot prove a confirmed subscription. No public access to the roster, rooms, or provider data. No production deployment or sending.
+
+1. Freeze shared types for bounded, current roster and performance reporting. Keep sensitive operations in Convex behind verified super-admin checks.
+2. Record Beehiiv status at sync time. Provide a refresh that reads the provider without subscribing, tagging, reactivating or sending. Retain an explicit unknown state and timestamp.
+3. Add /admin/workshops with the existing admin navigation, signup and attendance insights, session controls, searchable roster, email status and recovery.
+4. Gate anonymous and ordinary member denial, correctness of aggregates and changes, private data boundaries, accessibility, production build and full tests.
