@@ -7,7 +7,7 @@ import { buildAlongText } from "@/app/(live-checkout)/live/build-along/paid-data
 import * as buildAlongReader from "@/lib/landing/read-build-along";
 import { readBuildAlong, validateBuildAlong } from "@/lib/landing/read-build-along";
 import { withPublishedLanding } from "./fixtures/published-landing";
-import { BUILD_ALONG, SEATS_TOTAL } from "@/lib/live/config";
+import { BUILD_ALONG, NEXT_BUILD_ALONG, SALES_OPEN_AT, SEATS_TOTAL } from "@/lib/live/config";
 import confirmation from "./fixtures/wp104-build-along/wp104-pr8-paid-confirmation.json";
 import ended from "./fixtures/wp104-build-along/wp104-pr8-paid-ended.json";
 import preSale from "./fixtures/wp104-build-along/wp104-pr8-paid-pre-sale.json";
@@ -52,10 +52,30 @@ test.each([
   ["early-bird sold out", "2026-11-02T12:00:00Z", 20, "", soldEarly],
   ["standard sold out", "2026-11-10T12:00:00Z", 20, "", soldStandard],
   ["workshop live sold out", "2026-11-14T15:30:00Z", 20, "", soldLive],
-] as const)("preserves the published %s page and JSON-LD", async (_name, clock, sold, thanks, expected) => {
+] as const)("keeps the %s page and its offer in sync", async (state, clock, sold, thanks, expected) => {
   await withPublishedLanding(readBuildAlong,
     (copy) => vi.spyOn(buildAlongReader, "readBuildAlong").mockResolvedValue(copy),
-    async () => expect(inspect(await renderPage(clock, sold, thanks))).toEqual(expected),
+    async () => {
+      const view = inspect(await renderPage(clock, sold, thanks));
+      const graph = JSON.parse(expected.jsonLd[0])["@graph"];
+      const event = graph.find((item: { "@type": string }) => item["@type"] === "EducationEvent");
+      if (state === "ended") {
+        expect(view.sections.slice(0, 3)).toEqual(ended.sections.slice(0, 3));
+        expect(view.sections[3].links.map(([href]) => href)).toEqual(["/live", "/starter-kit"]);
+        event.offers.availability = "https://schema.org/Discontinued";
+        event.offers.url = "https://www.weekendmvp.app/live/build-along";
+      } else {
+        expect(view.sections).toEqual(expected.sections);
+        if (state === "pre-sale") {
+          delete event.offers.availability;
+          event.offers.validFrom = new Date(SALES_OPEN_AT).toISOString();
+        } else if (sold === SEATS_TOTAL) {
+          event.offers.availability = "https://schema.org/SoldOut";
+        }
+      }
+      expect(view.jsonLd).toHaveLength(1);
+      expect(JSON.parse(view.jsonLd[0])["@graph"]).toEqual(graph);
+    },
   );
 });
 
@@ -125,4 +145,12 @@ test("edited Build-Along search copy preserves price and seat configuration", as
   expect(() => validateBuildAlong({
     ...copy, seoDescription: copy.seoDescription + " {extraSeats}",
   })).toThrow("Build-Along search description");
+});
+
+test.each(["", "1"])("the last announced date expires even with an old confirmation link (thanks=%s)", async (thanks) => {
+  const view = await renderPage(new Date(NEXT_BUILD_ALONG.endAt).toISOString(), 1, thanks);
+  expect(view.body.textContent).toContain("This build-along has ended");
+  expect(view.body.textContent).not.toMatch(/5 Dec|See you Sat|InStock/);
+  expect(view.querySelector('a[href="/live"]')).toBeTruthy();
+  expect(view.querySelector("button")).toBeNull();
 });

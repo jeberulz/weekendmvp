@@ -11,8 +11,11 @@ import { PersistLiveAttrib } from "@/components/live/PersistLiveAttrib";
 import { Em } from "@/components/home/ui";
 import { JsonLd } from "@/components/primitives/JsonLd";
 import { newsreaderEditorial } from "@/lib/fonts";
-import { FREE_WEBINAR, LIVE_ASSETS, STARTUP_IDEAS_HREF, liveUrls } from "@/lib/live/config";
+import { FREE_WEBINAR, LIVE_ASSETS, liveUrls } from "@/lib/live/config";
 import { freeWebinarSearchMetadata, readFreeWebinar } from "@/lib/landing/read-free-webinar";
+import { SUPPORT_EMAIL } from "@/lib/legal/support";
+import { publicReplay } from "@/lib/live/hub";
+import { hydrotrailSession } from "@/lib/live/sessions";
 import { freeWebinarPhase } from "@/lib/live/schedule";
 import { readLiveClockMs } from "@/lib/live/now";
 import { cn } from "@/lib/utils";
@@ -131,6 +134,7 @@ export default async function FreeWebinarPage() {
   const now = readLiveClockMs();
   const phase = freeWebinarPhase(now);
   const urls = liveUrls();
+  const replay = publicReplay(hydrotrailSession(), urls);
   const proof = LIVE_ASSETS.freeProofQuotes;
   const copy = await getFreeWebinarCopy();
   const { hero, whatItDoes, screens, agenda, promise, weekendTest, leaveWith, host, proofQuotes, finalCta, faq } = copy;
@@ -181,14 +185,14 @@ export default async function FreeWebinarPage() {
               {freeWebinarText(hero.replay.body)}
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
-              <LiveButton href={STARTUP_IDEAS_HREF} variant="primary">
-                Browse free ideas
+              <LiveButton href="/starter-kit" variant="primary">
+                Get the free Starter Kit
               </LiveButton>
               <Link
-                href="/live/build-along"
+                href="/live"
                 className={`text-sm font-medium text-home-ink underline decoration-home-rule underline-offset-4 ${FOCUS}`}
               >
-                See the build-along on Sat 14 Nov
+                See all sessions
               </Link>
             </div>
           </section>
@@ -198,20 +202,17 @@ export default async function FreeWebinarPage() {
               {hero.ended.title + " "}<Em>{hero.ended.accent}</Em>
             </h1>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-[#4A453C]">
-              {urls.youtubeReplayUrl ? hero.ended.replayReady : hero.ended.replayPending}{" "}
+              {replay ? hero.ended.replayReady : hero.ended.replayPending}{" "}
               {hero.ended.ending}
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
-              {urls.youtubeReplayUrl ? (
-                <LiveButton href={urls.youtubeReplayUrl} external variant="primary">
+              {replay ? (
+                <LiveButton href={replay} external variant="primary">
                   Watch the replay on YouTube
                 </LiveButton>
               ) : null}
-              <LiveButton
-                href={STARTUP_IDEAS_HREF}
-                variant={urls.youtubeReplayUrl ? "ghost" : "primary"}
-              >
-                Browse free ideas
+              <LiveButton href="/live" variant={replay ? "ghost" : "primary"}>
+                See all sessions
               </LiveButton>
               <Link
                 href="/starter-kit"
@@ -528,7 +529,16 @@ export default async function FreeWebinarPage() {
           </section>
         ) : null}
 
-        <LiveFaq heading={faq.title} items={freeFaqItemsVisible(faq)} />
+        {phase === "open" || phase === "live" ? (
+          <LiveFaq heading={faq.title} items={freeFaqItemsVisible(faq)} />
+        ) : (
+          <section className="mx-auto max-w-[1120px] space-y-4 px-5 pb-20 sm:px-10">
+            <p>Questions about the replay? <a className={`underline underline-offset-4 ${FOCUS}`} href={`mailto:${SUPPORT_EMAIL}`}>Email John</a>.</p>
+            <Link href="/live" className={`font-semibold text-home-orange-ink underline underline-offset-4 ${FOCUS}`}>
+              Back to Weekend MVP Live
+            </Link>
+          </section>
+        )}
 
         {/* Final CTA — only useful while registration is open */}
         {phase === "open" ? (

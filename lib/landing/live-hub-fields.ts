@@ -16,7 +16,7 @@ const faqItem = fields.object({ question, answer });
 export const liveHubFields = {
   seoTitle: text("Search and social title"),
   seoDescription: prose("Search and social description"),
-  hero: fields.object({ eyebrow, title, accent, intro: body, paragraphs: paragraphs("Introduction paragraphs") }, {
+  hero: fields.object({ eyebrow, title, accent, intro: body, paragraphs: paragraphs("Newsletter introduction when booking is closed") }, {
     label: "Opening · fixed position",
   }),
   upcoming: fields.object({ eyebrow }, { label: "Upcoming sessions · fixed position" }),
@@ -39,7 +39,7 @@ export const liveHubFields = {
       label: "Host", schema: fields.object({ body }),
     },
     pastSessions: {
-      label: "Past sessions", schema: fields.object({ eyebrow, emptyMessage: text("Empty message") }),
+      label: "Past sessions", schema: fields.object({ eyebrow, emptyMessage: text("Legacy empty message · hidden when there are no past builds") }),
     },
     freeRightNow: {
       label: "Free right now", schema: fields.object({ eyebrow, title, accent, body }),

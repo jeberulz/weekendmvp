@@ -21,10 +21,12 @@ export function MinimalLiveNav({
   ctaLabel,
   ctaHref = "#ticket",
   ctaDisabled = false,
+  showSections = true,
 }: {
   ctaLabel: string;
   ctaHref?: string;
   ctaDisabled?: boolean;
+  showSections?: boolean;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -49,71 +51,82 @@ export function MinimalLiveNav({
           <Logo className="h-4 w-32 text-home-ink md:h-5 md:w-40" />
         </Link>
 
-        <div className="hidden items-center gap-6 md:flex">
-          {ANCHORS.map((a) => (
-            <a
-              key={a.href}
-              href={a.href}
-              className="text-xs font-medium text-[#4A453C] transition-colors hover:text-home-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-home-orange"
-            >
-              {a.label}
-            </a>
-          ))}
-          {ctaDisabled ? (
-            <span className={ctaClass} aria-disabled="true">
-              {ctaLabel}
-            </span>
-          ) : (
-            <a href={ctaHref} className={ctaClass}>
-              {ctaLabel}
-            </a>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 md:hidden">
-          {ctaDisabled ? (
-            <span className={ctaClass} aria-disabled="true">
-              {ctaLabel}
-            </span>
-          ) : (
-            <a href={ctaHref} className={ctaClass}>
-              {ctaLabel}
-            </a>
-          )}
-          <button
-            type="button"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-home-rule bg-home-card text-home-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-home-orange"
-            aria-expanded={open}
-            aria-controls="live-min-nav-menu"
-            aria-label={open ? "Close menu" : "Open menu"}
-            onClick={() => setOpen((v) => !v)}
+        {!showSections ? (
+          <Link
+            href={ctaHref}
+            className={cn(ctaClass, "px-3 text-xs sm:px-4 sm:text-sm")}
           >
-            <span aria-hidden="true" className="font-mono text-base">
-              {open ? "×" : "☰"}
-            </span>
-          </button>
-        </div>
-
-        {open ? (
-          <div
-            id="live-min-nav-menu"
-            className="absolute top-[calc(100%+8px)] right-0 left-0 rounded-2xl border border-home-rule bg-home-card p-3 shadow-lg md:hidden"
-          >
-            <ul className="flex flex-col gap-1">
+            {ctaLabel}
+          </Link>
+        ) : (
+          <>
+            <div className="hidden items-center gap-6 md:flex">
               {ANCHORS.map((a) => (
-                <li key={a.href}>
-                  <a
-                    href={a.href}
-                    className="block rounded-lg px-3 py-2.5 text-sm font-medium text-home-ink hover:bg-home-sunk focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-home-orange"
-                    onClick={() => setOpen(false)}
-                  >
-                    {a.label}
-                  </a>
-                </li>
+                <a
+                  key={a.href}
+                  href={a.href}
+                  className="text-xs font-medium text-[#4A453C] transition-colors hover:text-home-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-home-orange"
+                >
+                  {a.label}
+                </a>
               ))}
-            </ul>
-          </div>
-        ) : null}
+              {ctaDisabled ? (
+                <span className={ctaClass} aria-disabled="true">
+                  {ctaLabel}
+                </span>
+              ) : (
+                <a href={ctaHref} className={ctaClass}>
+                  {ctaLabel}
+                </a>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 md:hidden">
+              {ctaDisabled ? (
+                <span className={ctaClass} aria-disabled="true">
+                  {ctaLabel}
+                </span>
+              ) : (
+                <a href={ctaHref} className={ctaClass}>
+                  {ctaLabel}
+                </a>
+              )}
+              <button
+                type="button"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-home-rule bg-home-card text-home-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-home-orange"
+                aria-expanded={open}
+                aria-controls="live-min-nav-menu"
+                aria-label={open ? "Close menu" : "Open menu"}
+                onClick={() => setOpen((v) => !v)}
+              >
+                <span aria-hidden="true" className="font-mono text-base">
+                  {open ? "×" : "☰"}
+                </span>
+              </button>
+            </div>
+
+            {open ? (
+              <div
+                id="live-min-nav-menu"
+                className="absolute top-[calc(100%+8px)] right-0 left-0 rounded-2xl border border-home-rule bg-home-card p-3 shadow-lg md:hidden"
+              >
+                <ul className="flex flex-col gap-1">
+                  {ANCHORS.map((a) => (
+                    <li key={a.href}>
+                      <a
+                        href={a.href}
+                        className="block rounded-lg px-3 py-2.5 text-sm font-medium text-home-ink hover:bg-home-sunk focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-home-orange"
+                        onClick={() => setOpen(false)}
+                      >
+                        {a.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </>
+        )}
       </nav>
     </header>
   );

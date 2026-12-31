@@ -160,3 +160,7 @@ The catalogue migration preserves reviewed editorial ratings and evaluates publi
 ### WP123 · Second December article batch
 
 `codex/wp123-reviewed-articles` publishes the reviewed launch, warranty, ecommerce, fintech and quote form guides with their downloadable examples. [Stories](wp/wp123-stories.md) and [progress](wp/wp123-progress.md) cover the release.
+
+### WP124 · Evergreen Weekend MVP Live
+
+`codex/wp124-evergreen-live` makes the public events hub follow actual session availability and keeps past builds useful between dates. [Stories](wp/wp124-stories.md) and [progress](wp/wp124-progress.md) cover the work.

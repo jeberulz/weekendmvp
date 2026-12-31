@@ -23,11 +23,13 @@ import {
   NEXT_SESSION_CHECKOUT_ENABLED,
   POLICY_ANCHOR,
   POLICY_SECTION_LIVE,
+  SALES_OPEN_AT,
   STARTUP_IDEAS_PAID_HREF,
 } from "@/lib/live/config";
+import { followUpPhase } from "@/lib/live/hub";
 import { livePriceAt } from "@/lib/live/pricing";
-import { buildAlongPhase } from "@/lib/live/schedule";
-import { seatsLine, type SeatsInfo } from "@/lib/live/seats";
+import { buildAlongPhase, type BuildAlongPhase } from "@/lib/live/schedule";
+import { seatsFromSold, seatsLine, type SeatsInfo } from "@/lib/live/seats";
 import { loadSeatsInfo } from "@/lib/live/seats-server";
 import { readLiveClockMs } from "@/lib/live/now";
 import {
@@ -83,7 +85,9 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-function buildAlongSchema(description: string) {
+function buildAlongSchema(description: string, phase: BuildAlongPhase, soldOut: boolean) {
+  const ended = phase === "ended";
+  const availability = ended ? "Discontinued" : soldOut ? "SoldOut" : "InStock";
   return buildGraph(
     personSchema(),
     organizationSchema(),
@@ -110,8 +114,10 @@ function buildAlongSchema(description: string) {
         "@type": "Offer",
         priceCurrency: "USD",
         price: String(BUILD_ALONG.standardUsd),
-        availability: "https://schema.org/InStock",
-        url: `${SITE}/live/build-along#ticket`,
+        ...(phase === "pre_sale"
+          ? { validFrom: new Date(SALES_OPEN_AT).toISOString() }
+          : { availability: `https://schema.org/${availability}` }),
+        url: ended ? `${SITE}/live/build-along` : `${SITE}/live/build-along#ticket`,
       },
     },
   );
@@ -295,10 +301,13 @@ export default async function BuildAlongPage({
   await connection();
   const now = readLiveClockMs();
   const price = livePriceAt(now);
-  const [seats, copy] = await Promise.all([loadSeatsInfo(), getBuildAlongCopy()]);
-  const schema = buildAlongSchema(buildAlongSearchMetadata(copy).description);
   const phase = buildAlongPhase(now);
   const ended = phase === "ended";
+  const [seats, copy] = await Promise.all([
+    ended ? seatsFromSold(null) : loadSeatsInfo(),
+    getBuildAlongCopy(),
+  ]);
+  const schema = buildAlongSchema(buildAlongSearchMetadata(copy).description, phase, seats.soldOut);
   const soldOut = seats.soldOut && !ended && !thanks;
   const preSale = phase === "pre_sale";
   const proof = LIVE_ASSETS.paidProofQuotes;
@@ -309,7 +318,7 @@ export default async function BuildAlongPage({
     </WhenConvexReady>
   ) : null;
 
-  if (thanks) {
+  if (thanks && !ended) {
     return (
       <div className="mx-auto max-w-[720px] px-5 py-16 sm:px-10 sm:py-24">
         {signupRecorder}
@@ -376,6 +385,7 @@ export default async function BuildAlongPage({
   }
 
   if (ended) {
+    const followUp = followUpPhase(now);
     return (
       <div className="mx-auto max-w-[720px] px-5 py-16 sm:px-10 sm:py-24">
         {signupRecorder}
@@ -395,21 +405,21 @@ export default async function BuildAlongPage({
           .
         </p>
         <p className="mt-4 text-[15px] text-home-ink">
-          Next build-along: {NEXT_BUILD_ALONG.label}.
+          {followUp === "upcoming"
+            ? `Next build-along: ${NEXT_BUILD_ALONG.label}.`
+            : followUp === "live"
+              ? "The follow-up workshop is in progress."
+              : "We’ll announce the next build-along in the Weekend MVP newsletter."}
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
-          {NEXT_SESSION_CHECKOUT_ENABLED ? (
+          {followUp === "upcoming" && NEXT_SESSION_CHECKOUT_ENABLED ? (
             <TicketCheckoutButton label="Get my ticket" nextSession variant="primary" />
-          ) : null}
+          ) : (
+            <LiveButton href="/live">See all sessions</LiveButton>
+          )}
           <LiveButton href="/starter-kit" variant="ghost">
             Get the free Starter Kit
           </LiveButton>
-          <Link
-            href={STARTUP_IDEAS_PAID_HREF}
-            className="inline-flex h-[52px] items-center text-sm underline decoration-home-rule underline-offset-4"
-          >
-            Browse free ideas
-          </Link>
         </div>
       </div>
     );
