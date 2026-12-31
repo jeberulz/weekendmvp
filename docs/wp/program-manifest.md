@@ -201,3 +201,16 @@ Freeze the owner-approved scope and exit criteria in docs/plans/idea-engine/publ
 Program/Migration lane. The production member inventory found 231 eligible ideas, 180 complete numeric score sets and 51 incomplete sets. Only one row carried the new editorial method. Two older MDX articles include verbatim score summaries. Legacy manifest inputs and managed revision inputs have different ownership.
 
 Freeze three implementation slices: an evidence assessment and reproducible inventory, a revision-bound reversible catalogue update, and shared reader output. Preserve reviewed editorial ratings. Withhold numeric estimates when evidence cannot support a dimension and show the evidence gap. Gate production waves on read-only inventory, source validation, a representative canary, published-reader agreement, retry and rollback tests. Exclude unreleased and withdrawn ideas. Preserve the article release controls. Run recurring reassessment for eligible changed or due inputs.
+
+## WP126 · Q1 Live registration (31 December 2026)
+
+One coordinated feature branch with isolated story boundaries. The two Claude Starter commits from #407 are applied locally on f669f55e. The remote PR remains John's. The old WP125 waitlist sketch is superseded. John confirmed the free January 23 slot replaces the paid proposal. No production writes, sends, campaign activation or deployments in this work.
+
+| Wave | Boundary | Risk and gate |
+| --- | --- | --- |
+| 0 | Audit, register scope, freeze contracts | Config assumes Luma and a linked idea. Both editor validators encode past offers. Legacy paid checkout is authenticated and November-specific. New jobs must not use the tenant sender. |
+| 1A | Public Live UI, editorial contract, sessions, availability display and confirmation | Preserve HydroTrail. Test exact boundaries, themed rollover, no-open and inaccessible states. |
+| 1B | Guest registration API, Convex schema, private operations, delivery queue | Authoritative transactional counts, replay-safe writes, fail closed without operator open. Isolated concurrency and lifecycle tests. |
+| 1C | Site links, Starter, archives and attribution | Preserved Starter hero and end, consent, no stale event markup. |
+| 2 | Transactional delivery, opt-in Beehiiv segmentation and paid order join | Test doubles only, verified identities and idempotence. No credentials in public output. |
+| 3 | Integration, QA and operating notes | Full quality checks, isolated clock and mobile journeys, reconciliation and rollback. External activation stays separate. |
