@@ -173,3 +173,6 @@ The [stories](wp/wp127-stories.md) and [progress](wp/wp127-progress.md) track fr
 
 ### WP128 · Luma workshop acquisition
 [Stories](wp/wp128-stories.md) and [progress](wp/wp128-progress.md) cover read-only calendar tracking alongside direct signups on the Q1 branch.
+
+### WP130 · Workshop launch readiness
+[Stories](wp/wp130-stories.md) and [progress](wp/wp130-progress.md) cover the live calendar and website setup diagnostics after #418.

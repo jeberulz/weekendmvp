@@ -53,6 +53,8 @@ export type LiveSession = {
   timezone: "Europe/London";
   lumaUrl?: string;
   theme?: WorkshopTheme;
+  /** Public date only. Never grants a seat or supplies a booking revision. */
+  announced?: boolean;
   outcome?: string;
   prerequisites?: string;
   youtubeLiveUrl?: string;
@@ -83,6 +85,8 @@ export type LiveSession = {
 export const LIVE_SESSIONS: readonly LiveSession[] = [
   ...Q1_SESSIONS.map((workshop): LiveSession => ({
     ...workshop,
+    // All eleven Q1 dates are on the host calendar. Later series must opt in.
+    announced: true,
     slug: workshop.id,
     kind: "free",
     timezone: "Europe/London",

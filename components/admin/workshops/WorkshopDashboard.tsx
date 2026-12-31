@@ -32,6 +32,7 @@ import {
   when,
   type Review,
 } from "./controls";
+import { BookingSetup } from "./BookingSetup";
 import { GuestRoster } from "./GuestRoster";
 import { LumaPanel, type LumaOperation } from "./LumaPanel";
 import { SeriesSummary } from "./SeriesSummary";
@@ -154,16 +155,9 @@ export function WorkshopDashboard({ data, manage, refresh, luma }: Props) {
             </a>
           </div>
         </div>
-        {(!data.bookingReady ||
-          !data.beehiivReady ||
-          data.failed.length > 0) && (
+        <BookingSetup data={data} />
+        {(!data.beehiivReady || data.failed.length > 0) && (
           <div>
-            {!data.bookingReady && (
-              <Notice tone="warning">
-                Online registration is unavailable. Finish the booking setup
-                before opening dates.
-              </Notice>
-            )}
             {!data.beehiivReady && (
               <Notice tone="warning">
                 Beehiiv is disconnected. Subscription checks are unavailable.

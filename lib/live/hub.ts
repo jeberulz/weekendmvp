@@ -32,6 +32,8 @@ export type WorkshopCard = {
   prerequisites: string;
 };
 
+export type Announcement = Omit<WorkshopCard, "revision" | "prerequisites">;
+
 export type HubEvent = {
   startAt: number;
   endAt: number;
@@ -75,6 +77,7 @@ export function hubScheduleAt(
   const archive: PastBuild[] = [];
 
   const bookable: WorkshopCard[] = [];
+  const announced: Announcement[] = [];
   const unavailable: Record<
     string,
     "cancelled" | "postponed" | "full" | "closed" | "ended"
@@ -83,9 +86,25 @@ export function hubScheduleAt(
 
   for (const session of sessions) {
     if (session.status) continue;
-    // No booking record means the proposed date has never been confirmed.
     const booking = session.theme ? availability[session.id] : undefined;
-    if (session.theme && !booking) continue;
+    if (booking?.status === "hidden") continue;
+    // Only explicitly announced, future sessions can appear before setup.
+    // Any operator record (including an explicit closure) takes precedence.
+    if (session.theme && !booking) {
+      const startsAt = Date.parse(session.startsAt);
+      if (session.announced && startsAt > now) {
+        announced.push({
+          id: session.id,
+          theme: session.theme,
+          title: session.title,
+          startsAt,
+          endsAt: Date.parse(session.endsAt),
+          outcome: session.outcome ?? session.oneLiner,
+        });
+        nextRefreshAt = Math.min(nextRefreshAt ?? startsAt, startsAt);
+      }
+      continue;
+    }
     if (booking?.status === "cancelled" || booking?.status === "postponed") {
       unavailable[session.id] = booking.status;
       continue;
@@ -166,5 +185,6 @@ export function hubScheduleAt(
   events.sort((a, b) => a.startAt - b.startAt);
   archive.sort((a, b) => b.startAt - a.startAt);
   bookable.sort((a, b) => a.startsAt - b.startsAt);
-  return { events, archive, bookable, unavailable, nextRefreshAt };
+  announced.sort((a, b) => a.startsAt - b.startsAt);
+  return { events, archive, bookable, announced, unavailable, nextRefreshAt };
 }

@@ -49,6 +49,18 @@ afterEach(() => {
 });
 
 describe("Guest Saturday registration", () => {
+  it("returns only unconfigured catalogue IDs for unsigned calendar views", async () => {
+    const { t } = await setup();
+    const read = () => t.query(api.live.freeBooking.announcementIds, {});
+    expect(await read()).toEqual(Q1_SESSIONS.slice(1).map((s) => s.id));
+    await t.mutation(ops.configure, {
+      ...session,
+      sessionId: Q1_SESSIONS[1].id,
+      status: "cancelled",
+    });
+    expect(await read()).toEqual(Q1_SESSIONS.slice(2).map((s) => s.id));
+  });
+
   it("signs the handoff, hides private details, rejects stale or forged writes and closes without a sender", async () => {
     const { t, guests, availability } = await setup();
     const sign = (payload: string) =>

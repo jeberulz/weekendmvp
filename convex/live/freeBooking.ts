@@ -7,6 +7,7 @@ import {
   env,
   internalMutation,
   internalQuery,
+  query,
   type MutationCtx,
   type QueryCtx,
 } from "../_generated/server";
@@ -34,12 +35,19 @@ export function settings(ctx: Pick<QueryCtx, "db">, sessionId: string) {
     .unique();
 }
 
+// Only the authenticated admin overview exposes these flags. Never pass
+// credential values, address fragments or private room URLs to the client.
+export function bookingSetup() {
+  return {
+    signingKey: (env.LIVE_REGISTER_SECRET?.length ?? 0) >= 32,
+    deliveryKey: Boolean(env.LIVE_RESEND_API_KEY?.trim()),
+    sender: Boolean(env.LIVE_RESEND_FROM?.trim()),
+    enabled: env.LIVE_REGISTRATION_ENABLED === "true",
+  };
+}
+
 export function readiness() {
-  return (
-    env.LIVE_REGISTRATION_ENABLED === "true" &&
-    Boolean(env.LIVE_RESEND_API_KEY?.trim() && env.LIVE_RESEND_FROM?.trim()) &&
-    (env.LIVE_REGISTER_SECRET?.length ?? 0) >= 32
-  );
+  return Object.values(bookingSetup()).every(Boolean);
 }
 
 function statusAt(row: Settings, now: number) {
@@ -47,6 +55,20 @@ function statusAt(row: Settings, now: number) {
   if (now >= row.registrationClosesAt || now >= row.endsAt) return "closed";
   return row.confirmed >= row.capacity ? "full" : "open";
 }
+
+// The public calendar can render before signing is configured. A private
+// operator record always supersedes the original announcement, even when
+// the website has lost its key. Expose only already announced catalogue IDs.
+export const announcementIds = query({
+  args: {},
+  returns: v.array(v.string()),
+  handler: async (ctx) => {
+    const ids = await Promise.all(
+      Q1_SESSIONS.map(async ({ id }) => ((await settings(ctx, id)) ? null : id)),
+    );
+    return ids.filter((id): id is string => id !== null);
+  },
+});
 
 // Only public fields cross the handoff. The clock is supplied by a server action.
 export const availability = internalQuery({

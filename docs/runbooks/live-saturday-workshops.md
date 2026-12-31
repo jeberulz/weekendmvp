@@ -8,9 +8,19 @@ The public entry point is `/live`. Visitors can book a single workshop, choose a
 2. For a full rehearsal, use a non-serving Convex deployment and a Next preview pointed to it through `NEXT_PUBLIC_CONVEX_URL`. Leave fixtures unset. Set a separate random server-only `LIVE_REGISTER_SECRET` of at least 32 characters with the same value on both. Keep the registration switch off during deployment.
 3. In Convex configure a verified registration sender in `LIVE_RESEND_FROM` and a dedicated `LIVE_RESEND_API_KEY`. Configure `BEEHIIV_API_KEY` and `BEEHIIV_PUBLICATION_ID` for opt-ins. Next's newsletter variables do not populate Convex. The Beehiiv key needs subscription read/write and automation write access for configured attendance journeys. Use a test publication and controlled addresses when rehearsing.
 4. Review public copy, prerequisites, the actual private room, the capacity and the time registration closes for each date. Use the internal Convex functions below. Keep access links out of the catalogue, environment variables exposed to the browser, analytics and shell history.
-5. Only after the deployment, sender and room are ready, enable `LIVE_REGISTRATION_ENABLED=true` on the intended Convex deployment and open the agreed dates. Without an open date, the hub offers the Starter, newsletter and available archives. Check the registration path before promoting it.
+5. Only after the deployment, sender and room are ready, enable `LIVE_REGISTRATION_ENABLED=true` on the intended Convex deployment and open the agreed dates. An announced date can be visible before registration opens. With no upcoming announcements or open dates, the hub offers the Starter, newsletter and available archives. Check the registration path before promoting it.
 
-The proposal in `lib/live/q1.ts` contains eleven one-hour Saturdays from 16 January through 27 March 2027, at 15:00 London time. Keep the identifier fixed when moving a workshop. The catalogue supplies public copy and initial times. Convex owns approvals, times, seats and revisions. The landing editor cannot open registration.
+The calendar in `lib/live/q1.ts` contains eleven one-hour Saturdays from 16 January through 27 March 2027, at 15:00 London time. Keep the identifier fixed when moving a workshop. The catalogue supplies public copy and initial times. Convex owns approvals, times, seats and revisions. The landing editor cannot open registration.
+
+## When the calendar and dashboard disagree
+
+Open **Admin → Workshops** and expand **Website booking is off**. The checklist reads configuration flags from the serving Convex deployment and verifies a signed availability request from the deployed website. The UI never shows key values. A configured sender means both its settings are present. Verify delivery separately with a controlled inbox before opening any dates.
+
+- **Website connection.** Set the same `LIVE_REGISTER_SECRET` on the correct Vercel environment and Convex deployment. Redeploy the website after a Vercel variable change. A connection failure can also mean the website points at the wrong backend or a deployment is unreachable.
+- **Confirmation emails.** Set the dedicated Resend key and verified From address in Convex. Website access emails and newsletter enrollment operate independently.
+- **Registration switch.** Keep bookings disabled until ready. Switching registration on still requires an operator to open individual dates and supply real guest links. Never copy the host's Luma join link from a calendar invitation.
+
+The eleven announced Q1 dates can appear on `/live` before their first booking configuration. They show **Registration opens soon**, carry no booking action or Event markup, and drop out when the scheduled start arrives. The first open workshop takes priority over announcements. A saved operator record supersedes the announcement, including when a date is saved closed. Availability errors hide announcements until the website can verify them again. The website can read the public announcement IDs without a signing key, even while registration is disabled. Private room details, guest information and booking revisions stay out of that response.
 
 ## Using Admin → Workshops
 

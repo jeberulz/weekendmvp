@@ -55,18 +55,31 @@ async function select({ searchParams }: Props) {
   const workshops = theme
     ? hub.bookable.filter((row) => row.theme === theme)
     : hub.bookable;
-  return { ...hub, theme, workshops };
+  const announced = hub.outage
+    ? []
+    : hub.announced.filter((row) => !theme || row.theme === theme);
+  return {
+    ...hub,
+    theme,
+    workshops,
+    announced,
+    hasOtherDates:
+      hub.bookable.length > workshops.length ||
+      (!hub.outage && hub.announced.length > announced.length),
+  };
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
-  const { copy, workshops, bookable } = await select(props);
+  const { copy, workshops, announced, hasOtherDates } = await select(props);
   const first = workshops[0];
   const title = copy.seoTitle;
   const description = first
     ? `${first.title} · ${workshopTime(first)}. Join John Iseghohi for free. ${first.outcome}`
-    : bookable.length
-      ? "Explore the full Weekend MVP workshop calendar and get the free 5-to-9 Starter."
-      : copy.seoDescription;
+    : announced.length
+      ? `${announced[0].title} · ${workshopTime(announced[0])}. Registration opens soon. ${announced[0].outcome}`
+      : hasOtherDates
+        ? "Explore the full Weekend MVP workshop calendar and get the free 5-to-9 Starter."
+        : copy.seoDescription;
   const image = `${SITE}/image/og-image.png`;
   return {
     title: { absolute: title },
@@ -155,6 +168,8 @@ export default async function LiveHubPage(props: Props) {
     copy,
     theme,
     workshops,
+    announced,
+    hasOtherDates,
     bookable,
     outage,
     archive,
@@ -180,7 +195,8 @@ export default async function LiveHubPage(props: Props) {
         nextRefreshAt={nextRefreshAt}
         outage={outage}
         themeTitle={theme && workshopThemes[theme]}
-        hasOtherDates={bookable.length > workshops.length}
+        announced={announced}
+        hasOtherDates={hasOtherDates}
         hero={copy.hero}
         calendarHeading={copy.upcoming.eyebrow}
         closingHeading={copy.finalCta.title}

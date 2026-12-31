@@ -40,7 +40,7 @@ Select **Dare (draft)** for editorial copy and the existing worked examples. Kee
 
 ## Editing the Live hub
 
-Select **Live hub** for the opening, explanatory copy, host bio, audience lists and FAQs. Keep one of each editorial section. Keep `{sessionTimes}` in the local-time FAQ and `{nextBuildAlongLabel}` in the next-session answer. Code supplies session cards, dates, prices, inventory, links and the confirmed sentence about the host's working hours.
+Select **Live hub** to edit public copy, the host bio, the FAQ and the replay section. The workshop catalogue controls announced dates. **Admin → Workshops** controls registration, rooms and seat limits. An upcoming announcement can appear before registration opens. See the [workshop runbook](live-saturday-workshops.md) for the launch checklist and visibility rules.
 
 ## Editing the free webinar
 

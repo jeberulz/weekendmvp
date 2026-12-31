@@ -199,7 +199,10 @@ describe("Workshop administration", () => {
     vi.stubEnv("LIVE_RESEND_API_KEY", "");
     vi.stubEnv("BEEHIIV_API_KEY", "");
     const unavailable = await read();
-    expect(unavailable).toMatchObject({ bookingReady: false, beehiivReady: false });
+    expect(unavailable).toMatchObject({
+      bookingReady: false, beehiivReady: false,
+      bookingSetup: { signingKey: true, deliveryKey: false, sender: true, enabled: true },
+    });
     expect(unavailable.sessions[0]).toMatchObject({
       status: "postponed",
       guests: [{ registrationId }],

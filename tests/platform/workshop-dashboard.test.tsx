@@ -231,3 +231,33 @@ test("free Luma links, CSV replacement and removal stay separate from booking an
   expect(manage).not.toHaveBeenCalled();
   expect(refresh).not.toHaveBeenCalled();
 });
+
+test("booking setup identifies the missing systems and only shows a warning when action is needed", () => {
+  const data: WorkshopData = {
+    asOf: now, bookingReady: false, beehiivReady: true, failed: [],
+    sessions: [{ ...workshop(23), status: "unconfigured" }],
+    bookingSetup: { signingKey: false, deliveryKey: false, sender: false, enabled: false },
+    websiteConnection: "missing",
+  };
+  const props = { manage: vi.fn(), refresh: vi.fn() };
+  const ui = render(<WorkshopDashboard data={data} {...props} />);
+  const region = screen.getByRole("region", { name: "Website booking setup" });
+  expect(region.textContent).toContain("3 setup steps remaining");
+  expect(region.textContent).toContain("Vercel and Convex");
+  expect(region.textContent).toContain("LIVE_RESEND_API_KEY");
+  expect(region.textContent).toContain("LIVE_RESEND_FROM");
+  expect(region.textContent).toContain("LIVE_REGISTRATION_ENABLED");
+  expect(screen.queryByText(/Online registration is unavailable/)).toBeNull();
+  const configured: WorkshopData = {
+    ...data, websiteConnection: "unverified",
+    bookingSetup: { signingKey: true, deliveryKey: true, sender: true, enabled: true },
+  };
+  ui.rerender(<WorkshopDashboard data={configured} {...props} />);
+  expect(region.textContent).toContain("1 setup step remaining");
+  expect(region.textContent).toContain("couldn’t verify the connection");
+  expect(region.textContent).not.toContain("LIVE_RESEND_API_KEY");
+  ui.rerender(<WorkshopDashboard data={{ ...configured, bookingReady: true, websiteConnection: "connected" }} {...props} />);
+  expect(screen.getByText("Website booking is set up")).toBeTruthy();
+  ui.rerender(<WorkshopDashboard data={{ ...configured, bookingReady: true, websiteConnection: "connected", sessions: [workshop(23)] }} {...props} />);
+  expect(screen.queryByText("Website booking is set up")).toBeNull();
+});

@@ -1,7 +1,7 @@
 import "server-only";
 import { createHmac } from "node:crypto";
 import { headers } from "next/headers";
-import { fetchAction } from "convex/nextjs";
+import { fetchAction, fetchQuery } from "convex/nextjs";
 import { api } from "@/convex/_generated/api";
 import { Q1_SESSIONS } from "./q1";
 
@@ -41,14 +41,44 @@ export function workshopFixture(host: string | null): WorkshopAvailability | nul
   );
 }
 
-export async function readWorkshopAvailability(): Promise<WorkshopAvailability> {
+type ScheduleAvailability = Record<
+  string,
+  WorkshopAvailability[string] | { status: "hidden" }
+>;
+
+export async function readWorkshopAvailability(): Promise<ScheduleAvailability> {
   if (process.env.WMVP_LIVE_FIXTURES === "1") {
     return workshopFixture((await headers()).get("host")) ?? {};
   }
   const key = process.env.LIVE_REGISTER_SECRET;
-  if (!key) return {};
+  if (!key) {
+    if (!process.env.NEXT_PUBLIC_CONVEX_URL) return {};
+    const announced = new Set(await fetchQuery(api.live.freeBooking.announcementIds, {}));
+    const hidden: ScheduleAvailability = {};
+    for (const { id } of Q1_SESSIONS) {
+      if (!announced.has(id)) hidden[id] = { status: "hidden" };
+    }
+    return hidden;
+  }
   if (key.length < 32) throw new Error("Workshop booking not configured");
+  return signedAvailability(key);
+}
+
+function signedAvailability(key: string) {
   return fetchAction(api.live.freeBridge.availability, {
     signature: createHmac("sha256", key).update("availability").digest("base64url"),
   });
+}
+
+// An enabled Convex deployment alone cannot prove that the website can
+// register guests. Exercise the same read-only signature check as /live.
+export async function workshopConnection() {
+  const key = process.env.LIVE_REGISTER_SECRET;
+  if (!key || key.length < 32) return "missing" as const;
+  try {
+    await signedAvailability(key);
+    return "connected" as const;
+  } catch {
+    return "unverified" as const;
+  }
 }

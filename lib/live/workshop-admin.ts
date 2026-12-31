@@ -36,6 +36,13 @@ export type WorkshopData = {
   luma?: import("./luma").LumaReport;
   asOf: number;
   bookingReady: boolean;
+  bookingSetup?: {
+    signingKey: boolean;
+    deliveryKey: boolean;
+    sender: boolean;
+    enabled: boolean;
+  };
+  websiteConnection?: "missing" | "unverified" | "connected";
   beehiivReady: boolean;
   sessions: AdminWorkshop[];
   failed: {
