@@ -3,6 +3,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
 import FreeWebinarPage, { generateMetadata } from "@/app/(marketing)/live/48-hours/page";
+import { workshopHref } from "@/lib/live/workshop-links";
 import { freeFaqItemsVisible, freeWebinarText } from "@/app/(marketing)/live/48-hours/free-data";
 import * as freeWebinarReader from "@/lib/landing/read-free-webinar";
 import { readFreeWebinar, validateFreeWebinar } from "@/lib/landing/read-free-webinar";
@@ -60,20 +61,24 @@ describe.each(cases)("free webinar %s", (_name, clock, fallback, configured) => 
             return;
           }
           // The archived page keeps the lesson, replaces the registration FAQ and links back to the series.
-          expect(view.jsonLd).toEqual(baseline.jsonLd);
+          expect(view.jsonLd[0]).not.toMatch(/EventScheduled|EducationEvent/);
+          expect(JSON.parse(view.jsonLd[0])["@graph"]).toEqual(
+            JSON.parse(baseline.jsonLd[0])["@graph"].filter((node: { "@type": string }) => node["@type"] !== "EducationEvent"),
+          );
+          expect((await generateMetadata()).title).toEqual({ absolute: "HydroTrail session archive | Weekend MVP Live" });
           expect(view.sections.slice(1, -1)).toEqual(baseline.sections.slice(1, -1));
           expect(view.sections.at(-1)?.links).toEqual([
             [expect.stringMatching(/^mailto:/), "Email John"],
-            ["/live", "Back to Weekend MVP Live"],
+            [workshopHref("hydrotrail-archive", "end"), "Back to Weekend MVP Live"],
           ]);
           if (_name === "replay") {
-            expect(view.sections[0].links.map(([href]) => href)).toEqual(["/starter-kit", "/live"]);
+            expect(view.sections[0].links.map(([href]) => href)).toEqual(["/starter-kit", workshopHref("hydrotrail-archive", "calendar")]);
             expect(view.sections[0].text).not.toMatch(/14 Nov|Browse free ideas/);
           } else {
             expect(view.sections[0].text).toContain(hasLinks ? "An edited replay is on YouTube" : "An edited replay is coming");
             expect(view.sections[0].links.map(([href]) => href)).toEqual([
               ...(hasLinks ? ["https://www.youtube.com/watch?v=fixtureReplay"] : []),
-              "/live", "/starter-kit",
+              workshopHref("hydrotrail-archive", "calendar"), "/starter-kit",
             ]);
           }
         },
@@ -117,6 +122,7 @@ test("renders the current open-webinar copy and its registration destination", a
 });
 
 test("the published search metadata preserves the event title and description", async () => {
+  runtime.clock = FREE_WEBINAR.startAt - 1;
   const event = JSON.parse(open.jsonLd[0])["@graph"].find((node: { "@type": string }) => node["@type"] === "EducationEvent");
   await withPublishedLanding(readFreeWebinar,
     (copy) => vi.spyOn(freeWebinarReader, "readFreeWebinar").mockResolvedValue(copy),
@@ -132,6 +138,7 @@ test("the published search metadata preserves the event title and description", 
 
 test("edited metadata keeps the configured webinar facts", async () => {
   const copy = await readFreeWebinar();
+  runtime.clock = FREE_WEBINAR.startAt - 1;
   const title = `Workshop replay | ${FREE_WEBINAR.title}`;
   const description = "A 60-minute session on Sat 31 Oct 2026, 16:00 GMT, with a 7-day replay.";
   const spy = vi.spyOn(freeWebinarReader, "readFreeWebinar").mockResolvedValue(validateFreeWebinar({

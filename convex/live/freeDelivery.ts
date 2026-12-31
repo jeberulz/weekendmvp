@@ -1,0 +1,254 @@
+"use node";
+
+import { workshopCalendarFile } from "../../lib/live/calendar";
+
+type Message =
+  | "confirmation"
+  | "reminder24"
+  | "reminder1"
+  | "update"
+  | "cancel"
+  | "replay";
+type Lifecycle = "registered" | "attended" | "no-show" | "cancelled";
+type WorkshopDetails = {
+  sessionId: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  revision: number;
+  joinUrl: string;
+};
+export type WorkshopDelivery = WorkshopDetails & {
+  kind: Message | Lifecycle;
+  idempotencyKey: string;
+  registrationId: string;
+  theme: string;
+  generatedAt: number;
+  email: string;
+  firstName?: string;
+  timeZone?: string;
+  additionalSessions?: WorkshopDetails[];
+  replayUrl?: string;
+  postponed?: boolean;
+  marketing: boolean;
+};
+
+export type WorkshopDeliveryConfig = {
+  resendKey?: string;
+  from?: string;
+  beehiivKey?: string;
+  publicationId?: string;
+  automations?: string;
+};
+
+const subjects = {
+  confirmation: "You're registered",
+  reminder24: "Tomorrow",
+  reminder1: "Starting in one hour",
+  update: "Workshop details updated",
+  cancel: "Workshop booking cancelled",
+  replay: "Your workshop replay",
+};
+
+function httpsOnly(url?: string) {
+  if (!url || new URL(url).protocol !== "https:")
+    throw new Error("Missing workshop access");
+  return url;
+}
+
+function workshopTimes(session: WorkshopDetails, local?: string) {
+  const range = (timeZone: string) =>
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      dateStyle: "full",
+      timeStyle: "short",
+    }).formatRange(new Date(session.startsAt), new Date(session.endsAt));
+  const uk = `${range("Europe/London")} UK time`;
+  if (!local || local === "Europe/London") return uk;
+  try {
+    return `${uk}\n${range(local)} (${local})`;
+  } catch {
+    // The sending runtime can have an older time-zone database than the form.
+    return uk;
+  }
+}
+
+function workshopMail(w: WorkshopDelivery, kind: Message, from: string) {
+  const sessions =
+    kind === "confirmation" ? [w, ...(w.additionalSessions ?? [])] : [w];
+  sessions.sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+  const multiple = sessions.length > 1;
+  const schedule = sessions
+    .map((session) => {
+      const summary = `${session.title}\n${workshopTimes(session, w.timeZone)}`;
+      return kind === "cancel" || kind === "replay"
+        ? summary
+        : `${summary}\nJoin the workshop\n${httpsOnly(session.joinUrl)}`;
+    })
+    .join("\n\n");
+  const postponed = kind === "cancel" && w.postponed;
+  const cancellation = postponed
+    ? "The previous date is cancelled. We’ll email you when a replacement date is confirmed."
+    : "Your booking has been cancelled. We’ve stopped reminders for this workshop.";
+  const details =
+    kind === "cancel"
+      ? cancellation
+      : kind === "replay"
+        ? `Watch the replay\n${httpsOnly(w.replayUrl)}`
+        : `Bring your project idea, or follow along with John's example. If a replay is available, we’ll email you the link.`;
+  const note = multiple
+    ? "You can add all these dates to your calendar with the attached file.\n\n"
+    : "";
+  const mail = {
+    from,
+    to: [w.email],
+    subject: multiple
+      ? `You're registered for ${sessions.length} free Saturday workshops`
+      : `${postponed ? "Workshop postponed" : subjects[kind]} | ${w.title}`,
+    text: `Hi${w.firstName ? " " + w.firstName : ""},\n\n${note}${schedule}\n\n${details}\n\nJohn\nWeekend MVP`,
+  };
+  if (kind === "replay" || kind === "reminder1" || kind === "reminder24")
+    return mail;
+  const organizer = from.match(/<([^>]+)>$/)?.[1] ?? from;
+  const calendar = workshopCalendarFile(
+    sessions.map((session) => ({
+      ...session,
+      generatedAt: w.generatedAt,
+      invitation: multiple
+        ? undefined
+        : { organizer, attendee: w.email, cancel: kind === "cancel" },
+    })),
+    organizer,
+  );
+  const method = kind === "cancel" ? "CANCEL" : "REQUEST";
+  return {
+    ...mail,
+    attachments: [
+      {
+        filename: "weekend-mvp.ics",
+        content: btoa(
+          String.fromCharCode(...new TextEncoder().encode(calendar)),
+        ),
+        content_type: `text/calendar; charset=utf-8${multiple ? "" : "; method=" + method}`,
+      },
+    ],
+  };
+}
+
+type Subscriber = { id: string; status: string };
+async function readSubscriber(response: Response): Promise<Subscriber> {
+  if (!response.ok) throw new Error("Beehiiv subscription unavailable");
+  const data = (await response.json())?.data;
+  if (typeof data?.id !== "string" || typeof data?.status !== "string") {
+    throw new Error("Missing subscriber state");
+  }
+  return data;
+}
+
+// Each API-triggered journey is scoped to one session and one attendance
+// segment. A later workshop cannot overwrite a subscriber's earlier booking.
+async function syncBeehiiv(
+  w: WorkshopDelivery,
+  kind: Lifecycle,
+  config: WorkshopDeliveryConfig,
+  transport: typeof fetch,
+) {
+  if (!w.marketing) return;
+  if (!config.beehiivKey || !config.publicationId)
+    throw new Error("Missing Beehiiv settings");
+  const base = `https://api.beehiiv.com/v2/publications/${encodeURIComponent(config.publicationId)}`;
+  const request = (path: string, payload?: object) =>
+    transport(base + path, {
+      method: payload ? "POST" : "GET",
+      headers: {
+        Authorization: `Bearer ${config.beehiivKey}`,
+        "Content-Type": "application/json",
+      },
+      body: payload ? JSON.stringify(payload) : undefined,
+      signal: AbortSignal.timeout(10000),
+    });
+  const lookup = () =>
+    request("/subscriptions/by_email/" + encodeURIComponent(w.email));
+  let response = await lookup();
+  if (response.status === 404) {
+    // Only the initial, affirmative registration may create a subscriber.
+    if (kind !== "registered") return;
+    response = await request("/subscriptions", {
+      email: w.email,
+      reactivate_existing: false,
+      // A preselected preference is only a request for verification. Wait
+      // for Beehiiv to confirm the address before applying any audience tags.
+      double_opt_override: "on",
+      send_welcome_email: false,
+      utm_source: "weekendmvp",
+      utm_medium: "website",
+      utm_campaign: w.sessionId,
+    });
+    if (response.status === 409) response = await lookup();
+  }
+  const subscriber = await readSubscriber(response);
+  if (subscriber.status === "pending" || subscriber.status === "validating") {
+    throw new Error("Awaiting subscriber confirmation");
+  }
+  if (subscriber.status !== "active") return;
+  // Only registration can trigger the once-per-reader welcome. The other
+  // tags are historical so someone can attend one date and miss another.
+  const tags = [
+    ...(kind === "registered" ? ["wmvp-live"] : []),
+    ...(kind === "attended" || kind === "no-show" ? [`wmvp-live-${kind}`] : []),
+    `wmvp-theme-${w.theme}`,
+    `wmvp-${w.sessionId}-${kind}`,
+  ];
+  const tagged = await request(
+    `/subscriptions/${encodeURIComponent(subscriber.id)}/tags`,
+    { tags },
+  );
+  if (!tagged.ok) throw new Error("Workshop tag update failed");
+
+  if (!(kind === "attended" || kind === "no-show") || !config.automations)
+    return;
+  const journeys = JSON.parse(config.automations);
+  const automation = journeys?.[w.sessionId]?.[kind];
+  if (!automation) return;
+  if (typeof automation !== "string" || !/^aut_[a-f0-9-]+$/i.test(automation)) {
+    throw new Error("Invalid workshop automation");
+  }
+  // Limited enrolment on the provider is required, including for a lost response.
+  const enrolled = await request(`/automations/${automation}/journeys`, {
+    subscription_id: subscriber.id,
+    trigger_data: {
+      workshop_session_id: w.sessionId,
+      workshop_theme: w.theme,
+      attendance: kind,
+    },
+  });
+  if (!enrolled.ok) throw new Error("Workshop journey unavailable");
+}
+
+export async function deliverWorkshop(
+  w: WorkshopDelivery,
+  config: WorkshopDeliveryConfig,
+  transport: typeof fetch = fetch,
+): Promise<void> {
+  // Never propagate provider responses or request URLs (including email) to job logs.
+  try {
+    if (!Object.hasOwn(subjects, w.kind)) {
+      return await syncBeehiiv(w, w.kind as Lifecycle, config, transport);
+    }
+    if (!config.resendKey || !config.from) throw new Error("Missing sender");
+    const sent = await transport("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${config.resendKey}`,
+        "Content-Type": "application/json",
+        "Idempotency-Key": `wmvp-live-${w.idempotencyKey}`,
+      },
+      signal: AbortSignal.timeout(12000),
+      body: JSON.stringify(workshopMail(w, w.kind as Message, config.from)),
+    });
+    if (!sent.ok || typeof (await sent.json())?.id !== "string")
+      throw new Error("Send failed");
+  } catch {
+    throw new Error("Workshop delivery could not be verified");
+  }
+}

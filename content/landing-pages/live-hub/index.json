@@ -1,139 +1,54 @@
 {
-  "seoTitle": "Weekend MVP Live — free webinar & build-along",
-  "seoDescription": "Watch John build a first screen in a free webinar or build your own MVP in a two-hour Zoom workshop. Find upcoming dates, past builds and replay details.",
+  "seoTitle": "Weekend MVP Live · Free Saturday workshops",
+  "seoDescription": "Explore Weekend MVP replays, start the free 5-to-9 Starter and hear about upcoming Saturday workshops with John Iseghohi.",
   "hero": {
-    "eyebrow": "Saturdays with John Iseghohi",
-    "title": "Weekend MVP",
-    "accent": "Live",
-    "intro": "Watch me turn an idea into a first screen in a free webinar, or build your own MVP with me in a paid, two-hour Zoom workshop.",
-    "paragraphs": [
-      "I announce new dates in the Weekend MVP newsletter."
-    ]
+    "eyebrow": "Free Saturday workshops with John Iseghohi",
+    "title": "Build something this weekend.",
+    "intro": "Get the free 5-to-9 Starter. Five short emails will help you choose an idea, test it with real people and plan a first version around your day job.",
+    "exercise": "Watch one workflow live, try it with a worksheet and bring your questions. Leave with a plan for Sunday."
   },
   "upcoming": {
-    "eyebrow": "Live schedule"
+    "eyebrow": "More free Saturday workshops"
   },
   "sections": [
     {
-      "discriminant": "pastSessions",
-      "value": {
-        "eyebrow": "Past builds",
-        "emptyMessage": "Nothing here yet…"
-      }
-    },
-    {
-      "discriminant": "howTheyFit",
-      "value": {
-        "eyebrow": "How it works",
-        "title": "Watch first, or",
-        "accent": "build with me.",
-        "paragraphs": [
-          "You can join either session on its own. No coding experience needed."
-        ],
-        "free": "Watch me test an idea and build the first screen on YouTube. Leave with a plan for your own weekend.",
-        "paid": "Bring your own idea to Zoom. We’ll cut the scope, build side by side and work through your questions.",
-        "weekend": {
-          "title": "On your own",
-          "body": "Use the free Starter Kit to plan a small build and share a working demo by Sunday."
-        }
-      }
-    },
-    {
-      "discriminant": "replays",
-      "value": {
-        "title": "Can't make it live?",
-        "free": {
-          "label": "Free webinar",
-          "title": "Replay for {replayDays} days",
-          "body": "Register for the webinar to receive the replay by email. We’ll link the public edit here when it’s ready."
-        },
-        "paid": {
-          "label": "Build-along",
-          "title": "Yours to keep",
-          "body": "Your ticket includes the replay, and it doesn't expire."
-        },
-        "note": "You can watch the live webinar on YouTube without registering."
-      }
-    },
-    {
-      "discriminant": "forNotFor",
-      "value": {
-        "forYou": {
-          "title": "For you if",
-          "items": [
-            "You have a day job and an idea you keep putting off.",
-            "You want to turn a mockup into something people can try."
-          ]
-        },
-        "notForYou": {
-          "title": "Not for you if",
-          "items": [
-            "You want a full coding course or a long-term coaching programme."
-          ]
-        }
-      }
-    },
-    {
       "discriminant": "host",
       "value": {
-        "body": "I started it to close the gap between “I have an idea” and “here's a live URL”."
+        "body": "I’ll show you how I narrow an idea down to one thing you can put in front of a real person by Sunday."
       }
     },
     {
-      "discriminant": "freeRightNow",
+      "discriminant": "pastSessions",
       "value": {
-        "eyebrow": "Free right now",
-        "title": "Build something",
-        "accent": "this weekend.",
-        "body": "The Starter Kit opens straight away. To browse the idea library and its build prompts, sign in or create a free account."
+        "eyebrow": "Past builds and replays"
       }
     },
     {
       "discriminant": "faq",
       "value": {
-        "title": "Questions",
+        "title": "Before you join",
         "items": [
           {
-            "discriminant": "answer",
-            "value": {
-              "question": "Do I need to register for the free webinar?",
-              "answer": "Not to watch live. Registering gets you reminders and the replay for {replayDays} days."
-            }
+            "question": "Is it free?",
+            "answer": "Yes. The entire workshop is free, including the demo, worksheet and Q&A."
           },
           {
-            "discriminant": "answer",
-            "value": {
-              "question": "Do I have to do the free one before the paid one?",
-              "answer": "No. You can join the workshop directly. Bring one idea you’d like to make smaller and try out."
-            }
+            "question": "What time is it for me?",
+            "answer": "Your local date and time appear under the UK time. Your calendar invite also shows the hour in your time zone."
           },
           {
-            "discriminant": "timezones",
-            "value": {
-              "question": "When are the sessions?",
-              "answer": "{sessionTimes} Each listing also shows the time in your time zone."
-            }
+            "question": "What if I can’t make it?",
+            "answer": "Check your confirmation for replay details, or choose another date from the calendar."
           },
           {
-            "discriminant": "answer",
-            "value": {
-              "question": "Do I need to code?",
-              "answer": "No. Every session uses AI tools and copy-paste prompts. Knowing some code helps, but you don't need it."
-            }
-          },
-          {
-            "discriminant": "nextSession",
-            "value": {
-              "question": "When is the next build-along?",
-              "answer": "The next build-along is {nextBuildAlongLabel}. I share new dates in the newsletter."
-            }
+            "question": "Do I need to know how to code?",
+            "answer": "You can follow the demo and worksheet without coding. Check the workshop details for any tools you’ll need to build along."
           }
         ]
       }
     }
   ],
   "finalCta": {
-    "title": "Join the next",
-    "accent": "session."
+    "title": "Make time for your idea."
   }
 }

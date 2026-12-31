@@ -187,3 +187,7 @@ Append-only owner/orchestrator decisions for questions not settled by project do
 For WP107, the owner approved immediate Beehiiv activation after an explicit newsletter opt-in at signup on 28 November 2026. This supersedes the separate Beehiiv confirmation for that flow. Historical held accounts do not inherit consent. Suppressed contacts remain suppressed.
 
 **31 December 2026 · WP126.** John confirmed all eleven Q1 workshops are free, including January 23. The new funnel has no checkout, offer tracking, buyer segmentation or sales follow-up. Existing historic orders and access remain separate.
+
+**31 December 2026 · WP126 dates.** John requested a date checklist and Select all open workshops. One submission can book multiple independent seats. Count people separately from registrations.
+
+**31 December 2026 · WP126 newsletter.** John requested a checked default and no provider name in the form. Confirmation by email activates a new subscription. A cleared choice skips newsletter sync and workshop access remains independent.

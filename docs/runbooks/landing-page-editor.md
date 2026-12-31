@@ -18,7 +18,7 @@ Run `npm run audit:guide -- --slug=5-to-9-builder` to validate the same content 
 
 ## Editing the 5-to-9 Starter
 
-Open **5-to-9 Starter** to edit the opening, four middle sections and final signup copy. The opening and final signup have fixed placements. Keep one of each middle section and keep the Day 1–5 copy aligned with the existing email sequence. Use the `{buildAlongPrice}` token in the Build-Along link labels. The live price, idea count, checkout link and both Beehiiv form destinations come from code.
+Open **5-to-9 Starter** to edit the opening, four middle sections and final signup copy. The opening and final signup have fixed placements. Keep one of each middle section and keep the Day 1–5 copy aligned with the existing email sequence. Use evergreen free workshop calendar labels with no pricing. The two calendar destinations, idea count and both Beehiiv form destinations come from code.
 
 ## Editing the Starter Kit
 

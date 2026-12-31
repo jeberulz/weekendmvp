@@ -49,6 +49,8 @@ export function sessionPhase(session: LiveSession, nowMs: number): SessionPhase 
 /** Next scheduled free session that is still upcoming or live (not draft/cancelled). */
 export function nextUpcomingSession(nowMs: number): LiveSession | null {
   const candidates = LIVE_SESSIONS.filter((s) => {
+    // Native dates require the operator availability snapshot in hubScheduleAt.
+    if (s.theme) return false;
     const phase = sessionPhase(s, nowMs);
     return phase === "upcoming" || phase === "live";
   }).sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
@@ -58,6 +60,8 @@ export function nextUpcomingSession(nowMs: number): LiveSession | null {
 /** Past + replay-pending sessions, newest first (hub archive). */
 export function pastSessions(nowMs: number): LiveSession[] {
   return LIVE_SESSIONS.filter((s) => {
+    // Native dates require the operator availability snapshot in hubScheduleAt.
+    if (s.theme) return false;
     const phase = sessionPhase(s, nowMs);
     return phase === "past" || phase === "replay-pending";
   }).sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt));

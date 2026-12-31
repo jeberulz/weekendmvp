@@ -30,16 +30,14 @@ describe("host evenings confirmed", () => {
   });
 });
 
-test("Build-Along metadata and event schema use the standard price after early-bird", async () => {
+test("ended Build-Along keeps ticket support without advertising seats or prices", async () => {
   const metadata = await generateMetadata();
-  expect(metadata.description).toContain(`$${BUILD_ALONG.standardUsd}`);
+  expect(metadata.description).toContain("has ended");
+  expect(metadata.description).not.toContain(`$${BUILD_ALONG.standardUsd}`);
   expect(metadata.description).not.toContain(`$${BUILD_ALONG.earlyBirdUsd}`);
+  expect(metadata.alternates?.canonical).toBe("/live/build-along");
 
   const html = renderToStaticMarkup(await BuildAlongPage({ searchParams: Promise.resolve({}) }));
-  const jsonLd = html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1] ?? "";
-  expect(JSON.parse(jsonLd)["@graph"]).toContainEqual(expect.objectContaining({
-    "@type": "EducationEvent",
-    description: metadata.description,
-    offers: expect.objectContaining({ price: String(BUILD_ALONG.standardUsd) }),
-  }));
+  expect(html).toContain("mailto:");
+  expect(html).not.toMatch(/EducationEvent|EventScheduled|InStock|Discontinued/);
 });
