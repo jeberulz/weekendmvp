@@ -8,7 +8,7 @@ Work Package on `codex/wp124-evergreen-live`, registered in [Project Strategy](.
 - [x] WP124-S2 · Update the public hub
   - Scope covers `app/(marketing)/live`, the Live hub copy and reader, shared live presentation components, and hub tests.
   - Keep the CMS sections editable. Align the opening, schedule, FAQ, metadata and closing links. Show the HydroTrail plan and actual replay status. Provide the newsletter frequency and open Starter Kit. Verify the rendered states, keyboard access and responsive widths.
-- [ ] WP124-S3 · Align the two destinations and verify
+- [x] WP124-S3 · Align the two destinations and verify
   - Scope covers the webinar and workshop pages, their live copy, checkout navigation, related page tests and these notes.
   - Keep the archive useful without registration promises or expired workshop dates. Preserve ticket support, attribution and the existing sales flow. Verify detail links, checks and a local signed-out visit.
 

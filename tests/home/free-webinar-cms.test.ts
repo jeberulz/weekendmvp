@@ -52,7 +52,31 @@ describe.each(cases)("free webinar %s", (_name, clock, fallback, configured) => 
     try {
       await withPublishedLanding(readFreeWebinar,
         (copy) => vi.spyOn(freeWebinarReader, "readFreeWebinar").mockResolvedValue(copy),
-        async () => expect(inspect(renderToStaticMarkup(await FreeWebinarPage()))).toEqual(hasLinks ? configured : fallback),
+        async () => {
+          const view = inspect(renderToStaticMarkup(await FreeWebinarPage()));
+          const baseline = hasLinks ? configured : fallback;
+          if (_name === "open" || _name === "live") {
+            expect(view).toEqual(baseline);
+            return;
+          }
+          // The archived page keeps the lesson, replaces the registration FAQ and links back to the series.
+          expect(view.jsonLd).toEqual(baseline.jsonLd);
+          expect(view.sections.slice(1, -1)).toEqual(baseline.sections.slice(1, -1));
+          expect(view.sections.at(-1)?.links).toEqual([
+            [expect.stringMatching(/^mailto:/), "Email John"],
+            ["/live", "Back to Weekend MVP Live"],
+          ]);
+          if (_name === "replay") {
+            expect(view.sections[0].links.map(([href]) => href)).toEqual(["/starter-kit", "/live"]);
+            expect(view.sections[0].text).not.toMatch(/14 Nov|Browse free ideas/);
+          } else {
+            expect(view.sections[0].text).toContain(hasLinks ? "An edited replay is on YouTube" : "An edited replay is coming");
+            expect(view.sections[0].links.map(([href]) => href)).toEqual([
+              ...(hasLinks ? ["https://www.youtube.com/watch?v=fixtureReplay"] : []),
+              "/live", "/starter-kit",
+            ]);
+          }
+        },
       );
     } finally {
       vi.unstubAllEnvs();
@@ -130,4 +154,12 @@ test("edited metadata keeps the configured webinar facts", async () => {
   }
   expect(() => validateFreeWebinar({ ...copy, seoTitle: "A made-up session title" })).toThrow("{eventTitle}");
   expect(() => validateFreeWebinar({ ...copy, seoDescription: copy.seoDescription + " {sessionStart}" })).toThrow("{sessionStart}");
+});
+
+test("the HydroTrail outline has no registration promises after the replay window", async () => {
+  runtime.clock = FREE_WEBINAR.replayEndsAt;
+  const { sections } = inspect(renderToStaticMarkup(await FreeWebinarPage()));
+  expect(sections[0].text).toContain("HydroTrail session outline");
+  expect(sections.map(s => s.text).join(" ")).not.toMatch(/Register on Luma|Save my free seat/);
+  expect((await generateMetadata()).description).not.toContain("Register for reminders");
 });

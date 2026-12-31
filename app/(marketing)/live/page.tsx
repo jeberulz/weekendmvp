@@ -159,7 +159,7 @@ function SessionCard({ card }: { card: SessionCardData }) {
           {card.detail}
         </p>
       </div>
-      <div className="col-span-full flex flex-col items-center gap-3 border-t border-home-rule pt-4 lg:col-span-1 lg:border-0 lg:pt-0">
+      <div className="col-span-full flex flex-col items-center gap-3 border-t border-home-rule pt-4 max-lg:[&>a]:w-full lg:col-span-1 lg:border-0 lg:pt-0">
         <p className="text-center text-sm font-semibold text-home-sage-ink">
           {card.status}
         </p>
