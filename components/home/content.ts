@@ -1,3 +1,4 @@
+import { starterHref } from "@/lib/live/workshop-links";
 import seed from "@/content/landing-pages/home/index.json";
 import type { HomeCopy } from "@/lib/landing/read-home";
 
@@ -7,7 +8,7 @@ const START_HERE_DESTINATIONS = [
   { key: "dmarc", href: "/ideas/dmarc-monitor-agencies-small-business" },
   { key: "prompts", href: "/ideas/prompt-regression-tests-indie-ai-builders" },
   { key: "kit", href: "/starter-kit" },
-  { key: "starter", href: "/5-to-9-starter" },
+  { key: "starter", href: starterHref("home", "home-weekend") },
   { key: "builder", href: "/guides/5-to-9-builder" },
   { key: "audience", href: "/ideas-for/non-technical" },
 ] as const;

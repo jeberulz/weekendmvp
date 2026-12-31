@@ -7,17 +7,10 @@ import { BeehiivSubscribeForm } from "@/components/forms/BeehiivSubscribeForm";
 import { Container, Em, Eyebrow } from "@/components/home/ui";
 import { GUIDE_AUTOMATION_ID } from "@/lib/beehiiv-client";
 import type { StarterBlock, StarterEntry } from "@/lib/landing/read-starter";
-import { formatPrice } from "@/lib/guides/offer-live";
-import { BUILD_ALONG } from "@/lib/live/config";
+import { workshopHref } from "@/lib/live/workshop-links";
 import { cn } from "@/lib/utils";
 
 import styles from "./starter.module.css";
-
-export const BUILD_ALONG_PRICE = formatPrice(BUILD_ALONG.standardUsd);
-
-function formatBuildAlongLabel(label: string) {
-  return label.replace("{buildAlongPrice}", BUILD_ALONG_PRICE);
-}
 
 function IntroTitle({ title, emphasis }: { title: string; emphasis: string }) {
   return <>{`${title} `}<Em>{emphasis}</Em></>;
@@ -157,7 +150,7 @@ export function FiveDays({ copy }: { copy: StarterBlock<"fiveDays"> }) {
           </ol>
           <p className={cn(BODY, "mt-6")}>
             {copy.followUp}{" "}
-            <Link href="/live/build-along" className={LINK}>{formatBuildAlongLabel(copy.buildAlongLabel)}</Link>.
+            <Link href={workshopHref("starter", "starter-next-step")} className={LINK}>{copy.calendarLabel}</Link>.
           </p>
         </div>
       </Container>
@@ -237,11 +230,11 @@ export function WhoItIsFor({ copy }: { copy: StarterBlock<"whoItIsFor"> }) {
 function FaqAnswer({ item }: { item: StarterBlock<"faq">["questions"][number] }) {
   if (item.discriminant === "plain") return item.value.answer;
 
-  const { intro, buildAlongLabel, continuation, guideLabel } = item.value;
+  const { intro, calendarLabel, continuation, guideLabel } = item.value;
   return (
     <>
       {intro}{" "}
-      <Link href="/live/build-along" className={LINK}>{formatBuildAlongLabel(buildAlongLabel)}</Link>{continuation}{" "}
+      <Link href={workshopHref("starter", "starter-faq")} className={LINK}>{calendarLabel}</Link>{continuation}{" "}
       <Link href="/guides/5-to-9-builder" className={LINK}>{guideLabel}</Link>.
     </>
   );

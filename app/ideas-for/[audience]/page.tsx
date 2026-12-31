@@ -42,7 +42,7 @@ import {
 } from "@/components/hubs/hub-data";
 import { IdeaBrowser } from "@/components/public/IdeaBrowser";
 import { LinkTabs } from "@/components/public/LinkTabs";
-import { LiveBanner } from "@/components/live/LiveBanner";
+import { starterHref, workshopHref } from "@/lib/live/workshop-links";
 import { PageHeader } from "@/components/public/PageHeader";
 import { PublicShell } from "@/components/public/PublicShell";
 import { InkBand, KeepBrowsing, SectionHeading } from "@/components/public/Sections";
@@ -915,7 +915,11 @@ async function CachedAudienceHub({ slug }: { slug: string }) {
       />
 
       {slug === "non-technical" ? (
-        <LiveBanner src="ideas-non-technical" />
+        <Container className="pt-6">
+          <Link href={workshopHref("ideas-non-technical", "builder-choice", "builder-choice")} className="font-medium text-home-orange-ink underline underline-offset-4">
+            Join the free clinic and choose an AI app builder
+          </Link>
+        </Container>
       ) : null}
 
       <LinkTabs
@@ -991,7 +995,7 @@ async function CachedAudienceHub({ slug }: { slug: string }) {
       ) : null}
 
       {/* Resources */}
-      {resources.length > 0 ? (
+      {resources.length > 0 || slug === "solo-founders" ? (
         <section aria-labelledby="resources-heading" className="py-14 lg:py-20">
           <Container className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2 lg:gap-14">
             <h2
@@ -1001,6 +1005,16 @@ async function CachedAudienceHub({ slug }: { slug: string }) {
               Resources for <Em>{page.name}</Em>
             </h2>
             <ul className="border-t border-home-ink">
+              {slug === "solo-founders" && (
+                <li className="border-b border-home-rule py-5 leading-relaxed text-home-ink-2">
+                  Building around a day job? Weekend MVP’s five daily emails help you pick and test one idea.
+                  John’s free Saturday workshop turns that idea into a weekend plan.
+                  <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 font-medium text-home-orange-ink">
+                    <Link className="underline underline-offset-4" href={starterHref("ideas-solo-founders", "solo-ideas-program")}>Get the free 5-to-9 Starter</Link>
+                    <Link className="underline underline-offset-4" href={workshopHref("ideas-solo-founders", "solo-ideas-workshop", "idea-to-mvp")}>See the next Idea to MVP workshop</Link>
+                  </div>
+                </li>
+              )}
               {resources.map((resource) => (
                 <li key={resource.url} className="border-b border-home-rule">
                   <NavExternalLink

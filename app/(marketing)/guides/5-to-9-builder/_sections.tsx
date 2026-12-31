@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
 
+import { starterHref, workshopHref } from "@/lib/live/workshop-links";
 import { Eyebrow } from "@/components/home/ui";
 
 import {
@@ -40,6 +41,12 @@ export function GuideOpening({ guide }: { guide: BuilderGuide }) {
         <li><span>Not</span> “build an app in a weekend”</li>
       </ul>
       <PullQuote>Your 9-to-5 pays the bills. Your 5-to-9 builds the future.</PullQuote>
+      <p>
+        Unlocking this guide also starts the <Link href={starterHref("builder-guide", "builder-guide-program")}>free 5-to-9 Starter</Link>.
+        You’ll get one short exercise a day for five days to help you test a side business.
+        For live help turning that test into a weekend build plan, join John Iseghohi at Weekend MVP.{" "}
+        <Link href={workshopHref("builder-guide", "builder-guide-workshop", "idea-to-mvp")}>See the next Idea to MVP workshop</Link>.
+      </p>
       <SharedHonestCatch deck={deck} section="The Shift" />
     </GuideSection>
   );

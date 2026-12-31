@@ -36,6 +36,7 @@ import { previewTemplateValidator } from "./platform/preview/renderSpec";
 import { workspaceTables } from "./schema/workspace";
 import { aiTables } from "./schema/ai";
 import { growthTables } from "./schema/growth";
+import { freeWorkshopTables } from "./live/freeTables";
 import { feedbackTables } from "./feedback/tables";
 import { notificationTables } from "./notifications/tables";
 import {
@@ -68,6 +69,7 @@ export default defineSchema({
   ...workspaceTables,
   ...aiTables,
   ...growthTables,
+  ...freeWorkshopTables,
   ...feedbackTables,
   // WP120: the member notifications inbox. Additive.
   ...notificationTables,

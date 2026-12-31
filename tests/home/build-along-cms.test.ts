@@ -3,6 +3,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import BuildAlongPage, { generateMetadata } from "@/app/(live-checkout)/live/build-along/page";
+import { workshopHref } from "@/lib/live/workshop-links";
 import { buildAlongText } from "@/app/(live-checkout)/live/build-along/paid-data";
 import * as buildAlongReader from "@/lib/landing/read-build-along";
 import { readBuildAlong, validateBuildAlong } from "@/lib/landing/read-build-along";
@@ -60,10 +61,12 @@ test.each([
       const graph = JSON.parse(expected.jsonLd[0])["@graph"];
       const event = graph.find((item: { "@type": string }) => item["@type"] === "EducationEvent");
       if (state === "ended") {
-        expect(view.sections.slice(0, 3)).toEqual(ended.sections.slice(0, 3));
-        expect(view.sections[3].links.map(([href]) => href)).toEqual(["/live", "/starter-kit"]);
-        event.offers.availability = "https://schema.org/Discontinued";
-        event.offers.url = "https://www.weekendmvp.app/live/build-along";
+        expect(view.sections.slice(0, 2)).toEqual(ended.sections.slice(0, 2));
+        expect(view.sections[2].text).toContain("free Saturday workshops");
+        expect(view.sections[3].buttons).toEqual([]);
+        expect(view.sections[3].links.map(([href]) => href)).toEqual([workshopHref("build-along-archive", "calendar"), "/starter-kit"]);
+        graph.splice(graph.indexOf(event), 1);
+        expect(view.jsonLd[0]).not.toMatch(/EventScheduled|EducationEvent|InStock/);
       } else {
         expect(view.sections).toEqual(expected.sections);
         if (state === "pre-sale") {
@@ -102,6 +105,7 @@ test("requires checkout tokens and rejects price literals in the editable copy",
 });
 
 test("the frozen search copy preserves the published Build-Along metadata", async () => {
+  runtime.clock = SALES_OPEN_AT - 1;
   const event = JSON.parse(preSale.jsonLd[0])["@graph"].find((node: { "@type": string }) => node["@type"] === "EducationEvent");
   await withPublishedLanding(readBuildAlong,
     (copy) => vi.spyOn(buildAlongReader, "readBuildAlong").mockResolvedValue(copy),
@@ -118,6 +122,7 @@ test("the frozen search copy preserves the published Build-Along metadata", asyn
 
 test("edited Build-Along search copy preserves price and seat configuration", async () => {
   const copy = await readBuildAlong();
+  runtime.clock = SALES_OPEN_AT;
   const title = `Workshop notes | ${BUILD_ALONG.title}`;
   const description = `A 2-hour session on Zoom. Sat 14 Nov 2026, 15:00 GMT. $${BUILD_ALONG.standardUsd} for one of ${SEATS_TOTAL} seats.`;
   const spy = vi.spyOn(buildAlongReader, "readBuildAlong").mockResolvedValue(validateBuildAlong({
@@ -151,6 +156,6 @@ test.each(["", "1"])("the last announced date expires even with an old confirmat
   const view = await renderPage(new Date(NEXT_BUILD_ALONG.endAt).toISOString(), 1, thanks);
   expect(view.body.textContent).toContain("This build-along has ended");
   expect(view.body.textContent).not.toMatch(/5 Dec|See you Sat|InStock/);
-  expect(view.querySelector('a[href="/live"]')).toBeTruthy();
+  expect(view.querySelector('a[href^="/live?utm_source=build-along-archive"]')).toBeTruthy();
   expect(view.querySelector("button")).toBeNull();
 });

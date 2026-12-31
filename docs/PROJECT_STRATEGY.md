@@ -164,3 +164,12 @@ The catalogue migration preserves reviewed editorial ratings and evaluates publi
 ### WP124 · Evergreen Weekend MVP Live
 
 `codex/wp124-evergreen-live` makes the public events hub follow actual session availability and keeps past builds useful between dates. [Stories](wp/wp124-stories.md) and [progress](wp/wp124-progress.md) cover the work.
+
+### WP126 · Saturday workshop registration
+Branch `codex/wp126-q1-live`. [Stories](wp/wp126-stories.md) and [progress](wp/wp126-progress.md) track the evergreen free calendar and consent-aware Beehiiv workflow.
+
+### WP127 · Workshop administration
+The [stories](wp/wp127-stories.md) and [progress](wp/wp127-progress.md) track free workshop management and Beehiiv reporting on `codex/wp126-q1-live`.
+
+### WP128 · Luma workshop acquisition
+[Stories](wp/wp128-stories.md) and [progress](wp/wp128-progress.md) cover read-only calendar tracking alongside direct signups on the Q1 branch.

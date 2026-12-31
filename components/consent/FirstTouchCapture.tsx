@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { campaignParams, isExcludedLandingPath, sanitizeFirstTouch, type FirstTouch } from "@/lib/signup-attribution";
 import { isTenantHost } from "@/lib/tenant-host";
+import { captureWorkshopAttribution } from "@/lib/live/workshop-attrib";
 import { useConsent } from "./ConsentProvider";
 
 export const FIRST_TOUCH_KEY = "wmvp:first-touch";
@@ -26,6 +27,7 @@ export async function readFirstTouch(): Promise<FirstTouch | undefined> {
 export function FirstTouchCapture() {
   const { consent, hasAnalyticsConsent } = useConsent();
   const pathname = usePathname();
+  useEffect(() => captureWorkshopAttribution(consent, hasAnalyticsConsent), [consent, hasAnalyticsConsent, pathname]);
   useEffect(() => {
     void withFirstTouchLock(() => {
       if (consent === false || !hasAnalyticsConsent()) {

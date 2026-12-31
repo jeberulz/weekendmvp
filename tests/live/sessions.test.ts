@@ -191,7 +191,7 @@ describe("Demand SEO formulas", () => {
   });
 
   test("hub series keywords and title", () => {
-    expect(LIVE_HUB_SEO.title).toContain("Every Two Weeks");
+    expect(LIVE_HUB_SEO.title).toContain("Free Saturday workshops");
     expect(LIVE_HUB_SEO.keywords).toContain("build app live");
   });
 

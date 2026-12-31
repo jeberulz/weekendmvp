@@ -1,3 +1,5 @@
+import type { readWorkshopAvailability } from "./availability";
+import type { WorkshopTheme } from "./q1";
 import {
   BUILD_ALONG,
   FREE_WEBINAR,
@@ -17,6 +19,18 @@ export function followUpPhase(now: number) {
   if (now < NEXT_BUILD_ALONG.endAt) return "live";
   return "ended";
 }
+
+type Availability = Awaited<ReturnType<typeof readWorkshopAvailability>>;
+export type WorkshopCard = {
+  id: string;
+  theme: WorkshopTheme;
+  revision: number;
+  startsAt: number;
+  endsAt: number;
+  title: string;
+  outcome: string;
+  prerequisites: string;
+};
 
 export type HubEvent = {
   startAt: number;
@@ -55,14 +69,59 @@ export function hubScheduleAt(
   now: number,
   urls = liveUrls(),
   sessions = listLiveSessions(),
+  availability: Availability = {},
 ) {
   const events: HubEvent[] = [];
   const archive: PastBuild[] = [];
 
+  const bookable: WorkshopCard[] = [];
+  const unavailable: Record<
+    string,
+    "cancelled" | "postponed" | "full" | "closed" | "ended"
+  > = {};
+  let nextRefreshAt: number | null = null;
+
   for (const session of sessions) {
-    if (session.status) continue; // Draft, postponed and cancelled sessions are never advertised.
-    const startAt = Date.parse(session.startsAt);
-    const endAt = Date.parse(session.endsAt);
+    if (session.status) continue;
+    // No booking record means the proposed date has never been confirmed.
+    const booking = session.theme ? availability[session.id] : undefined;
+    if (session.theme && !booking) continue;
+    if (booking?.status === "cancelled" || booking?.status === "postponed") {
+      unavailable[session.id] = booking.status;
+      continue;
+    }
+    const startAt = booking?.startsAt ?? Date.parse(session.startsAt);
+    const endAt = booking?.endsAt ?? Date.parse(session.endsAt);
+    if (booking && session.theme) {
+      const cutoff = Math.min(booking.registrationClosesAt, endAt);
+      for (const instant of [cutoff, startAt, endAt]) {
+        if (
+          instant > now &&
+          (nextRefreshAt === null || instant < nextRefreshAt)
+        ) {
+          nextRefreshAt = instant;
+        }
+      }
+      if (booking.status === "open" && now < cutoff) {
+        bookable.push({
+          id: session.id,
+          theme: session.theme,
+          title: session.title,
+          startsAt: startAt,
+          endsAt: endAt,
+          revision: booking.revision,
+          outcome: session.outcome ?? session.oneLiner,
+          prerequisites: session.prerequisites ?? "",
+        });
+      } else {
+        unavailable[session.id] =
+          now >= endAt
+            ? "ended"
+            : booking.status === "full" && now < cutoff
+              ? "full"
+              : "closed";
+      }
+    }
     const featured = session.id === FREE_WEBINAR.sessionId;
     if (now >= endAt) {
       const registrantsOnly = featured && freeWebinarPhase(now) === "replay";
@@ -106,5 +165,6 @@ export function hubScheduleAt(
 
   events.sort((a, b) => a.startAt - b.startAt);
   archive.sort((a, b) => b.startAt - a.startAt);
-  return { events, archive };
+  bookable.sort((a, b) => a.startsAt - b.startsAt);
+  return { events, archive, bookable, unavailable, nextRefreshAt };
 }
