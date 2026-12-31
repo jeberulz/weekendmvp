@@ -132,7 +132,7 @@ export function WorkshopBooking({
   const [refused, setRefused] = useState<DateIssue[]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem>();
-  const [newsletter, setNewsletter] = useState(false);
+  const [newsletter, setNewsletter] = useState(true);
   const [guest, setGuest] = useState({ email: "", firstName: "" });
   const current = calendar.find((row) => row.id === detail?.id);
   const direct = bookable.find((row) => row.id === detail?.id);

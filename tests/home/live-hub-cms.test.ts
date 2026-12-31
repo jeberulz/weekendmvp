@@ -164,9 +164,9 @@ test("all eleven standalone pages match the advertised date, schedule, URL and o
       expect(doc.body.textContent).toContain(text);
     expect(
       doc.querySelector("form input[name=marketing]")?.hasAttribute("checked"),
-    ).toBe(false);
+    ).toBe(true);
     expect(doc.querySelector("form button[type=submit]")?.textContent).toBe(
-      "Register free",
+      "Register free and subscribe",
     );
     expect(doc.querySelector("form")?.textContent).not.toMatch(
       /paid|offers|checkout|beehiiv/i,
@@ -299,6 +299,7 @@ test("a closed date stays selected until explicitly removed, retaining guest det
   const email = ui.getByLabelText("Email address");
   fireEvent.focus(email);
   fireEvent.change(email, { target: { value: "guest@example.com" } });
+  fireEvent.click(ui.getByLabelText(/Send me the Weekend MVP newsletter/));
   runtime.seats[Q1_SESSIONS[2].id].status = "full";
   ui.rerender(await Workshop(props));
   expect(ui.getByRole("alert").textContent).toContain("full");
@@ -374,7 +375,7 @@ test("themed signups include all 11 dates, allow clearing, and submit one reques
   );
   toggleAll();
   review();
-  fireEvent.click(ui.getByLabelText(/Send me the Weekend MVP newsletter/));
+  expect(ui.getByRole("checkbox", { checked: true })).toBeTruthy();
   expect(
     ui.container.querySelector("button[type=submit]")?.textContent,
   ).toContain("and subscribe");
@@ -557,7 +558,7 @@ test("saving a room keeps the new time visible without a booking option", async 
   expect((await render()).text).not.toContain("17 January");
 });
 
-test("a direct registration only books its exact date and the default skips email marketing", async () => {
+test("a direct registration books only its exact date and skips marketing when unchecked", async () => {
   vi.stubGlobal("requestAnimationFrame", vi.fn());
   const post = vi
     .fn()
@@ -568,6 +569,7 @@ test("a direct registration only books its exact date and the default skips emai
   fireEvent.change(ui.getByLabelText("Email address"), {
     target: { value: "guest@example.test" },
   });
+  fireEvent.click(ui.getByRole("checkbox", { checked: true }));
   fireEvent.click(ui.getByRole("button", { name: "Register free" }));
   await ui.findByRole("status");
   expect(post).toHaveBeenCalledTimes(1);
