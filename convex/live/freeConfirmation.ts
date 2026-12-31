@@ -2,6 +2,10 @@
 
 import artwork from "./confirmation-images.json";
 import { Q1_SESSIONS } from "../../lib/live/q1";
+import {
+  workshopNotice,
+  type NoticeKind,
+} from "../../lib/live/workshop-notices";
 
 type Session = {
   startsAt: string;
@@ -9,7 +13,7 @@ type Session = {
   title: string;
   agendaTitle?: string;
   joinUrl: string;
-  times: { local?: string };
+  times: { uk: string; local?: string };
 };
 
 const ink = "#1a1814";
@@ -39,7 +43,7 @@ function darkStyles(prefix = "") {
       ".sheet,.mast,.hero,.intro,.headline,.copy,.day,.month,.topic,.join",
       "color:#fbf5ed!important",
     ],
-    [".hero em,.eyebrow,.when", "color:#ffad70!important"],
+    [".hero em,.eyebrow,.when,.manage", "color:#ffad70!important"],
     [".slot,.local", "color:#d6c9b9!important"],
     [".feature", "background:#292520!important;border-color:#786550!important"],
     [".month", "background:#42362b!important"],
@@ -148,33 +152,18 @@ function schedule(others: ReturnType<typeof row>[]) {
   </td></tr>`;
 }
 
-// The delivery adapter has sorted and checked the HTTPS links. Use nested
-// presentation tables and inline styles so the email works without the CSS block.
-export function confirmationEmail(sessions: Session[], firstName?: string, manage?: string) {
-  const [first, ...others] = sessions.map(row);
-  const multiple = others.length > 0;
-  const saturday = [first, ...others].every(
-    (item) => item.weekday === "Saturday",
-  );
-  const what = saturday ? "Saturday workshop" : "workshop";
-  const count = sessions.length;
-  const all = count === Q1_SESSIONS.length ? "all " : "";
-  const save =
-    count === 1
-      ? "Save the date"
-      : count === 2
-        ? "Save both dates"
-        : `Save all ${count} dates`;
-  const intro = multiple
-    ? `You’re booked for ${all}${count} ${what}s.`
-    : `Your free ${what} is confirmed.`;
-  const name = firstName?.trim();
+function emailFrame(
+  status: string,
+  preview: string,
+  body: string,
+  confirmed = false,
+) {
   const html = `<!doctype html><html lang="en"><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="x-apple-disable-message-reformatting">
   <meta name="color-scheme" content="light dark">
   <meta name="supported-color-schemes" content="light dark">
-  <title>Weekend MVP · Booking confirmed</title>
+  <title>Weekend MVP · ${escape(status)}</title>
   <style>
     @media screen and (max-width:480px) {
       .page {padding:0 14px 16px!important}
@@ -201,17 +190,62 @@ export function confirmationEmail(sessions: Session[], firstName?: string, manag
   </style>
   <style>${darkStyles("[data-ogsc] ")}</style></head>
   <body class="canvas" style="margin:0;padding:0;background:#ffffff;color:${ink};font:16px/1.4 ${sans}">
-  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${intro} ${first.date} · ${first.time}. Your calendar file is attached.</div>
+  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${escape(preview)}</div>
   <!--[if mso]><table role="presentation" width="600" align="center"><tr><td><![endif]-->
   <table class="sheet" role="presentation" border="0" cellpadding="0" cellspacing="0" align="center" width="100%" bgcolor="${paper}" style="max-width:600px;margin:auto;background:${paper};color:${ink};table-layout:fixed">
   <tr><td class="page" style="padding:0 24px 22px">
     ${table}
     <tr><td class="divider" style="padding:22px 0;border-bottom:1px solid #cbb89d">
       ${table}<tr><td class="brand" width="36%">${image("logo", 190, "Weekend MVP")}</td>
-      <td align="right" class="mast" style="font:600 16px/1.3 ${sans};color:${ink}">
-        <span style="display:inline-block;vertical-align:middle;${backing("#d4dfc6")};border-radius:50%;padding:4px;line-height:1">${image("check", 16)}</span>&nbsp; Booking confirmed
+      <td align="right" class="mast" style="font:600 ${confirmed ? 16 : 14}px/1.3 ${sans};color:${ink}">
+        ${confirmed ? `<span style="display:inline-block;vertical-align:middle;${backing("#d4dfc6")};border-radius:50%;padding:4px;line-height:1">${image("check", 16)}</span>&nbsp; ` : ""}${escape(status)}
       </td></tr></table>
     </td></tr>
+    ${body}
+    </table>
+  </td></tr></table>
+  <!--[if mso]></td></tr></table><![endif]-->
+  </body></html>`;
+
+  // Inline MIME parts let Convex send the artwork without a file system or a
+  // request to the website. The calendar remains the sole downloadable file.
+  const images = (Object.keys(artwork) as ImageName[])
+    .filter((name) => html.includes(`src="cid:wmvp-${name}"`))
+    .map((name) => ({
+      filename: name === "portrait" ? "john.jpg" : name + ".png",
+      content_type: name === "portrait" ? "image/jpeg" : "image/png",
+      content_id: "wmvp-" + name,
+      content: artwork[name],
+    }));
+  return { html, images };
+}
+
+// The delivery adapter has sorted and checked the HTTPS links. Use nested
+// presentation tables and inline styles so the email works without the CSS block.
+export function confirmationEmail(
+  sessions: Session[],
+  firstName?: string,
+  manage?: string,
+) {
+  const [first, ...others] = sessions.map(row);
+  const multiple = others.length > 0;
+  const saturday = [first, ...others].every(
+    (item) => item.weekday === "Saturday",
+  );
+  const what = saturday ? "Saturday workshop" : "workshop";
+  const count = sessions.length;
+  const all = count === Q1_SESSIONS.length ? "all " : "";
+  const save =
+    count === 1
+      ? "Save the date"
+      : count === 2
+        ? "Save both dates"
+        : `Save all ${count} dates`;
+  const intro = multiple
+    ? `You’re booked for ${all}${count} ${what}s.`
+    : `Your free ${what} is confirmed.`;
+  const name = firstName?.trim();
+  const body = `
     <tr><td style="padding:24px 0">
       ${table}<tr><td width="51%" style="overflow-wrap:anywhere;word-break:break-word">
         <h1 class="hero" style="margin:0;font:700 38px/1.1 ${serif};letter-spacing:-1.8px;color:${ink}">You’re in${name ? `, <em style="color:${accent};font-weight:400">${escape(name)}.</em>` : "."}</h1>
@@ -250,30 +284,123 @@ export function confirmationEmail(sessions: Session[], firstName?: string, manag
       </td></tr></table>
     </td></tr>
     ${schedule(others)}
-    ${manage ? `<tr><td style="border-top:1px solid ${rule};padding:18px 0;font:15px/1.5 ${sans}">
-      <a href="${escape(manage)}" style="font-weight:700;color:${accent}">My workshops →</a><br>
+    ${
+      manage
+        ? `<tr><td style="border-top:1px solid ${rule};padding:18px 0;font:15px/1.5 ${sans}">
+      <a class="manage" href="${escape(manage)}" style="font-weight:700;color:${accent}">My workshops →</a><br>
       View your dates, prepare or cancel a seat. Keep this link private.
-    </td></tr>` : ""}
-    </table>
-  </td></tr></table>
-  <!--[if mso]></td></tr></table><![endif]-->
-  </body></html>`;
-
-  // Inline MIME parts let Convex send the artwork without a file system or a
-  // request to the website. The calendar remains the sole downloadable file.
-  const images = (Object.keys(artwork) as ImageName[])
-    .filter((name) => name !== "join" || multiple)
-    .map((name) => ({
-      filename: name === "portrait" ? "john.jpg" : name + ".png",
-      content_type: name === "portrait" ? "image/jpeg" : "image/png",
-      content_id: "wmvp-" + name,
-      content: artwork[name],
-    }));
+    </td></tr>`
+        : ""
+    }
+`;
   return {
-    html,
-    images,
+    ...emailFrame(
+      "Booking confirmed",
+      `${intro} ${first.date} · ${first.time}. Your calendar file is attached.`,
+      body,
+      true,
+    ),
     seriesSubject: multiple
       ? `You're registered for ${count} free ${what}s`
       : undefined,
+  };
+}
+
+// Pass only the appropriate, validated destination into the single-date template.
+// A withdrawn invitation carries neither a room nor a private schedule link.
+type NoticeAccess =
+  | { kind: "cancel" | "postponed" }
+  | {
+      kind: Exclude<NoticeKind, "cancel" | "postponed">;
+      url: string;
+      manage?: string;
+    };
+
+export function noticeEmail(
+  session: Session,
+  access: NoticeAccess,
+  firstName?: string,
+) {
+  const item = row(session);
+  const startTime = clock
+    .format(new Date(session.startsAt))
+    .replace(/:00\b/, "")
+    .replace(/\s+/g, " ");
+  const copy = workshopNotice(access.kind, startTime + " UK time", firstName);
+  const action = "url" in access ? access : undefined;
+  const button =
+    access.kind === "replay" ? "Watch the replay" : "Join the workshop";
+  const footer = "View your dates or manage a booking. Keep this link private.";
+  const title = `<h1 class="hero" style="margin:0;font:700 38px/1.08 ${serif};letter-spacing:-1.4px;color:${ink}">${copy.heading} <em style="font-weight:400;color:${accent}">${copy.emphasis}</em></h1>`;
+  const tip = copy.tip
+    ? `
+    <tr><td style="padding-top:16px">
+      <div class="${action ? "save" : "divider"}" style="${action ? "border-radius:10px;background:#dfe7d4;padding:15px" : "border-top:1px solid " + rule + ";padding-top:16px"}">
+        ${table}<tr><td width="28" style="padding-right:14px">${image("calendar", 28)}</td>
+        <td class="copy" style="padding-left:14px;border-left:1px solid #93a483;font:16px/1.4 ${sans};color:${ink}">
+          <strong style="display:block;font:700 20px/1.2 ${serif};margin-bottom:4px">${copy.tip[0]}</strong>${copy.tip[1]}
+        </td></tr></table>
+      </div>
+    </td></tr>`
+    : "";
+  const body = `
+    <tr><td style="padding:20px 0 12px">
+      ${action ? `${table}<tr><td width="55%" style="overflow-wrap:anywhere">${title}</td><td width="45%">${image("sketch", 248)}</td></tr></table>` : title}
+    </td></tr>
+    <tr><td class="intro" style="padding:0 0 18px;font:17px/1.43 ${sans};overflow-wrap:anywhere;color:${ink}">${escape(copy.intro)}</td></tr>
+    <tr><td class="feature" bgcolor="#fffaf4" style="background:#fffaf4;border:1px solid #cdb79a;border-radius:14px;padding:19px">
+      ${table}<tr><td class="tile" valign="top" width="20%" style="padding-right:18px">
+        <div class="date" style="border:1px solid #ceb699;border-radius:10px;text-align:center">
+          <div class="month" style="font:700 18px/1.1 ${serif};text-transform:uppercase;background:#f6ead7;border-radius:10px 10px 0 0;padding:7px 0">${item.month}</div>
+          <div class="day" style="font:700 46px/1.18 ${serif};padding-bottom:3px">${item.day}</div>
+        </div>
+      </td><td class="details" valign="top" style="border-left:1px solid ${rule};padding-left:18px">
+        <div class="${action ? "eyebrow" : "slot"}" style="${label};font-size:12px;${action ? "" : "color:#5c5144"}">${copy.caption}</div>
+        <h2 class="headline" style="${heading};font-size:26px;margin:6px 0 9px;letter-spacing:-.65px">${item.title}</h2>
+        <div class="copy" style="font:16px/1.44 ${sans};overflow-wrap:anywhere">${item.date}<br>${item.time}</div>
+        ${item.local ? `<div class="local" style="font:15px/1.44 ${sans};overflow-wrap:anywhere;color:#5c5144">${item.local}</div>` : ""}
+      </td></tr></table>
+      ${
+        action
+          ? `${table}<tr><td style="padding-top:17px">
+        <a class="button" href="${escape(action.url)}" style="display:block;text-align:center;background:${accent};border-radius:30px;padding:13px;font:700 17px/1.3 ${sans};color:#fff;text-decoration:none">${button}&nbsp; ${image("arrow", 18, "", "inline-block")}</a>
+      </td></tr></table>`
+          : ""
+      }
+    </td></tr>
+    ${tip}
+    <tr><td style="padding:22px 0${action?.manage ? "" : " 0"}">
+      ${table}<tr><td width="17%" valign="middle">
+        <img src="cid:wmvp-portrait" width="88" alt="John Iseghohi" style="display:block;width:100%;max-width:88px;height:auto;border-radius:10px">
+      </td><td class="note" valign="middle" style="padding-left:18px">
+        <div class="copy" style="font:17px/1.4 ${sans}">${copy.signOff}</div>
+        <div class="sign" style="margin-top:4px">${image("signature", 104, "John")}</div>
+      </td></tr></table>
+    </td></tr>
+    ${
+      action?.manage
+        ? `<tr><td class="divider" style="border-top:1px solid ${rule};padding:15px 0 0;font:14px/1.45 ${sans}">
+      <a class="manage" href="${escape(action.manage)}" style="font-weight:700;font-size:16px;color:${accent}">My workshops →</a><br>
+      <span class="local" style="color:#5c5144">${footer}</span>
+    </td></tr>`
+        : ""
+    }`;
+  const text = [
+    copy.intro,
+    [copy.caption, session.title, session.times.uk, session.times.local]
+      .filter(Boolean)
+      .join("\n"),
+    action && button + "\n" + action.url,
+    copy.tip?.join("\n"),
+    copy.signOff + "\nJohn Iseghohi\nWeekend MVP",
+    action?.manage &&
+      "My workshops (private link)\n" + action.manage + "\n" + footer,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return {
+    ...emailFrame(copy.label, copy.preview, body),
+    subject: copy.subject + " | " + session.title,
+    text,
   };
 }

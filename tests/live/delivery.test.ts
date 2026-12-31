@@ -65,10 +65,14 @@ describe("Workshop delivery", () => {
       );
       expect(ics).not.toContain(input.joinUrl);
       expect(mail.text.includes(input.joinUrl)).toBe(kind !== "cancel");
-      if (kind !== "confirmation") {
-        expect(mail.html).toBeUndefined();
-        expect(mail.attachments).toHaveLength(1);
-      }
+      expect(mail.html.includes(input.joinUrl)).toBe(kind !== "cancel");
+      expect(
+        mail.attachments
+          .slice(1)
+          .every((part: { content_id: string }) =>
+            part.content_id.startsWith("wmvp-"),
+          ),
+      ).toBe(true);
     }
     const ics = workshopCalendar({
       ...input,
@@ -269,10 +273,157 @@ describe("Workshop delivery", () => {
       Array(3).fill("https://api.resend.com/emails"),
     );
     for (const [, opts] of send.mock.calls) {
-      expect(JSON.parse(String(opts?.body)).html).toBeUndefined();
+      const mail = JSON.parse(String(opts?.body));
+      expect(load(mail.html)("a.button")).toHaveLength(1);
+      expect(
+        mail.attachments.some((part: { filename: string }) =>
+          part.filename.endsWith(".ics"),
+        ),
+      ).toBe(false);
     }
     expect(String(send.mock.calls[2][1]?.body)).toContain("/replay");
     expect(String(send.mock.calls[2][1]?.body)).not.toContain(input.joinUrl);
+  });
+
+  it.each([
+    ["reminder24", false, "See you tomorrow.", "Join the workshop"],
+    ["reminder1", false, "We start soon.", "Join the workshop"],
+    ["replay", false, "Your replay is ready.", "Watch the replay"],
+    ["update", false, "A change to your booking.", "Join the workshop"],
+    ["cancel", true, "We need a new date.", ""],
+    ["cancel", false, "Your booking is cancelled.", ""],
+  ] as const)(
+    "renders %s (postponed=%s) in both formats with only eligible links",
+    async (kind, postponed, heading, button) => {
+      const send = provider();
+      const replayUrl = "https://example.test/recording?id=1&guest=2";
+      const firstName = 'Sam <img src="oops" onerror="bad()">';
+      const title = "A <test> & a demo";
+      await deliverWorkshop(
+        {
+          ...input,
+          kind,
+          postponed,
+          firstName,
+          title,
+          replayUrl,
+          timeZone: "Pacific/Auckland",
+        },
+        { ...config, accessKey: "workshop-guest-link-signing-test-value" },
+        send,
+      );
+      expect(send).toHaveBeenCalledTimes(1);
+      const mail = JSON.parse(String(send.mock.calls[0][1]?.body));
+      const $ = load(mail.html);
+      expect($("head style").text()).toContain("[data-ogsc] .sheet");
+      expect($("[onerror],script")).toHaveLength(0);
+      const sources = new Set(
+        $("img")
+          .toArray()
+          .map((img) => $(img).attr("src")),
+      );
+      expect(sources.has("cid:wmvp-sketch")).toBe(kind !== "cancel");
+      expect(sources.has("cid:wmvp-calendar")).toBe(kind !== "reminder1");
+      expect(sources.has("cid:wmvp-check")).toBe(false);
+      const calendar = kind === "cancel" || kind === "update";
+      if (calendar) {
+        const ics = atob(mail.attachments[0].content);
+        expect(ics).toContain(
+          kind === "cancel" ? "METHOD:CANCEL" : "METHOD:REQUEST",
+        );
+        expect(ics).not.toMatch(/room|recording|api\/live\/my/);
+      }
+      for (const part of mail.attachments.slice(calendar ? 1 : 0)) {
+        expect(sources.delete("cid:" + part.content_id)).toBe(true);
+        expect(atob(part.content).length).toBeGreaterThan(0);
+      }
+      expect(sources.size).toBe(0);
+      $("img,style").remove();
+      expect($("h1").text()).toBe(heading);
+      expect($("h2").text()).toBe(title);
+      expect($(".button").text().trim()).toBe(button);
+      for (const body of [mail.text, $("body").text()]) {
+        expect(body).toContain(firstName);
+        expect(body).toContain("Sunday, 17 January");
+        expect(body).toContain("Pacific/Auckland");
+      }
+      if (kind === "cancel") {
+        expect($("a")).toHaveLength(0);
+        expect(mail.text).not.toMatch(/https?:/);
+        expect(mail.text.includes("still reserved")).toBe(postponed);
+        return;
+      }
+      const link = kind === "replay" ? replayUrl : input.joinUrl;
+      expect($("a")).toHaveLength(2);
+      expect($(".button").attr("href")).toBe(link);
+      expect(mail.text).toContain(link);
+      expect(mail.text + mail.html).not.toContain(
+        kind === "replay" ? input.joinUrl : "/recording",
+      );
+      const manage = $(".manage").attr("href")!;
+      expect(manage).toContain("/api/live/my/access#");
+      expect(mail.text).toContain(manage);
+    },
+  );
+
+  it("keeps same-day times compact and labels a different local date at midnight", async () => {
+    const send = provider();
+    for (const timeZone of ["America/New_York", "Asia/Singapore"]) {
+      await deliverWorkshop(
+        { ...input, kind: "reminder24", timeZone },
+        config,
+        send,
+      );
+    }
+    const [ny, singapore] = send.mock.calls.map(([, init]) =>
+      JSON.parse(String(init?.body)),
+    );
+    expect(ny.subject).toContain("Tomorrow at 3 pm UK time");
+    expect(load(ny.html)(".local").first().text()).toBe("10–11 am in New York");
+    expect(ny.text).toContain("10–11 am in New York");
+    expect(singapore.text).toContain("Sunday, 17 January");
+    expect(load(singapore.html)(".feature").text()).toContain("Asia/Singapore");
+  });
+
+  it("rejects an unsafe destination before sending either format", async () => {
+    const send = provider();
+    for (const kind of ["reminder1", "update", "replay"] as const) {
+      await expect(
+        deliverWorkshop(
+          {
+            ...input,
+            kind,
+            joinUrl: "javascript:void(0)",
+            replayUrl: "http://example.test/private",
+          },
+          config,
+          send,
+        ),
+      ).rejects.toThrow("Workshop delivery could not be verified");
+    }
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("uses the revised UK start in summer and falls back safely without local time or name", async () => {
+    const send = provider();
+    await deliverWorkshop(
+      {
+        ...input,
+        kind: "reminder24",
+        startsAt: "2027-04-04T16:30:00Z",
+        endsAt: "2027-04-04T17:30:00Z",
+        timeZone: "Unknown/Zone",
+      },
+      config,
+      send,
+    );
+    const mail = JSON.parse(String(send.mock.calls[0][1]?.body));
+    expect(mail.subject).toContain("Tomorrow at 5:30 pm UK time");
+    expect(mail.text).toContain("Bring an idea");
+    expect(mail.html).not.toMatch(/Unknown\/Zone|undefined|api\/live\/my/);
+    const $ = load(mail.html);
+    expect($(".feature").text()).toContain("5:30–6:30 pm UK time");
+    expect($(".feature").text()).toContain("Sunday, 4 April 2027");
   });
 
   it("sends no marketing without consent, and never reactivates or recreates an unsubscribed reader", async () => {

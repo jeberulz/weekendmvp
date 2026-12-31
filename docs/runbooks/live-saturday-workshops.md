@@ -101,7 +101,17 @@ Resend delivers one booking email covering all new dates. It contains private li
 
 The HTML confirmation features the earliest booking, followed by instructions for importing `weekend-mvp.ics` and a note from John. Other selected dates each have a separate Join link. The compact titles come from `agendaTitle` in `lib/live/q1.ts`. The server-only template in `convex/live/freeConfirmation.ts` embeds artwork from `convex/live/confirmation-images.json` as inline parts. The links remain readable with images blocked. The message also includes a plain-text copy.
 
-When checking appearance, look for the wordmark, signature, calendar icon and Join links on both light and dark backgrounds. The template offers a dark palette to clients that accept it and keeps the light styles inline. [Gmail may adjust the colors itself](https://developers.google.com/workspace/gmail/design/css#dark_theme), so check readability in the recipient’s app when investigating a report.
+The two reminders, update, replay, postponement and cancellation share the confirmation's email layout. Edit the wording in `lib/live/workshop-notices.ts`. The HTML and plain text use the same copy. The mobile layout shows UK time and a shorter local time when the whole session falls on the same date for the guest. Check the full local date for a guest in another calendar day.
+
+| Message | Private links | Calendar file |
+| --- | --- | --- |
+| 24-hour and one-hour reminders | Join and My workshops | None |
+| Changed time or room | Latest Join link and My workshops | Updated invitation |
+| Replay | Recording and My workshops | None |
+| Postponed | None. The seat stays reserved. | Withdraw the previous invitation |
+| Booking cancelled | None. Reminders stop for this seat. | Withdraw the invitation |
+
+When checking appearance, look for the wordmark, signature and relevant links on both light and dark backgrounds. Each message embeds only the artwork it uses. The template offers a dark palette to clients that accept it and keeps the light styles inline. [Gmail may adjust the colors itself](https://developers.google.com/workspace/gmail/design/css#dark_theme), so check readability in the recipient’s app when investigating a report.
 
 For a design test, send a single `[TEST]` message to the agreed inbox with public calendar links and unique test calendar IDs. Do this outside the registration queue. Verify the actual number of links and events on receipt. For several dates, import the attachment into a disposable calendar only if needed. Importing the test file creates independent events.
 
