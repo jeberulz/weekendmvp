@@ -111,6 +111,7 @@ import type * as ideaFacets from "../ideaFacets.js";
 import type * as ideaRequests from "../ideaRequests.js";
 import type * as ideas from "../ideas.js";
 import type * as live_freeAdmin from "../live/freeAdmin.js";
+import type * as live_freeAnalytics from "../live/freeAnalytics.js";
 import type * as live_freeBooking from "../live/freeBooking.js";
 import type * as live_freeBridge from "../live/freeBridge.js";
 import type * as live_freeConfirmation from "../live/freeConfirmation.js";
@@ -344,6 +345,7 @@ declare const fullApi: ApiFromModules<{
   ideaRequests: typeof ideaRequests;
   ideas: typeof ideas;
   "live/freeAdmin": typeof live_freeAdmin;
+  "live/freeAnalytics": typeof live_freeAnalytics;
   "live/freeBooking": typeof live_freeBooking;
   "live/freeBridge": typeof live_freeBridge;
   "live/freeConfirmation": typeof live_freeConfirmation;

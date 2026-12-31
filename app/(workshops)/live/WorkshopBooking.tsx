@@ -9,6 +9,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { measureWorkshop, workshopVisit } from "@/lib/live/workshop-visit";
 import { useConsent } from "@/components/consent/ConsentProvider";
 import { ArrowLeft, ArrowRight, Radio, Video } from "lucide-react";
 import { Logo } from "@/components/primitives/Logo";
@@ -125,6 +126,11 @@ export function WorkshopBooking({
     });
   }
   const { consent, hasAnalyticsConsent } = useConsent();
+  const started = useRef(false);
+  useEffect(() => {
+    started.current = false;
+    measureWorkshop(consent === true && hasAnalyticsConsent(), false);
+  }, [consent, hasAnalyticsConsent, detail?.id]);
   const [mode, setMode] = useState<"browse" | "pick" | "review">("browse");
   // Retain exact revisions until the visitor explicitly edits the selection.
   const [choice, setChoice] = useState<WorkshopCard[]>();
@@ -240,6 +246,7 @@ export function WorkshopBooking({
           marketing: form.has("marketing"),
           analyticsConsent: consent === true && hasAnalyticsConsent(),
           attribution: readWorkshopAttribution(),
+          visit: workshopVisit(consent === true && hasAnalyticsConsent()),
         }),
       });
       const result = await response.json();
@@ -361,6 +368,10 @@ export function WorkshopBooking({
               method="post"
               onSubmit={register}
               onFocus={() => {
+                if (!started.current && consent === true && hasAnalyticsConsent()) {
+                  started.current = true;
+                  measureWorkshop(true, true);
+                }
                 if (!choice) {
                   setChoice(dates);
                   router.refresh();

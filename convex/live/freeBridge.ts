@@ -5,7 +5,13 @@ import { v, type Infer } from "convex/values";
 import { checkWorkshopSubscriber, deliverWorkshop } from "./freeDelivery";
 import { internal } from "../_generated/api";
 import { action, env, internalAction } from "../_generated/server";
-import { publicAvailability, receipt, reservation, type SubscriberObservation } from "./freeTables";
+import {
+  publicAvailability,
+  receipt,
+  reservation,
+  type SubscriberObservation,
+  type workshopVisit,
+} from "./freeTables";
 
 // A signed request prevents bypassing Next's input checks or choosing a rate bucket.
 // The private signing secret never crosses the network.
@@ -16,6 +22,23 @@ function valid(payload: string, signature: string) {
   const actual = Buffer.from(signature);
   return actual.length === expected.length && timingSafeEqual(Buffer.from(expected), actual);
 }
+
+export const visit = action({
+  args: { payload: v.string(), signature: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { payload, signature }): Promise<null> => {
+    if (!valid("visit:" + payload, signature)) return null;
+    const { issuedAt, visit, started, rateKey }: {
+      issuedAt: number;
+      visit: Infer<typeof workshopVisit>;
+      started: boolean;
+      rateKey: string;
+    } = JSON.parse(payload);
+    if (Number.isSafeInteger(issuedAt) && Math.abs(Date.now() - issuedAt) <= 60_000)
+      await ctx.runMutation(internal.live.freeAnalytics.observe, { visit, started, rateKey });
+    return null;
+  },
+});
 
 export const register = action({
   args: { payload: v.string(), signature: v.string() },

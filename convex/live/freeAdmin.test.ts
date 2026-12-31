@@ -364,3 +364,68 @@ describe("Luma reporting", () => {
     expect((await read()).luma?.error).toContain("matching key changed");
   });
 });
+
+it("reports only confirmed conversions, deduplicates browsers and expires measurements independently", async () => {
+  const { t, edit, read, book } = await setup();
+  await edit(configure);
+  await edit({ ...configure, sessionId: second.id });
+  const visit = {
+    browser: "private-browser",
+    landing: "/live",
+    source: "beehiiv",
+    campaign: "launch",
+    emailLink: true,
+  };
+  for (const started of [true, false, true]) {
+    await t.mutation(internal.live.freeAnalytics.observe, { visit, started, rateKey: "rate" });
+  }
+  const visits = () => t.run((ctx) => ctx.db.query("free_workshop_visits").take(10));
+  expect(await visits()).toMatchObject([{ started: true }]);
+  await t.mutation(internal.live.freeAnalytics.observe, {
+    visit: { ...visit, browser: "other", landing: "/live/" + first.id },
+    started: false,
+    rateKey: "rate",
+  });
+  const input = {
+    visit,
+    email: "guest@example.test",
+    marketing: false,
+    rateKey: "test",
+    recipientKey: "guest",
+    sessions: [
+      { sessionId, revision: 1 },
+      { sessionId: second.id, revision: 1 },
+    ],
+  };
+  for (let i = 0; i < 2; i++) await t.mutation(internal.live.freeBooking.reserve, input);
+  await book("untracked@example.test");
+  const result = await read();
+  const report = result.analytics![0];
+  expect(report.totals).toEqual({
+    visitors: 2,
+    starts: 1,
+    booked: 1,
+    tracked: 1,
+    people: 2,
+    seats: 3,
+    subscribers: 0,
+  });
+  expect(report.campaign[0].name).toBe("launch");
+  expect(report.campaign[0].children).toHaveLength(2);
+  expect(JSON.stringify(report)).not.toMatch(/private-browser|@example|secret-click/);
+  expect((await visits()).length).toBe(3);
+  for (const session of result.sessions.slice(0, 2)) {
+    const guest = session.guests.find((g) => g.email === input.email)!;
+    await edit({ kind: "cancelRegistration", registrationId: guest.registrationId });
+  }
+  expect((await read()).analytics![0].totals).toMatchObject({
+    booked: 0,
+    visitors: 2,
+    people: 1,
+    seats: 1,
+  });
+  vi.setSystemTime(Date.now() + 16 * 86_400_000);
+  await t.mutation(internal.live.freeAnalytics.expire, {});
+  expect(await visits()).toEqual([]);
+  expect((await read()).sessions[0].guests).toHaveLength(1);
+});

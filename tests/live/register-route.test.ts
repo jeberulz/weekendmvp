@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { POST as collect } from "@/app/api/live/visit/route";
 import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/live/register/route";
@@ -188,4 +189,46 @@ describe("Registration route", () => {
     expect((await post({}, { host: "localhost:3000" })).status).toBe(503);
     expect(server.fetch).toHaveBeenCalledTimes(1);
   });
+});
+
+it("limits measurement to consented catalogue visits and binds the same browser to the reservation", async () => {
+  const visit = {
+    visitor: "73bd59a0-cd6b-4236-bb53-d17d09b36877",
+    landing: "/live",
+    source: "bad@example.test",
+    campaign: "launch",
+    emailLink: true,
+  };
+  const url = "https://www.weekendmvp.app";
+  const send = (changes = {}, cookie = "analytics_consent=true", origin = url) =>
+    collect(
+      new Request(url + "/api/live/visit", {
+        method: "POST",
+        headers: { "content-type": "application/json", host: "www.weekendmvp.app", origin, cookie },
+        body: JSON.stringify({ visit: { ...visit, ...changes }, started: true }),
+      }),
+    );
+  await send({}, "");
+  await send({}, "analytics_consent=false");
+  await send({}, undefined, "https://other.test");
+  await send({ landing: "/admin" });
+  await send({ landing: "/live?private=secret" });
+  await send({ seats: ["fake"] });
+  await send({ visitor: "fake" });
+  expect(server.fetch).not.toHaveBeenCalled();
+  await send();
+  const { payload, signature } = server.fetch.mock.calls[0][1];
+  expect(signature).toBe(
+    createHmac("sha256", key)
+      .update("visit:" + payload)
+      .digest("base64url"),
+  );
+  expect(payload).not.toContain(visit.visitor);
+  expect(payload).not.toContain("@");
+  await post({ analyticsConsent: true, visit }, { cookie: "analytics_consent=true" });
+  expect(JSON.parse(server.fetch.mock.calls[1][1].payload).booking.visit).toEqual(
+    JSON.parse(payload).visit,
+  );
+  await post({ analyticsConsent: false, visit }, { cookie: "analytics_consent=true" });
+  expect(JSON.parse(server.fetch.mock.calls[2][1].payload).booking.visit).toBeUndefined();
 });

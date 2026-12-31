@@ -8,6 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { test, afterEach, expect, vi } from "vitest";
+import { registrationReport, reportDays } from "@/lib/live/workshop-analytics";
 import { WorkshopDashboard } from "@/components/admin/workshops/WorkshopDashboard";
 import type {
   AdminGuest,
@@ -279,4 +280,95 @@ test("first room setup defaults to an announcement without opening the date", as
   await waitFor(() => expect(manage).toHaveBeenCalledWith(expect.objectContaining({
     status: "announced", room, capacity: 32, expectedRevision: 0,
   })));
+});
+
+test("analytics separates browsers, people and seats, filters links and keeps all dates in capacity", () => {
+  const sessions = [16, 23, 30, 37, 44].map(workshop);
+  const [first, second] = sessions;
+  first.guests[0].attended = true;
+  first.guests[0].beehiivCreated = true;
+  second.guests[0].registrationId = "extra" as AdminGuest["registrationId"];
+  for (const session of sessions.slice(2)) session.guests = [];
+  second.guests.pop();
+  const visit = {
+    day: "2027-01-14",
+    browser: "one",
+    source: "beehiiv",
+    campaign: "launch",
+    emailLink: true,
+    started: true,
+    landing: "/live",
+  };
+  const analytics = registrationReport(sessions, now, [
+    { ...visit, seats: ["Dana-registration", "extra"] },
+    {
+      ...visit,
+      browser: "two",
+      started: false,
+      landing: "/live/" + second.sessionId,
+    },
+    { ...visit, day: "2027-01-05" },
+  ]);
+  expect(analytics[0].totals).toEqual({
+    visitors: 2,
+    starts: 1,
+    booked: 1,
+    tracked: 1,
+    people: 2,
+    seats: 3,
+    subscribers: 1,
+  });
+  expect(analytics[2].totals).toMatchObject({
+    visitors: 1,
+    booked: 0,
+    people: 0,
+  });
+  expect(reportDays(Date.parse("2027-03-28T23:30:00Z")).slice(-2)).toEqual([
+    "2027-03-28",
+    "2027-03-29",
+  ]);
+  const data = {
+    asOf: now,
+    bookingReady: true,
+    beehiivReady: true,
+    sessions,
+    analytics,
+    failed: [],
+  };
+  const action = vi.fn();
+  render(<WorkshopDashboard data={data} manage={action} refresh={action} />);
+  fireEvent.click(button("Analytics"));
+  fireEvent.click(button(/Conversion/));
+  expect(screen.getByText("Daily conversion")).toBeTruthy();
+  expect(button(/Conversion/).textContent).toContain("50.0%");
+  fireEvent.click(button("How it’s counted"));
+  expect(button("How it’s counted").getAttribute("aria-expanded")).toBe("true");
+  fireEvent.click(button("Sources"));
+  fireEvent.click(button("beehiiv"));
+  fireEvent.click(button("launch"));
+  expect(screen.getByText("Landing pages")).toBeTruthy();
+  const links = within(
+    screen.getByRole("table", { name: "Landing page results" }),
+  );
+  expect(links.getByText("Workshop calendar")).toBeTruthy();
+  expect(links.getByText(/23 Jan · Build/)).toBeTruthy();
+  fireEvent.click(button("Clear filter"));
+  fireEvent.change(screen.getByLabelText("Registration period"), {
+    target: { value: "2" },
+  });
+  expect(button(/Seats booked/).textContent).toContain("0");
+  const capacity = within(
+    screen.getByRole("table", { name: "Workshop capacity" }),
+  );
+  expect(capacity.getAllByRole("row")).toHaveLength(5);
+  fireEvent.click(button(/Show all 5/));
+  expect(capacity.getAllByRole("row")).toHaveLength(6);
+  fireEvent.change(screen.getByLabelText("Sort workshops"), {
+    target: { value: "left" },
+  });
+  expect(capacity.getAllByRole("row")[1].textContent).toContain("49");
+  expect(screen.getByText("100% attended")).toBeTruthy();
+  fireEvent.click(button("Manage"));
+  expect(screen.getByRole("searchbox")).toBeTruthy();
+  expect(action).not.toHaveBeenCalled();
 });

@@ -192,3 +192,7 @@ The [stories](wp/wp127-stories.md) and [progress](wp/wp127-progress.md) track fr
 ### WP133 · Workshop newsletter default
 
 [Stories](wp/wp133-stories.md) and [progress](wp/wp133-progress.md) cover the initial selection and guest opt-out on free workshop forms.
+
+### WP134 · Workshop registration analytics
+
+[Stories](wp/wp134-stories.md) and [progress](wp/wp134-progress.md) cover the website funnel, campaign attribution, capacity and attendance in Admin → Workshops.
