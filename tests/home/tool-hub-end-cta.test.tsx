@@ -8,8 +8,6 @@ import {
   BUILD_ALONG,
   FREE_WEBINAR,
   freeWebinarTitlePlain,
-  liveBuildAlongHref,
-  liveFreeHref,
 } from "@/lib/live/config";
 
 vi.mock("next/cache", () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
@@ -86,32 +84,22 @@ test("Claude's Starter hero has its own seven-day dismissal", async () => {
   expect(screen.queryByRole("region", { name: "5-to-9 Starter" })).toBeNull();
 });
 
-test.each([
-  { offset: -60_000, visible: true },
-  { offset: 60_000, visible: false },
-])("Cursor's hero follows the Build-Along cutoff ($visible)", async ({ offset, visible }) => {
-  vi.spyOn(Date, "now").mockReturnValue(BUILD_ALONG.startAt + offset);
-  await renderTool("cursor");
-  if (visible) {
-    const banner = screen.getByRole("region", { name: "Free live webinar" });
-    const link = within(banner).getByRole("link", { name: "Get my ticket" });
-    expect(link.getAttribute("href")).toBe(liveBuildAlongHref({ src: "bw-cursor", placement: "hero" }));
-  } else {
-    expect(screen.queryByRole("region", { name: "Free live webinar" })).toBeNull();
-  }
+test.each(["cursor", "lovable", "bolt"])("%s always links to the free workshop calendar", async (slug) => {
+  await renderTool(slug);
+  const links = screen.getAllByRole("link", { name: "See the next free workshop" });
+  expect(links.map(link => link.getAttribute("href"))).toEqual(["hero", "end"].map(placement =>
+    `/live?utm_source=bw-${slug}&utm_medium=site&utm_campaign=q1-2027-workshops-site&utm_content=${placement}`,
+  ));
+  expect(document.body.textContent).not.toMatch(/31 Oct|14 Nov|Build-Along/i);
 });
 
 test.each([
-  { offset: -60_000, visible: true },
-  { offset: 60_000, visible: false },
-])("Cursor's end line follows the webinar cutoff ($visible)", async ({ offset, visible }) => {
-  vi.spyOn(Date, "now").mockReturnValue(FREE_WEBINAR.startAt + offset);
-  await renderTool("cursor");
-  const endLink = screen.queryByRole("link", { name: freeWebinarTitlePlain() });
-  if (visible) {
-    expect(endLink?.getAttribute("href")).toBe(liveFreeHref({ src: "bw-cursor", placement: "end" }));
-    expect(endLink?.closest("p")?.querySelector("time")?.dateTime).toBe("2026-10-31T16:00:00Z");
-  } else {
-    expect(endLink).toBeNull();
-  }
+  ["claude", "claude-projects", "claude-projects-workshop"],
+  ["no-code", "builder-choice", "no-code-clinic-tool-choice"],
+])("%s has a distinct workshop link for %s", async (slug, theme, tag) => {
+  await renderTool(slug);
+  const link = document.querySelector(`a[href*="utm_content=${tag}"]`);
+  expect(link?.getAttribute("href")).toBe(
+    `/live?theme=${theme}&utm_source=bw-${slug}&utm_medium=site&utm_campaign=q1-2027-workshops-site&utm_content=${tag}`,
+  );
 });

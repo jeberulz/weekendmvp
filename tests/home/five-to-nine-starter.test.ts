@@ -22,7 +22,7 @@ vi.mock("@/lib/fonts", () => ({
 }));
 
 import manifestJson from "../../ideas/manifest.json";
-import { BUILD_ALONG_PRICE } from "../../app/(marketing)/5-to-9-starter/_sections";
+import { starterHref, workshopHref } from "@/lib/live/workshop-links";
 import FiveToNineStarterPage, { generateMetadata } from "../../app/(marketing)/5-to-9-starter/page";
 import StarterKitPage from "../../app/(marketing)/starter-kit/page";
 import { START_HERE } from "../../components/home/content";
@@ -84,7 +84,7 @@ describe("5-to-9 Starter landing page", () => {
     expect(snapshot(readFileSync(".next/server/app/5-to-9-starter.html", "utf8"))).toEqual(snapshot(html));
   });
 
-  test("validates the section structure and resolves Build-Along pricing from code", async () => {
+  test("validates the section structure and rejects stale paid labels", async () => {
     const entry = current;
     const intro = entry.sections.find((section) => section.discriminant === "fiveDays");
     const otherSections = entry.sections.filter((section) => section !== intro);
@@ -92,13 +92,13 @@ describe("5-to-9 Starter landing page", () => {
     expect(entry.hero.form).not.toHaveProperty("automationId");
     expect(entry.finalCapture.form).not.toHaveProperty("successHref");
     if (!intro) throw new Error("Expected the day sequence");
-    expect(intro.value.buildAlongLabel).toContain("{buildAlongPrice}");
+    expect(intro.value.calendarLabel).toContain("free Saturday workshop calendar");
     expect(validateStarter({ ...entry, sections: [...otherSections, intro] }).sections.at(-1)).toBe(intro);
     expect(() => validateStarter({ ...entry, sections: [intro, intro, ...otherSections.slice(1)] })).toThrow("one of each page section");
     expect(() => validateStarter({
       ...entry,
-      sections: [{ ...intro, value: { ...intro.value, buildAlongLabel: "Build-Along sprint ($29)" } }, ...otherSections],
-    })).toThrow("require exactly one {buildAlongPrice}");
+      sections: [{ ...intro, value: { ...intro.value, calendarLabel: "Build-Along sprint ($29)" } }, ...otherSections],
+    })).toThrow("free calendar label");
   });
 
   test("uses its canonical route and the current search and social copy", () => {
@@ -121,10 +121,10 @@ describe("5-to-9 Starter landing page", () => {
     expect(rows.map((row) => row.open)).toEqual(questions.map((_, index) => index === 0));
 
     const linkedQuestions = questions.filter((item) => item.discriminant === "nextSteps");
-    const workshopLinks = [...document.querySelectorAll('[aria-labelledby="guide-faq-title"] a[href="/live/build-along"]')];
+    const workshopLinks = [...document.querySelectorAll('[aria-labelledby="guide-faq-title"] a[href^="/live?"]')];
     const guideLinks = [...document.querySelectorAll('[aria-labelledby="guide-faq-title"] a[href="/guides/5-to-9-builder"]')];
     expect(workshopLinks).toHaveLength(linkedQuestions.length);
-    for (const link of workshopLinks) expect(link.textContent).toContain(BUILD_ALONG_PRICE);
+    for (const link of workshopLinks) expect(link.getAttribute("href")).toBe(workshopHref("starter", "starter-faq"));
     expect(guideLinks.map((link) => link.textContent)).toEqual(linkedQuestions.map(({ value }) => value.guideLabel));
   });
 
@@ -133,7 +133,7 @@ describe("5-to-9 Starter landing page", () => {
     const footer = readFileSync("components/layout/SiteFooter.tsx", "utf8");
     const homepageHrefs = START_HERE.map(({ href }) => href);
     for (const href of ["/5-to-9-starter", "/guides/5-to-9-builder"]) {
-      expect(homepageHrefs).toContain(href);
+      expect(homepageHrefs).toContain(href === "/5-to-9-starter" ? starterHref("home", "home-weekend") : href);
       expect(footer).toContain(`href="${href}"`);
       expect(kit).toContain(`href="${href}"`);
     }
@@ -153,10 +153,12 @@ describe("5-to-9 Starter landing page", () => {
     expect(byline?.textContent?.trim()).toBe(`${current.hero.bylineStart} ${total} ${current.hero.bylineEnd}`.trim());
   });
 
-  test("renders the code-owned workshop price in the day sequence link", () => {
+  test("sends readers to the free calendar from the day sequence", () => {
     const document = new DOMParser().parseFromString(renderPage(), "text/html");
-    const link = document.querySelector('[aria-labelledby="guide-days-title"] a[href="/live/build-along"]');
-    expect(link?.textContent).toContain(BUILD_ALONG_PRICE);
+    const link = document.querySelector('[aria-labelledby="guide-days-title"] a[href^="/live?"]');
+    expect(link?.textContent).toContain("free Saturday workshop calendar");
+    expect(link?.getAttribute("href")).toBe(workshopHref("starter", "starter-next-step"));
+    expect(html).not.toContain("/live/build-along");
   });
 
   test("uses the Day 1 ink illustration and the existing founder portrait", () => {

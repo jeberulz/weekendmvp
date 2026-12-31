@@ -1,3 +1,4 @@
+import { SignupTracker } from "@/components/platform/SignupTracker";
 import { AuthPlatformProvider } from "@/app/AuthPlatformProvider";
 import { WizardFlow, type WizardFlowProps } from "@/components/workspace/wizard/WizardFlow";
 import { newsreaderEditorial } from "@/lib/fonts";
@@ -9,6 +10,7 @@ import { newsreaderEditorial } from "@/lib/fonts";
 export function WizardPage(props: WizardFlowProps) {
   return (
     <AuthPlatformProvider fallbackClassName="bg-home-paper">
+      <SignupTracker />
       <div className={`${newsreaderEditorial.variable} theme-desk min-h-dvh bg-home-paper text-home-ink`}>
         <WizardFlow {...props} />
       </div>

@@ -24,18 +24,16 @@ export default async function LiveCheckoutLayout({
   await connection();
   const now = readLiveClockMs();
   const price = livePriceAt(now);
-  const seats = await loadSeatsInfo();
   const phase = buildAlongPhase(now);
   const ended = phase === "ended";
-  const soldOut = seats.soldOut && !ended;
+  const soldOut = !ended && (await loadSeatsInfo()).soldOut;
 
   let ctaLabel = `Get my ticket, ${price.amountLabel}`;
   let ctaDisabled = false;
-  const ctaHref = "#ticket";
+  const ctaHref = ended ? "/live" : "#ticket";
 
   if (ended) {
-    ctaLabel = "Session ended";
-    ctaDisabled = true;
+    ctaLabel = "All sessions";
   } else if (soldOut) {
     ctaLabel = "Sold out";
     ctaDisabled = true;
@@ -49,6 +47,7 @@ export default async function LiveCheckoutLayout({
       className={`${newsreaderEditorial.variable} theme-desk relative min-h-screen overflow-x-clip bg-home-paper font-sans text-home-ink selection:bg-home-orange-light/40`}
     >
       <MinimalLiveNav
+        showSections={!ended}
         ctaLabel={ctaLabel}
         ctaHref={ctaHref}
         ctaDisabled={ctaDisabled}
@@ -64,9 +63,11 @@ export default async function LiveCheckoutLayout({
             <Logo className="h-4 w-32 text-home-ink" />
           </Link>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#6B6457]">
-            <a href="#ticket" className="hover:text-home-ink">
-              {BUILD_ALONG.title}
-            </a>
+            {ended ? (
+              <Link href="/live" className="hover:text-home-ink">Weekend MVP Live</Link>
+            ) : (
+              <a href="#ticket" className="hover:text-home-ink">{BUILD_ALONG.title}</a>
+            )}
             <Link href="/privacy-policy" className="hover:text-home-ink">
               Privacy
             </Link>

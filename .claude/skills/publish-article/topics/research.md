@@ -237,6 +237,102 @@
 - **File:** content/articles/design-csv-import-b2b.mdx
 - **Primary query:** CSV import for B2B onboarding
 
+## Reviewed December batch
+
+#### Topic 24
+- [x] **PUBLISHED**
+- **Title:** How to Run Three Tasks in Parallel With Claude Code Projects
+- **Slug:** claude-code-projects-parallel-tasks
+- **Framework:** How-To
+- **Published:** 2026-12-22
+- **File:** content/articles/claude-code-projects-parallel-tasks.mdx
+- **Primary query:** claude code projects
+
+#### Topic 25
+- [x] **PUBLISHED**
+- **Title:** 5 SaaS Startup Ideas Hiding in Small Business Spreadsheets
+- **Slug:** saas-startup-ideas-small-business-spreadsheets
+- **Framework:** Listicle
+- **Published:** 2026-12-22
+- **File:** content/articles/saas-startup-ideas-small-business-spreadsheets.mdx
+- **Primary query:** saas startup ideas
+
+#### Topic 26
+- [x] **PUBLISHED**
+- **Title:** Vibe Coding an MVP That Spots Freelance Scope Creep
+- **Slug:** vibe-coding-mvp-freelance-scope-creep
+- **Framework:** How-To
+- **Published:** 2026-12-22
+- **File:** content/articles/vibe-coding-mvp-freelance-scope-creep.mdx
+- **Primary query:** vibe coding mvp
+
+#### Topic 27
+- [x] **PUBLISHED**
+- **Title:** Prompt Regression Testing With 10 Messy Support Emails
+- **Slug:** prompt-regression-testing-support-emails
+- **Framework:** How-To
+- **Published:** 2026-12-22
+- **File:** content/articles/prompt-regression-testing-support-emails.mdx
+- **Primary query:** prompt regression testing
+
+#### Topic 28
+- [x] **PUBLISHED**
+- **Title:** How to Run a Vibe Coding Design Sprint in a Weekend
+- **Slug:** vibe-coding-design-sprint-weekend
+- **Framework:** How-To
+- **Published:** 2026-12-22
+- **File:** content/articles/vibe-coding-design-sprint-weekend.mdx
+- **Primary query:** vibe coding design sprints
+
+---
+
+## Reviewed December batch, second set
+
+#### Topic 29
+- [x] **PUBLISHED**
+- **Title:** How to Scale a Weekend App Before Its First Traffic Spike
+- **Slug:** scale-weekend-app-traffic-spike
+- **Framework:** How-To
+- **Published:** 2026-12-22
+- **File:** content/articles/scale-weekend-app-traffic-spike.mdx
+- **Primary query:** how to scale a weekend-built app?
+
+#### Topic 30
+- [x] **PUBLISHED**
+- **Title:** How to Build a Low-Code MVP for Shop Warranty Lookups
+- **Slug:** low-code-mvp-warranty-lookup
+- **Framework:** How-To
+- **Published:** 2026-12-22
+- **File:** content/articles/low-code-mvp-warranty-lookup.mdx
+- **Primary query:** low code mvp
+
+#### Topic 31
+- [x] **PUBLISHED**
+- **Title:** Which Ecommerce Landing Page Maker Handles Variants Best?
+- **Slug:** ecommerce-landing-page-maker-variants
+- **Framework:** Comparison
+- **Published:** 2026-12-22
+- **File:** content/articles/ecommerce-landing-page-maker-variants.mdx
+- **Primary query:** ecommerce landing page maker
+
+#### Topic 32
+- [x] **PUBLISHED**
+- **Title:** 5 Fintech Startup Ideas You Can Test With a CSV File
+- **Slug:** fintech-startup-ideas-csv
+- **Framework:** Listicle
+- **Published:** 2026-12-22
+- **File:** content/articles/fintech-startup-ideas-csv.mdx
+- **Primary query:** fintech startup ideas
+
+#### Topic 33
+- [x] **PUBLISHED**
+- **Title:** Build a Bolt Landing Page That Turns Quotes Into Leads
+- **Slug:** bolt-landing-page-painter-quotes
+- **Framework:** How-To
+- **Published:** 2026-12-22
+- **File:** content/articles/bolt-landing-page-painter-quotes.mdx
+- **Primary query:** bolt landing page
+
 ---
 
 ## Ship checklist for each topic
@@ -246,5 +342,5 @@
 3. Hub → article links on matching `/build-with/*` and `/ideas-for/*`
 4. `npm run og:generate -- --slug {slug} --surface article --non-blocking`
 5. Commit + PR (do not merge without John)
-6. **Post-merge (John):** `npm run seed:convex -- --only articles --prod`
+6. **Post-merge (John)** For topics 24–28, use only the [WP122 five-article update](../../../../docs/wp/wp122-progress.md#production-update-for-topics-2428). For topics 29–33, follow the [WP123 procedure](../../../../docs/wp/wp123-progress.md#production-update). Reserve `npm run seed:convex -- --only articles --prod` for an approved refresh of the entire article catalogue.
 7. Mark topic PUBLISHED here

@@ -148,3 +148,28 @@ The catalogue migration preserves reviewed editorial ratings and evaluates publi
 ### WP120 · Member notifications inbox
 
 `codex/wp120-notifications-inbox` adds a bell to the signed-in workspace header, an Updates panel, the `/dashboard/notifications` inbox, and an owner-only broadcast console at `/admin/notifications`. [Stories](wp/wp120-stories.md) and [progress](wp/wp120-progress.md) track the work.
+
+### WP121 · Instagram IDEA guide enrolment
+
+`codex/wp121-idea-guide-enrolment` connects opted-in Instagram followers to the 5-to-9 Starter through an authenticated Blotato webhook. [Stories](wp/wp121-stories.md) and [progress](wp/wp121-progress.md) cover checks and activation.
+
+### WP122 · Five reviewed articles
+
+`codex/wp122-reviewed-articles` publishes five guides on parallel work, spreadsheet ideas, freelance scope, prompt testing and design sprints. [Stories](wp/wp122-stories.md) and [progress](wp/wp122-progress.md) cover the release.
+
+### WP123 · Second December article batch
+
+`codex/wp123-reviewed-articles` publishes the reviewed launch, warranty, ecommerce, fintech and quote form guides with their downloadable examples. [Stories](wp/wp123-stories.md) and [progress](wp/wp123-progress.md) cover the release.
+
+### WP124 · Evergreen Weekend MVP Live
+
+`codex/wp124-evergreen-live` makes the public events hub follow actual session availability and keeps past builds useful between dates. [Stories](wp/wp124-stories.md) and [progress](wp/wp124-progress.md) cover the work.
+
+### WP126 · Saturday workshop registration
+Branch `codex/wp126-q1-live`. [Stories](wp/wp126-stories.md) and [progress](wp/wp126-progress.md) track the evergreen free calendar and consent-aware Beehiiv workflow.
+
+### WP127 · Workshop administration
+The [stories](wp/wp127-stories.md) and [progress](wp/wp127-progress.md) track free workshop management and Beehiiv reporting on `codex/wp126-q1-live`.
+
+### WP128 · Luma workshop acquisition
+[Stories](wp/wp128-stories.md) and [progress](wp/wp128-progress.md) cover read-only calendar tracking alongside direct signups on the Q1 branch.

@@ -372,6 +372,9 @@ describe("installed Convex Auth email token lifecycle", () => {
         allowExtraProviders: false,
       },
     };
+    // @convex-dev/auth 0.0.95: a failed verification resolves null instead of
+    // throwing, and no longer consumes the code it rejected. The valid verify
+    // below proves the code survived the wrong-email attempt.
     await expect(
       t.mutation(internal.auth.store, {
         args: {
@@ -379,7 +382,7 @@ describe("installed Convex Auth email token lifecycle", () => {
           params: { code: token, email: "different@example.test" },
         },
       }),
-    ).rejects.toThrow("Unable to verify sign-in.");
+    ).resolves.toBeNull();
     const verified = await t.mutation(internal.auth.store, verifyArgs);
     expect(verified).toMatchObject({ tokens: null });
     await t.run(async (ctx) => {

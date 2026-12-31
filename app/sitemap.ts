@@ -4,6 +4,7 @@ import { fetchQuery } from "convex/nextjs";
 import { api } from "@/convex/_generated/api";
 
 import { STARTER_DATE_MODIFIED } from "@/app/(marketing)/5-to-9-starter/dates";
+import { WAITLIST_DATE_MODIFIED } from "@/app/(marketing)/grok-bot-masterclass/dates";
 import { BUILDER_DATE_MODIFIED } from "@/app/(marketing)/guides/5-to-9-builder/dates";
 import { AUDIENCE_SLUGS } from "@/app/ideas-for/[audience]/page";
 import { COLLECTION_SLUGS } from "@/app/ideas/[slug]/collection";
@@ -90,6 +91,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: new Date(BUILDER_DATE_MODIFIED),
     }),
     entry("/proof-of-work", { priority: 0.85, changeFrequency: "monthly" }),
+    entry("/grok-bot-masterclass", {
+      priority: 0.85,
+      changeFrequency: "monthly",
+      lastModified: new Date(WAITLIST_DATE_MODIFIED),
+    }),
     entry("/shipable", { priority: 0.85, changeFrequency: "weekly" }),
     entry("/live", { priority: 0.85, changeFrequency: "weekly" }),
     entry("/live/48-hours", { priority: 0.85, changeFrequency: "weekly" }),

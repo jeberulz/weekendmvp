@@ -1,0 +1,128 @@
+---
+slug: "claude-code-projects-parallel-tasks"
+title: "How to Run Three Tasks in Parallel With Claude Code Projects"
+description: "Use Claude Code Projects to build a waitlist in three parallel threads. Copy the prompts, share one signup record and catch a mismatch before you merge."
+category: "Tutorial"
+publishedAt: "2026-12-22"
+wordCount: 1206
+readMinutes: 6
+heroAlt: "A pencil rests across a lined index card next to a mug on a wooden desk."
+---
+
+Maya signs up for your waitlist. The page says she’s on it. The owner sees one signup. The welcome email starts with “Hi undefined.”
+
+The person writing the welcome email assumed the form collected a first name. The person building the form had a perfectly good reason to leave it out. Both pieces could have passed their own tests.
+
+With **Claude Code Projects**, you can give one conversation several jobs and have Claude work on them in separate threads. For this walkthrough, we’ll use a [waitlist manager](/ideas/waitlist-manager). You can borrow the exercise for any [startup idea](/startup-ideas) where one person submits something and somebody else acts on it.
+
+## Open a project that can run threads
+
+In Claude Code on the web, open **Projects** and choose **New project**. Look under **More** if Projects is missing from the sidebar. If you see a Project coordinator switch, leave it on. Give the project a name you’ll recognize next week, like “Studio workshop waitlist.”
+
+As of December 2026, Anthropic lists this experience as a public beta. For work on a GitHub repository, you’ll need a connected GitHub account with push access and the Claude GitHub App installed on that repository. Check [Anthropic’s setup guide](https://code.claude.com/docs/en/claude-projects#create-a-project) for plan eligibility and organization settings.
+
+If all you see are chats and reference files, you may be in a classic Claude Project. Our [guide to Claude Projects and Claude Code](/articles/claude-projects-vs-claude-code) explains the two starting points. Looking for something to make first? Here are [seven Claude Code project ideas](/articles/7-things-to-build-with-claude-code-this-weekend).
+
+Use a practice repository with a working app, a way to save records, an existing owner login and a test command. Leave any deployment automation off for this exercise. If you’re starting with an empty folder, use one session to get those basics running first.
+
+## Make one decision before you split the work
+
+What does Maya leave behind when she signs up?
+
+For our workshop she gives us an email address. We’ll show her a confirmation on the page and put a welcome note in a local test inbox. The owner wants to know how many people joined. Nobody needs Maya’s name.
+
+Give the coordinator this first job. Keep the other tasks on hold.
+
+```text
+Inspect the app and show me where a signup would be saved.
+Propose the smallest shared change needed for this example.
+Wait for my approval before editing.
+
+A saved signup looks like this.
+{"id":"s_17","email":"maya@example.com","joinedAt":"2026-12-19T10:15:00Z"}
+
+For this one waitlist, trim and lowercase the email before saving.
+Enforce one row per normalized email in storage.
+Joining returns the saved signup and a created flag.
+Only the first successful insert returns created = true.
+Add a test for two attempts with the same address.
+Keep all email local. Do not deploy or merge.
+```
+
+Review the proposed change. Have Claude implement and test it, then put the reviewed code and sample record on the branch each thread will start from. Cloud threads normally start from the repository’s default branch. If the work is still on a different branch, name that branch in the project instructions and ask each thread to confirm its starting point.
+
+Try the same question with a [different product from the library](/startup-ideas). For a booking app, two customers can share an email address. You’ll have a much easier time changing the rule now than after three screens depend on it.
+
+## Give each thread a test it can run on its own
+
+Put this instruction above the three briefs in one message.
+
+```text
+Propose three parallel threads, one per brief below.
+Show me the files each one expects to edit. Wait for approval.
+Each thread should use the existing signup example and tests.
+If two need the same file, leave that edit for me to coordinate.
+Report what changed and how you checked it. No merge or deploy.
+```
+
+### 1. The signup form
+
+```text
+Build the public email form. Use the existing join function.
+Show a pending state and prevent a second click while it saves.
+Show the same success message for a new or existing signup.
+On a save error, preserve the address and offer a retry.
+Test both success paths and a failed save. Own the form only.
+```
+
+### 2. The welcome message
+
+```text
+Build a welcome message that accepts a saved signup.
+Use the email as the recipient. Use a greeting that needs no name.
+Write only to the local test inbox. Do not call a delivery service.
+Test the sample record and show the rendered message.
+Leave the call from the join handler for the integration step.
+```
+
+### 3. The owner’s count
+
+```text
+Add a signup count to the existing owner page.
+Count stored signups. Show zero when the list is empty.
+Keep the read behind the existing owner permission check.
+Test an empty list, the sample signup and a signed-out visit.
+Own the count and its tests. Do not change the join function.
+```
+
+Read the proposed file lists. If both the form and the count need a change to the same route file, save that edit for the final step. When the boundaries look right, use the button below the suggestions to start them together. Open **Overview** to see which ones need your attention. [Anthropic’s diagram of the project and its threads](https://code.claude.com/docs/en/claude-projects#how-a-project-is-organized) shows where to find each result. Claude chooses how to route work, so check that you actually have three separate threads.
+
+## Make the three pieces meet
+
+Open each thread and inspect its changes. A useful review takes you from Maya’s click all the way to the owner’s count. Search the welcome message for `firstName`. If it’s there, ask that thread to use “You’re on the list” and render the message with the exact sample record. Adding a name field would make every future visitor do extra work to fix a greeting.
+
+Bring the reviewed pieces together on a test branch. Give one session the remaining job.
+
+```text
+Connect the welcome message to the successful join.
+Write to the test inbox only when created is true.
+A failed welcome message must leave the saved signup intact.
+Run the combined app against an empty test list and inbox.
+Show the stored row, inbox contents and owner count after each attempt.
+```
+
+Here’s the result you should expect. These are acceptance criteria for the example.
+
+| Attempt | Saved rows | Welcome notes | Owner count |
+| --- | ---: | ---: | ---: |
+| Maya joins | 1 | 1 | 1 |
+| She submits MAYA@example.com | 1 | 1 | 1 |
+| A second person joins while the test inbox fails | 2 | 1 | 2 |
+
+That last row leaves a real product decision. The second person is on the list but hasn’t received a welcome note. For a private demo, record the failure so you can find it. Before you promise delivery to real people, decide how to retry a missed welcome without sending another to Maya.
+
+## Are three threads worth it for a small app?
+
+For a one-field waitlist you could finish in one sitting, I’d use one session. Parallel work uses more of your plan and gives you more changes to review. The waitlist makes a good rehearsal because you can check the whole thing with two addresses.
+
+When you [pick your next weekend build](/startup-ideas), write down one record and three things people do with it. If you can test each job using that record while the other two are unfinished, you’ve found a good place to split the work.

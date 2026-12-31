@@ -1,0 +1,113 @@
+---
+slug: "low-code-mvp-warranty-lookup"
+title: "How to Build a Low-Code MVP for Shop Warranty Lookups"
+description: "Build a low-code MVP in Retool for a shop taking repair calls. Try a sample sales sheet, a date rule and three tests for expired or incomplete service plans."
+category: "Tutorial"
+publishedAt: "2026-12-22"
+wordCount: 874
+readMinutes: 4
+heroAlt: "A purple roll of receipt paper unfurls across a shop counter."
+---
+
+“It’s the dishwasher. It stopped draining this morning. I bought it from you last Christmas.”
+
+Sam has a receipt number, a queue at the till and a spreadsheet open on the wrong year. The caller wants to know whether the shop can book a repair under the service plan.
+
+For a first **low-code MVP**, give Sam a much smaller job. Type in a receipt number, read back the appliance and see which dates need checking. Leave the repair decision with the person who can read the plan.
+
+This is a stripped-down version of the [warranty and service plan tracker](/ideas/warranty-service-plan-tracker). If you’re choosing between [small business app ideas](/startup-ideas), listen for a question someone has to answer while another person waits on the phone. That’s a good candidate for a one-screen tool.
+
+## Which part needs code?
+
+A table can already find a receipt. The tricky part is telling Sam what to do when the dates disagree.
+
+Look at this [fictional sales sheet](/downloads/weekend-examples/shop-sales.csv). The shop keeps the last day of each service plan as a separate field. Different plans can have different lengths.
+
+| Receipt | Appliance | Purchased | Last plan day |
+| --- | --- | --- | --- |
+| R-204 | Dishwasher | 2025-12-23 | 2026-12-22 |
+| R-205 | Tumble dryer | 2025-12-12 | 2026-12-11 |
+| R-206 | Cooker |  | 2027-04-30 |
+
+The shop’s rule for this exercise includes the last plan day. On 22 December, R-204 should say “Within plan dates”. On 23 December, it should say “Past plan end”.
+
+R-206 is the row I’d put in the demo. The end date is months away, but the sale date is missing. Sam needs to ask for the original receipt. A green tick would make that easy to miss.
+
+## Build the lookup in Retool
+
+These steps use Retool’s **classic app** editor. You’ll use its inputs and table, then write a small JavaScript function to handle the date rules. If you’re deciding how much code to take on, the [no-code MVP guide](/articles/no-code-mvp-guide-2026) covers the simpler starting point.
+
+Add two Text Input components. Name the first `receipt` and the second `callDate`. Give them visible labels, “Receipt number” and “Date of call”. For the demo, set their starting values to `R-204` and `2026-12-22`. Keeping the date editable lets you test tomorrow’s call without waiting until tomorrow.
+
+Create a [standalone transformer](https://docs.retool.com/queries/guides/transformers) called `sales`. A transformer is a calculation that returns a value for another part of the screen. Paste these rows into it.
+
+```js
+return [
+  { ref: "R-204", item: "Dishwasher", bought: "2025-12-23", end: "2026-12-22" },
+  { ref: "R-205", item: "Tumble dryer", bought: "2025-12-12", end: "2026-12-11" },
+  { ref: "R-206", item: "Cooker", bought: "", end: "2027-04-30" }
+]
+```
+
+You now have something you can change freely while the shop keeps using its original sheet. The same trick works for [other lookup tools](/startup-ideas) when you need a convincing demo before someone will give you access to a system.
+
+## Turn the shop’s date rule into a result
+
+Create a second transformer called `lookup`. Paste this into it.
+
+```js
+const rows = {{ sales.value }} ?? []
+const ref = String({{ receipt.value }} ?? "").trim().toUpperCase()
+const day = String({{ callDate.value }} ?? "").trim()
+const hits = rows.filter(row => row.ref === ref)
+
+function valid(s) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false
+  const d = new Date(s + "T00:00:00Z")
+  return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === s
+}
+
+if (!ref) return [{ status: "Enter a receipt number" }]
+if (!hits.length) return [{ status: "Check the receipt number" }]
+if (hits.length > 1) return [{ status: "Multiple items. Check the receipt" }]
+
+const sale = hits[0]
+const show = status => [{ ...sale, status }]
+if (!valid(day)) return show("Check the call date")
+if (!valid(sale.bought)) return show("Check the purchase date")
+if (!valid(sale.end) || sale.end < sale.bought) return show("Check the plan dates")
+if (day < sale.bought) return show("Call predates the sale")
+return show(day <= sale.end ? "Within plan dates" : "Past plan end")
+```
+
+Add a [Table component](https://docs.retool.com/classic-apps/reference/components/table) and use this expression for its data source.
+
+```text
+{{ lookup.value }}
+```
+
+With R-204 selected, put the status first, followed by appliance, receipt and both dates. Keep the status column visible even if the other cells are empty. Before anyone uses this for calls, remove the sample receipt and require staff to enter the actual call date.
+
+The comparison works because each date has the year first, followed by a two-digit month and day. The validation also catches dates like 30 February that JavaScript might otherwise roll into March. If your sheet supplies dates such as `03/04/26`, settle the format with the shop before you connect it.
+
+## Try to get the wrong answer
+
+Hand the keyboard to someone else. Ask them to try these calls and read the result aloud.
+
+| Receipt | Date of call | What Sam should see |
+| --- | --- | --- |
+| R-204 | 2026-12-22 | Within plan dates |
+| R-204 | 2026-12-23 | Past plan end |
+| R-206 | 2026-12-22 | Check the purchase date |
+| R-204 | 2026-02-30 | Check the call date |
+| R-999 | 2026-12-22 | Check the receipt number |
+
+Now copy the dishwasher row and change the appliance in the copy to “Fridge”. Keep the same receipt number. A shop really can sell two appliances on one receipt. The screen should stop and ask Sam to check which item the caller means.
+
+We tested the JavaScript against these examples locally. Before handing over the screen, try the same cases in your Retool app. Pay attention to what stays visible when you replace a valid receipt with a missing one.
+
+## What would make this worth keeping?
+
+Ask Sam to replay the last three repair calls with made-up customer details. Where did they have to leave the screen? If every caller quotes a serial number, your next change is a serial-number search. If nobody has the paperwork, the shop may need a better way to send receipts.
+
+The most useful thing to hear is the exact question Sam still can’t answer. Write it down before you [choose the next feature or app to build](/startup-ideas).

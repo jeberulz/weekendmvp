@@ -1,3 +1,5 @@
+import { campaignValue, landingPath } from "./signup-attribution.ts";
+
 /**
  * Analytics event helper, ported from the legacy `trackEvent()` in
  * scripts.js (lines 357-404). Sends to Google Analytics (gtag) and mirrors
@@ -61,7 +63,10 @@ export function trackEvent(
         typeof props.button_text === "string"
           ? { ...props, content_name: props.button_text }
           : props;
-      window.fbq("track", metaEventName, metaProps);
+      const mirrorProps = name === "sign_up"
+        ? (props.method === undefined ? {} : { method: props.method })
+        : metaProps;
+      window.fbq("track", metaEventName, mirrorProps);
     } else {
       window.fbq("trackCustom", name, props);
     }
@@ -157,10 +162,8 @@ export function trackDashboardEvent(event: DashboardEvent): void {
 
 /**
  * WP95 funnel events for the founder journey (wizard, launch, review, chat).
- * Props are plain tokens only: a wizard step name, an artifact kind, a source
- * enum, a day bucket. The allowlist drops any other key, and `isToken` drops
- * any value that is not a short lowercase token, so free text, an email, a
- * business name or idea content cannot be forwarded even by mistake.
+ * Wizard and workspace props are plain tokens. Signup additionally accepts a
+ * sanitized landing path and campaign source. Each event has its own allowlist.
  *
  * Consent: with no `window.gtag` nothing is sent, and the once-only helpers
  * then remember nothing, so a visit before consent does not use up the shot.
@@ -173,14 +176,8 @@ export type WorkspaceEvent =
   | { name: "review_changes_asked"; props: { piece: string } }
   | { name: "first_wren_message"; props: Record<string, never> }
   | { name: "workspace_return"; props: { days_away: "1" | "2_6" | "7_plus" } }
-  /**
-   * WP109. A new platform account was created. `method` is present when
-   * AuthCard recorded it in signup mode; a magic link completed on another
-   * device fires without it. Sent once per account per browser via
-   * `trackWorkspaceEventOnce`, only while the account is fresh (see
-   * SignupTracker) so returning sign-ins never fire it.
-   */
-  | { name: "sign_up"; props: { method?: SignupMethod } };
+  /** The server granted this browser the signup claim. */
+  | { name: "sign_up"; props: { method?: SignupMethod; first_landing_path?: string; utm_source?: string } };
 
 export const WORKSPACE_EVENT_PROPS = {
   wizard_step_finished: ["step"],
@@ -190,7 +187,7 @@ export const WORKSPACE_EVENT_PROPS = {
   review_changes_asked: ["piece"],
   first_wren_message: [],
   workspace_return: ["days_away"],
-  sign_up: ["method"],
+  sign_up: ["method", "first_landing_path", "utm_source"],
 } as const satisfies { [N in WorkspaceEvent["name"]]: readonly string[] };
 
 const TOKEN = /^[a-z0-9_]{1,32}$/;
@@ -210,7 +207,13 @@ export function trackWorkspaceEvent(event: WorkspaceEvent): boolean {
   const allowed: readonly string[] = WORKSPACE_EVENT_PROPS[event.name];
   const props: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(event.props)) {
-    if (allowed.includes(key) && isToken(value)) props[key] = value;
+    if (!allowed.includes(key)) continue;
+    if (key === "first_landing_path" || key === "utm_source") {
+      const clean = key === "first_landing_path" ? landingPath(value) : campaignValue(value);
+      if (clean) props[key] = clean;
+    } else if (isToken(value)) {
+      props[key] = value;
+    }
   }
   trackEvent(event.name, props);
   return true;

@@ -42,7 +42,7 @@ import {
 } from "@/components/hubs/hub-data";
 import { IdeaBrowser } from "@/components/public/IdeaBrowser";
 import { LinkTabs } from "@/components/public/LinkTabs";
-import { LiveBanner } from "@/components/live/LiveBanner";
+import { starterHref, workshopHref } from "@/lib/live/workshop-links";
 import { PageHeader } from "@/components/public/PageHeader";
 import { PublicShell } from "@/components/public/PublicShell";
 import { InkBand, KeepBrowsing, SectionHeading } from "@/components/public/Sections";
@@ -137,6 +137,14 @@ const AUDIENCE_PAGES: Record<string, AudiencePage> = {
     ],
     articleLinks: [
       {
+        href: "/articles/fintech-startup-ideas-csv",
+        label: "Test five fintech ideas with fictional CSV files →",
+      },
+      {
+        href: "/articles/prompt-regression-testing-support-emails",
+        label: "Test a prompt change against ten support emails →",
+      },
+      {
         href: "/articles/design-csv-import-b2b",
         label: "Design a CSV import for your first B2B users →",
       },
@@ -187,6 +195,10 @@ const AUDIENCE_PAGES: Record<string, AudiencePage> = {
       },
     ],
     articleLinks: [
+      {
+        href: "/articles/vibe-coding-design-sprint-weekend",
+        label: "Run a weekend design sprint with a working prototype →",
+      },
       {
         href: "/articles/vibe-coding-for-designers",
         label: "Vibe coding for designers: ship a real app in a weekend →",
@@ -442,6 +454,10 @@ const AUDIENCE_PAGES: Record<string, AudiencePage> = {
     ],
     articleLinks: [
       {
+        href: "/articles/scale-weekend-app-traffic-spike",
+        label: "Rehearse a burst of signups before launch →",
+      },
+      {
         href: "/articles/ship-it-saturday-framework",
         label: "Ship It Saturday framework →",
       },
@@ -527,6 +543,12 @@ const AUDIENCE_PAGES: Record<string, AudiencePage> = {
           "Test with ad spend, landing pages, or content experiments before writing a line of code.",
       },
     ],
+    articleLinks: [
+      {
+        href: "/articles/ecommerce-landing-page-maker-variants",
+        label: "Compare three WooCommerce pages from grind selection to checkout →",
+      },
+    ],
     resources: [
       {
         title: "Marketing Examples",
@@ -571,6 +593,12 @@ const AUDIENCE_PAGES: Record<string, AudiencePage> = {
         title: "Service-to-SaaS Path",
         description:
           "Automate one repeatable deliverable first, then sell it as a lightweight product to similar clients.",
+      },
+    ],
+    articleLinks: [
+      {
+        href: "/articles/vibe-coding-mvp-freelance-scope-creep",
+        label: "Build a tool that spots freelance scope creep →",
       },
     ],
     resources: [
@@ -667,6 +695,16 @@ const AUDIENCE_PAGES: Record<string, AudiencePage> = {
         title: "ROI-First Judgment",
         description:
           "You can quickly reject nice-to-have ideas and focus on tools that save time or recover revenue.",
+      },
+    ],
+    articleLinks: [
+      {
+        href: "/articles/low-code-mvp-warranty-lookup",
+        label: "Build a warranty lookup for repair calls →",
+      },
+      {
+        href: "/articles/saas-startup-ideas-small-business-spreadsheets",
+        label: "Find five SaaS ideas in everyday spreadsheets →",
       },
     ],
     resources: [
@@ -877,7 +915,11 @@ async function CachedAudienceHub({ slug }: { slug: string }) {
       />
 
       {slug === "non-technical" ? (
-        <LiveBanner src="ideas-non-technical" />
+        <Container className="pt-6">
+          <Link href={workshopHref("ideas-non-technical", "builder-choice", "builder-choice")} className="font-medium text-home-orange-ink underline underline-offset-4">
+            Join the free clinic and choose an AI app builder
+          </Link>
+        </Container>
       ) : null}
 
       <LinkTabs
@@ -953,7 +995,7 @@ async function CachedAudienceHub({ slug }: { slug: string }) {
       ) : null}
 
       {/* Resources */}
-      {resources.length > 0 ? (
+      {resources.length > 0 || slug === "solo-founders" ? (
         <section aria-labelledby="resources-heading" className="py-14 lg:py-20">
           <Container className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2 lg:gap-14">
             <h2
@@ -963,6 +1005,16 @@ async function CachedAudienceHub({ slug }: { slug: string }) {
               Resources for <Em>{page.name}</Em>
             </h2>
             <ul className="border-t border-home-ink">
+              {slug === "solo-founders" && (
+                <li className="border-b border-home-rule py-5 leading-relaxed text-home-ink-2">
+                  Building around a day job? Weekend MVP’s five daily emails help you pick and test one idea.
+                  John’s free Saturday workshop turns that idea into a weekend plan.
+                  <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 font-medium text-home-orange-ink">
+                    <Link className="underline underline-offset-4" href={starterHref("ideas-solo-founders", "solo-ideas-program")}>Get the free 5-to-9 Starter</Link>
+                    <Link className="underline underline-offset-4" href={workshopHref("ideas-solo-founders", "solo-ideas-workshop", "idea-to-mvp")}>See the next Idea to MVP workshop</Link>
+                  </div>
+                </li>
+              )}
               {resources.map((resource) => (
                 <li key={resource.url} className="border-b border-home-rule">
                   <NavExternalLink

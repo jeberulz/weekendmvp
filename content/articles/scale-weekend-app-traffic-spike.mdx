@@ -1,0 +1,82 @@
+---
+slug: "scale-weekend-app-traffic-spike"
+title: "How to Scale a Weekend App Before Its First Traffic Spike"
+description: "Test your weekend app before a newsletter sends traffic. Rehearse 21 signups, a duplicate and a slow welcome email, then check who actually made the list."
+category: "Tutorial"
+publishedAt: "2026-12-22"
+wordCount: 963
+readMinutes: 5
+heroAlt: "An open red envelope with a bright triangular flap on a dark surface."
+---
+
+The newsletter goes out at nine. At 9:04 someone replies, “I tried twice but I never got the email. Am I on the list?”
+
+If you can look up their address and answer that question, you’re a long way towards handling your first traffic spike. If the only evidence you have is a green tick on the form, you’ve got some work to do tonight.
+
+Here’s a small rehearsal for a [waitlist manager](/ideas/waitlist-manager). You can reuse it for any [weekend startup idea](/startup-ideas) that takes a booking, saves a request or promises a follow-up. You’ll need a test copy of your app, a way to inspect saved records and a fake inbox.
+
+## What broke when we sent 21 signup requests?
+
+We built a little signup service on a laptop with Python and SQLite. Five workers sent 20 different addresses and one repeat. We held back the welcome messages until every request had finished.
+
+On the first pass the fake mail service stalled for two seconds, then rejected reader 07’s message without accepting it for delivery. Everyone else got through.
+
+| Checkpoint | People saved | Messages in the test inbox | Still waiting |
+| --- | ---: | ---: | ---: |
+| All 21 requests finished | 20 | 0 | 20 |
+| First delivery pass | 20 | 19 | 1 |
+| After one retry | 20 | 20 | 0 |
+
+Reader 07 was the person who signed up twice. **We could answer their question before we fixed their email.** Their address was on the list, and we could see the one welcome message that still needed sending.
+
+The 21 requests finished in 49 milliseconds in that local run. That figure is almost useless for predicting launch capacity. The important detail is that the two-second delay began after the last signup had already been saved. A slow inbox couldn’t hold the form open.
+
+## How do you run the same check on your app?
+
+Start with a blank test list. Point the mailer at a local inbox or replace it with a function that records the recipient in a file. Check that your test environment has no route to real subscribers. Pause the process that sends pending mail.
+
+Use addresses from `reader01@example.test` through `reader20@example.test`. Send ` READER07@example.test ` once more, including the spaces. Our form trims spaces and treats upper and lower case as the same address for this list. Write down your own rule before counting duplicates.
+
+If you’re using a coding assistant, give it this brief.
+
+```text
+Find the signup handler in this project. Show me what it saves
+and where it sends email. Use an empty local test database.
+
+Run 21 submissions with at most five in flight. Use the 20
+fictional addresses and repeat reader 07 in upper case.
+Do not call any external email service.
+
+Before delivery, show the saved addresses and pending messages.
+Make the first delivery to reader 07 fail before acceptance.
+Retry only pending messages. Compare the final inbox with the
+original list, including how many copies each person received.
+```
+
+[Download the rehearsal worksheet](/downloads/weekend-examples/signup-rehearsal.csv) and fill in the observed counts. Keep the actual addresses beside the totals. An inbox with two welcomes for reader 08 and none for reader 07 still contains 20 messages.
+
+## Where should the welcome email go?
+
+Suppose your signup handler saves a row, sends an email and then responds to the browser. If the email call hangs, the visitor may reload and start again. If the app stops between saving the row and requesting delivery, you can also lose track of the promise you made.
+
+Save two things together in one database transaction. One is the signup. The other is a small job that says “send this signup its welcome”. Put a unique constraint on the list and normalised address, and allow one welcome job per signup. When a repeated request finds the existing signup, it can return the same confirmation.
+
+A separate worker picks up the job and records whether delivery succeeded. Start with one worker so two processes can’t pick up the same job at the same time. This is the [transactional outbox pattern described by AWS](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html). For the rehearsal, the worker can be a command you run yourself.
+
+You can often spot the same split while browsing [other app ideas](/startup-ideas). A dog walker needs the booking even if the reminder goes missing. A repair shop needs the fault report even if the technician’s phone is off. Ask which record the owner would search for when somebody calls.
+
+## What if the email arrived but the app timed out?
+
+That’s the awkward case. Our fake service rejected the message before taking it. A real service might accept the message and lose the response on its way back.
+
+Keep a stable ID for the welcome job. If your provider supports duplicate protection, follow its rules for reusing that ID. Otherwise check the provider’s activity log before resending an uncertain message. A unique signup row alone can’t prevent two deliveries.
+
+## Would you still launch tomorrow?
+
+I’d make the call from three observations.
+
+- **A success screen with no saved row.** Hold the promotion. Make the form wait for the database to confirm the write. Force a failed write and check that the visitor can try again.
+- **Every person saved, but pending mail keeps growing.** Time how long the oldest message has waited. If the email contains an essential access link, fix delivery before launch. A simple waitlist can say “You’re on the list. Your welcome email may take a few minutes.”
+- **The form slows down as you add visitors.** Repeat the test in an isolated staging environment at the burst you expect. Record failed requests, the time by which 95% of responses finished and how long the backlog took to clear. Check your host’s limits against [Vercel’s production checklist](https://vercel.com/docs/production-checklist) if that’s where you deploy.
+
+For the next [idea you build over a weekend](/startup-ideas), write the first worried customer email before you write the launch announcement. Then practise answering it from the records your app actually keeps.

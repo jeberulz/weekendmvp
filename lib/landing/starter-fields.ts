@@ -22,7 +22,7 @@ const starterBlocks = {
         one: day(1), two: day(2), three: day(3), four: day(4), five: day(5),
       }, { label: "Email sequence" }),
       followUp: text("After the emails", true),
-      buildAlongLabel: text("Build-Along link label · keep {buildAlongPrice}"),
+      calendarLabel: text("Free Saturday workshop calendar link"),
     }),
   },
   founderNote: {
@@ -50,11 +50,11 @@ const starterBlocks = {
       questions: fields.blocks({
         plain: { label: "Question and answer", schema: fields.object({ question, answer: text("Answer", true) }) },
         nextSteps: {
-          label: "Question with Build-Along and guide links",
+          label: "Question with workshop calendar and guide links",
           schema: fields.object({
             question,
-            intro: text("Before the Build-Along link", true),
-            buildAlongLabel: text("Build-Along link label · keep {buildAlongPrice}"),
+            intro: text("Before the workshop calendar link", true),
+            calendarLabel: text("Free Saturday workshop calendar link"),
             continuation: text("Before the Builder guide link", true),
             guideLabel: text("Builder guide link label"),
           }),

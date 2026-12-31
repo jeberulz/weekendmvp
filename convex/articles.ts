@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { internalMutation, query } from "./_generated/server";
+import { internalMutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import schema from "./schema";
 
 const articleFields = schema.tables.articles.validator.fields;
@@ -12,16 +12,18 @@ const articleDoc = v.object({
   _creationTime: v.number(),
 });
 
+function findBySlug(ctx: QueryCtx, slug: string) {
+  return ctx.db
+    .query("articles")
+    .withIndex("by_slug", (q) => q.eq("slug", slug))
+    .unique();
+}
+
 /** Look up a single article by slug. Returns null when not found. */
 export const bySlug = query({
   args: { slug: v.string() },
   returns: v.union(articleDoc, v.null()),
-  handler: async (ctx, { slug }) => {
-    return await ctx.db
-      .query("articles")
-      .withIndex("by_slug", (q) => q.eq("slug", slug))
-      .unique();
-  },
+  handler: (ctx, { slug }) => findBySlug(ctx, slug),
 });
 
 /** All articles, newest first by publishedAt (optionally capped). */
@@ -50,6 +52,26 @@ export const allForSitemap = query({
   },
 });
 
+function revalidateArticle(ctx: MutationCtx, slug: string) {
+  return ctx.scheduler.runAfter(0, internal.revalidate.run, {
+    tags: [`article:${slug}`, "articles"],
+  });
+}
+
+/** Check the slug and insert in one transaction so a release never patches a competing write. */
+export const insertBySlug = internalMutation({
+  args: articleFields,
+  returns: v.id("articles"),
+  handler: async (ctx, args) => {
+    if (await findBySlug(ctx, args.slug)) {
+      throw new Error(`Article slug already exists: ${args.slug}`);
+    }
+    const id = await ctx.db.insert("articles", args);
+    await revalidateArticle(ctx, args.slug);
+    return id;
+  },
+});
+
 /**
  * Insert-or-patch an article by slug (seed pipeline + future editor).
  * Schedules a Next.js cache revalidation for `article:<slug>` + `articles`.
@@ -58,10 +80,7 @@ export const upsertBySlug = internalMutation({
   args: articleFields,
   returns: v.id("articles"),
   handler: async (ctx, args) => {
-    const existing = await ctx.db
-      .query("articles")
-      .withIndex("by_slug", (q) => q.eq("slug", args.slug))
-      .unique();
+    const existing = await findBySlug(ctx, args.slug);
     let id;
     if (existing) {
       await ctx.db.patch(existing._id, args);
@@ -69,9 +88,7 @@ export const upsertBySlug = internalMutation({
     } else {
       id = await ctx.db.insert("articles", args);
     }
-    await ctx.scheduler.runAfter(0, internal.revalidate.run, {
-      tags: [`article:${args.slug}`, "articles"],
-    });
+    await revalidateArticle(ctx, args.slug);
     return id;
   },
 });

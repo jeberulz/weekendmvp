@@ -7,12 +7,15 @@ import { LiveButton } from "@/components/live/LiveButton";
 import { LiveFaq } from "@/components/live/LiveFaq";
 import { LocalTime } from "@/components/live/LocalTime";
 import { LumaRegisterLink } from "@/components/live/LumaRegisterLink";
-import { PersistLiveAttrib } from "@/components/live/PersistLiveAttrib";
 import { Em } from "@/components/home/ui";
 import { JsonLd } from "@/components/primitives/JsonLd";
 import { newsreaderEditorial } from "@/lib/fonts";
-import { FREE_WEBINAR, LIVE_ASSETS, STARTUP_IDEAS_HREF, liveUrls } from "@/lib/live/config";
+import { FREE_WEBINAR, LIVE_ASSETS, liveUrls } from "@/lib/live/config";
 import { freeWebinarSearchMetadata, readFreeWebinar } from "@/lib/landing/read-free-webinar";
+import { SUPPORT_EMAIL } from "@/lib/legal/support";
+import { workshopHref } from "@/lib/live/workshop-links";
+import { publicReplay } from "@/lib/live/hub";
+import { hydrotrailSession } from "@/lib/live/sessions";
 import { freeWebinarPhase } from "@/lib/live/schedule";
 import { readLiveClockMs } from "@/lib/live/now";
 import { cn } from "@/lib/utils";
@@ -34,7 +37,13 @@ const DEMO_IDEA_HREF = `/ideas/${LIVE_ASSETS.demoIdeaSlug || "hydration-app-for-
 export const instant = false;
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { title, description } = freeWebinarSearchMetadata(await getFreeWebinarCopy());
+  await connection();
+  const { title, description } = readLiveClockMs() >= FREE_WEBINAR.endAt
+    ? {
+        title: "HydroTrail session archive | Weekend MVP Live",
+        description: "The HydroTrail workshop has ended. Explore the hydration app outline, check replay availability and find upcoming free workshops.",
+      }
+    : freeWebinarSearchMetadata(await getFreeWebinarCopy());
   return {
     title: { absolute: title },
     description,
@@ -57,7 +66,7 @@ export async function generateMetadata(): Promise<Metadata> {
       images: [
         {
           url: `${SITE}/image/og-image.png`,
-          alt: TITLE,
+          alt: title,
           type: "image/png",
           width: 1200,
           height: 630,
@@ -74,7 +83,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-function freeWebinarSchema(description: string) {
+function freeWebinarSchema(description: string, archived: boolean) {
   return buildGraph(
     personSchema(),
     organizationSchema(),
@@ -83,7 +92,7 @@ function freeWebinarSchema(description: string) {
       { label: "Live", href: `${SITE}/live` },
       { label: "Live in one hour", href: `${SITE}/live/48-hours` },
     ]),
-    {
+    archived ? null : {
       "@type": "EducationEvent",
       name: TITLE,
       description,
@@ -131,16 +140,16 @@ export default async function FreeWebinarPage() {
   const now = readLiveClockMs();
   const phase = freeWebinarPhase(now);
   const urls = liveUrls();
+  const replay = publicReplay(hydrotrailSession(), urls);
   const proof = LIVE_ASSETS.freeProofQuotes;
   const copy = await getFreeWebinarCopy();
   const { hero, whatItDoes, screens, agenda, promise, weekendTest, leaveWith, host, proofQuotes, finalCta, faq } = copy;
-  const schema = freeWebinarSchema(freeWebinarSearchMetadata(copy).description);
+  const schema = freeWebinarSchema(freeWebinarSearchMetadata(copy).description, now >= FREE_WEBINAR.endAt);
 
   return (
     <div
       className={`${newsreaderEditorial.variable} theme-desk overflow-x-clip bg-home-paper font-sans text-home-ink selection:bg-home-orange/20`}
     >
-      <PersistLiveAttrib />
       <JsonLd schema={schema} />
 
       <main>
@@ -181,14 +190,14 @@ export default async function FreeWebinarPage() {
               {freeWebinarText(hero.replay.body)}
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
-              <LiveButton href={STARTUP_IDEAS_HREF} variant="primary">
-                Browse free ideas
+              <LiveButton href="/starter-kit" variant="primary">
+                Get the free Starter Kit
               </LiveButton>
               <Link
-                href="/live/build-along"
+                href={workshopHref("hydrotrail-archive", "calendar")}
                 className={`text-sm font-medium text-home-ink underline decoration-home-rule underline-offset-4 ${FOCUS}`}
               >
-                See the build-along on Sat 14 Nov
+                See the free workshop calendar
               </Link>
             </div>
           </section>
@@ -198,20 +207,17 @@ export default async function FreeWebinarPage() {
               {hero.ended.title + " "}<Em>{hero.ended.accent}</Em>
             </h1>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-[#4A453C]">
-              {urls.youtubeReplayUrl ? hero.ended.replayReady : hero.ended.replayPending}{" "}
+              {replay ? hero.ended.replayReady : hero.ended.replayPending}{" "}
               {hero.ended.ending}
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
-              {urls.youtubeReplayUrl ? (
-                <LiveButton href={urls.youtubeReplayUrl} external variant="primary">
+              {replay ? (
+                <LiveButton href={replay} external variant="primary">
                   Watch the replay on YouTube
                 </LiveButton>
               ) : null}
-              <LiveButton
-                href={STARTUP_IDEAS_HREF}
-                variant={urls.youtubeReplayUrl ? "ghost" : "primary"}
-              >
-                Browse free ideas
+              <LiveButton href={workshopHref("hydrotrail-archive", "calendar")} variant={replay ? "ghost" : "primary"}>
+                See the free workshop calendar
               </LiveButton>
               <Link
                 href="/starter-kit"
@@ -528,7 +534,16 @@ export default async function FreeWebinarPage() {
           </section>
         ) : null}
 
-        <LiveFaq heading={faq.title} items={freeFaqItemsVisible(faq)} />
+        {phase === "open" || phase === "live" ? (
+          <LiveFaq heading={faq.title} items={freeFaqItemsVisible(faq)} />
+        ) : (
+          <section className="mx-auto max-w-[1120px] space-y-4 px-5 pb-20 sm:px-10">
+            <p>Questions about the replay? <a className={`underline underline-offset-4 ${FOCUS}`} href={`mailto:${SUPPORT_EMAIL}`}>Email John</a>.</p>
+            <Link href={workshopHref("hydrotrail-archive", "end")} className={`font-semibold text-home-orange-ink underline underline-offset-4 ${FOCUS}`}>
+              Back to Weekend MVP Live
+            </Link>
+          </section>
+        )}
 
         {/* Final CTA — only useful while registration is open */}
         {phase === "open" ? (

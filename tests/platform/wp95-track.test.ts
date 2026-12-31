@@ -87,8 +87,9 @@ describe("WP95 funnel events", () => {
   });
 
   test("every event has an allowlist entry and none lists a free-text key", () => {
-    // WP109 adds "method" (google | email) for sign_up — a closed enum, not free text.
-    for (const keys of Object.values(WORKSPACE_EVENT_PROPS)) {
+    expect(WORKSPACE_EVENT_PROPS.sign_up).toEqual(["method", "first_landing_path", "utm_source"]);
+    for (const [event, keys] of Object.entries(WORKSPACE_EVENT_PROPS)) {
+      if (event === "sign_up") continue;
       for (const key of keys) expect(["step", "source", "piece", "days_away", "method"]).toContain(key);
     }
   });

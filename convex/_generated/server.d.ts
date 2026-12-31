@@ -28,6 +28,8 @@ import type { DataModel } from "./dataModel.js";
  * `convex.config.ts`.
  */
 type Env = {
+  readonly BEEHIIV_API_KEY: string | undefined;
+  readonly BEEHIIV_PUBLICATION_ID: string | undefined;
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
   readonly EDITORIAL_PUBLIC_SITE_URL: string | undefined;
@@ -35,6 +37,11 @@ type Env = {
   readonly EDITORIAL_STAGING_BACKEND_URL: string | undefined;
   readonly EDITORIAL_STAGING_BYPASS_SECRET: string | undefined;
   readonly LEGACY_PAYMENTS_BRIDGE_SECRET: string | undefined;
+  readonly LIVE_BEEHIIV_AUTOMATIONS: string | undefined;
+  readonly LIVE_REGISTER_SECRET: string | undefined;
+  readonly LIVE_REGISTRATION_ENABLED: string | undefined;
+  readonly LIVE_RESEND_API_KEY: string | undefined;
+  readonly LIVE_RESEND_FROM: string | undefined;
   readonly LIVE_WORKSHOP_BILLING_BRIDGE_SECRET: string | undefined;
   readonly MEMBERSHIP_BILLING_BRIDGE_SECRET: string | undefined;
   readonly PLATFORM_BILLING_BRIDGE_SECRET: string;

@@ -48,7 +48,7 @@ import {
 import { IdeaBrowser } from "@/components/public/IdeaBrowser";
 import { LiveBanner, type LiveBannerHeroCopy } from "@/components/live/LiveBanner";
 import { LiveHubLine, type LiveHubEndCopy } from "@/components/live/LiveHubLine";
-import { freeWebinarTitlePlain } from "@/lib/live/config";
+import { workshopHref, starterHref } from "@/lib/live/workshop-links";
 import { PageHeader } from "@/components/public/PageHeader";
 import { PublicShell } from "@/components/public/PublicShell";
 import { InkBand, SectionHeading } from "@/components/public/Sections";
@@ -267,12 +267,12 @@ const TOOL_PAGES: Record<string, ToolPage> = {
     liveCta: {
       hero: {
         headline: "Cursor examples are easy to find. Shipping one by Sunday isn't.",
-        body: "Free live hour, Sat 31 Oct, 16:00 GMT. One idea, three screens, the 48-hour plan. Not a tool tour.",
-        cta: "Watch it live, free",
+        body: "Bring one idea and a question. See how John scopes a project around a day job.",
+        cta: "See the next free workshop",
       },
       end: {
-        lead: "See one idea scoped, built to its first screen and planned for Sunday, live and free on Sat 31 Oct at 16:00 GMT.",
-        linkLabel: freeWebinarTitlePlain(),
+        lead: "Want to build alongside John on Saturday?",
+        linkLabel: "See the next free workshop",
       },
     },
   },
@@ -479,6 +479,10 @@ const TOOL_PAGES: Record<string, ToolPage> = {
     },
     articleLinks: [
       {
+        href: "/articles/claude-code-projects-parallel-tasks",
+        label: "Run three tasks in parallel with Claude Code Projects →",
+      },
+      {
         href: "/articles/claude-projects-vs-claude-code",
         label: "Claude Projects vs Claude Code →",
       },
@@ -590,6 +594,10 @@ const TOOL_PAGES: Record<string, ToolPage> = {
     },
     articleLinks: [
       {
+        href: "/articles/bolt-landing-page-painter-quotes",
+        label: "Build a painter’s quote form in Bolt →",
+      },
+      {
         href: "/articles/lovable-vs-bolt-vs-replit-2026",
         label: "Lovable vs Bolt vs Replit: which to use this weekend →",
       },
@@ -634,12 +642,12 @@ const TOOL_PAGES: Record<string, ToolPage> = {
     liveCta: {
       hero: {
         headline: "Bolt makes the first screen fast. Scope decides if you finish.",
-        body: "Free live hour, Sat 31 Oct, 16:00 GMT: the weekend test, one live build to first screen, and the Fri–Sun plan.",
-        cta: "Save my free seat",
+        body: "Bring one idea and a question. See how John scopes a project around a day job.",
+        cta: "See the next free workshop",
       },
       end: {
-        lead: "Watch one idea go from its page to its first screen, plus the Friday-to-Sunday plan, free and live on Sat 31 Oct at 16:00 GMT.",
-        linkLabel: freeWebinarTitlePlain(),
+        lead: "Want to build alongside John on Saturday?",
+        linkLabel: "See the next free workshop",
       },
     },
   },
@@ -749,12 +757,12 @@ const TOOL_PAGES: Record<string, ToolPage> = {
       hero: {
         headline:
           "Before you open Lovable, run your idea through the weekend test.",
-        body: "Free live hour, Sat 31 Oct, 16:00 GMT: six checks, then one idea from its page to its first screen, live.",
-        cta: "Join free on 31 Oct",
+        body: "Bring one idea and a question. See how John scopes a project around a day job.",
+        cta: "See the next free workshop",
       },
       end: {
-        lead: "Want to see the whole weekend before you start in Lovable? It's a free live hour on Sat 31 Oct at 16:00 GMT.",
-        linkLabel: freeWebinarTitlePlain(),
+        lead: "Want to build alongside John on Saturday?",
+        linkLabel: "See the next free workshop",
       },
     },
   },
@@ -873,6 +881,16 @@ const TOOL_PAGES: Record<string, ToolPage> = {
           href: "/articles/no-code-mvp-guide-2026",
           label: "No-Code MVP: How to Build One in a Weekend →",
         },
+      },
+      {
+        question: "Is there software that can spin up an MVP over a weekend?",
+        answer:
+          "Yes: Lovable and Bolt.new turn a plain-English description into a working app, and Bubble, Softr, and Glide let you start from a template. Define one job, pick one tool, and ship a shareable link to 10 users.",
+      },
+      {
+        question: "What's the best tool to build an MVP if I can't code?",
+        answer:
+          "Start with Lovable or Bolt.new, where you describe the app in plain English and get something working with no setup. If your data already lives in a spreadsheet or the app needs heavier logic, use Glide or Softr for a Google Sheet or Airtable base, and Bubble for logins and complex logic.",
       },
     ],
   },
@@ -1417,7 +1435,7 @@ async function CachedToolHub({ slug }: { slug: string }) {
         ) : null}
       </PageHeader>
 
-      <LiveBanner src={liveSrc} copy={page.liveCta?.hero} />
+      {page.liveCta && <LiveBanner src={liveSrc} copy={page.liveCta.hero} />}
 
       {page.relatedHub || (page.articleLinks && page.articleLinks.length > 0) ? (
         <Container className="flex flex-col gap-3 pt-10">
@@ -1476,6 +1494,37 @@ async function CachedToolHub({ slug }: { slug: string }) {
       {page.faqs?.length ? (
         <HubFaq items={page.faqs} variant="questions" labelledBy="strengths-heading" />
       ) : null}
+
+      {slug === "claude" && (
+        <Container className="pt-10">
+          <h2 className="font-editorial text-3xl">What can I build with Claude this weekend?</h2>
+          <p className="mt-3 max-w-[65ch] leading-relaxed text-home-ink-2">
+            Start with one task. Turn a teacher’s lesson notes into a week of music practice,
+            or help a Shopify merchant set up their first wholesale order.
+            Pick one input and one result you can show by Sunday.{" "}
+            <Link href={workshopHref(liveSrc, "claude-projects-workshop", "claude-projects")} className="font-medium text-home-orange-ink underline underline-offset-4">
+              See the next Claude projects workshop
+            </Link>
+          </p>
+        </Container>
+      )}
+      {slug === "no-code" && (
+        <Container className="flex flex-wrap gap-x-6 gap-y-3 pt-8">
+          <Link href={workshopHref(liveSrc, "no-code-clinic-tool-choice", "builder-choice")} className="font-medium text-home-orange-ink underline underline-offset-4">
+            Join the free clinic and choose an AI app builder
+          </Link>
+          <Link href={starterHref(liveSrc, "no-code-weekend")} className="font-medium text-home-orange-ink underline underline-offset-4">
+            Scope a weekend MVP with the free 5-to-9 Starter
+          </Link>
+        </Container>
+      )}
+      {slug === "claude-code" && (
+        <Container className="pt-8">
+          <Link href={starterHref(liveSrc, "claude-code-examples")} className="font-medium text-home-orange-ink underline underline-offset-4">
+            Pick an example and scope it with the free 5-to-9 Starter
+          </Link>
+        </Container>
+      )}
 
       {/* Curated "start here" set — editorial, above the full list */}
       {page.featured && featuredCards.length > 0 ? (

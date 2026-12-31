@@ -1,6 +1,6 @@
 {
-  "seoTitle": "{eventTitle}",
-  "seoDescription": "Free {durationMinutes}-minute live build on {sessionStart}. Watch HydroTrail, a hydration coach for hikers, go from an empty folder to its first working screen with Claude Code. Register for reminders and the {replayDays}-day replay.",
+  "seoTitle": "HydroTrail | {eventTitle}",
+  "seoDescription": "Explore the HydroTrail build plan, screen sketches and agenda for the free {durationMinutes}-minute webinar on {sessionStart}. Registrants receive a {replayDays}-day replay.",
   "hero": {
     "open": {
       "intro": "On Saturday I build",
@@ -18,14 +18,14 @@
     "replay": {
       "title": "This session has",
       "accent": "ended.",
-      "body": "Registrants: the replay is in your email, for {replayDays} days after the session. After that, an edited version goes up on YouTube. Missed it? Start with the free library and the Starter Kit."
+      "body": "If you registered, check your email for the replay. You have {replayDays} days after the session to watch it. The HydroTrail plan and screen sketches are below."
     },
     "ended": {
-      "title": "This session has",
-      "accent": "ended.",
+      "title": "HydroTrail",
+      "accent": "session outline",
       "replayReady": "An edited replay is on YouTube.",
-      "replayPending": "An edited replay is coming to YouTube.",
-      "ending": "Next free webinar coming soon."
+      "replayPending": "The public replay isn’t available yet.",
+      "ending": "Explore the four planned screens and the steps for building a hiking app with Claude Code."
     }
   },
   "whatItDoes": {

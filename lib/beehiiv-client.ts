@@ -24,6 +24,13 @@ export const GUIDE_AUTOMATION_ID =
 export const PROOF_OF_WORK_AUTOMATION_ID =
   "aut_de485adc-9924-4b55-a1b3-fa1b8599d6c0" as const;
 
+/** Subscriber tag applied to Grok Bot masterclass waitlist signups. */
+export const GROK_BOT_MASTERCLASS_WAITLIST_TAG =
+  "grok-bot-masterclass-waitlist" as const;
+
+/** Tags a caller may request via /api/subscribe (allowlisted server-side). */
+export type AllowedTag = typeof GROK_BOT_MASTERCLASS_WAITLIST_TAG;
+
 export type AllowedAutomationId =
   | typeof DEFAULT_AUTOMATION_ID
   | typeof SHIPABLE_WAITLIST_AUTOMATION_ID
@@ -36,12 +43,20 @@ export type SubscribeParams = {
   automationIds?: AllowedAutomationId[];
   utmCampaign?: string;
   utmSource?: string;
+  /** Allowlisted subscriber tag names to apply after enrollment. */
+  tags?: AllowedTag[];
 };
 
 export type SubscribeResult = {
   ok: boolean;
   message: string;
   status?: number;
+  /**
+   * Whether the requested tags were applied. Undefined when no tags were
+   * requested. Callers whose flow depends on the tag must treat false as a
+   * failure even when ok is true.
+   */
+  tagsApplied?: boolean;
 };
 
 /**
@@ -56,6 +71,7 @@ export async function subscribeViaApi({
   automationIds,
   utmCampaign,
   utmSource,
+  tags,
 }: SubscribeParams): Promise<SubscribeResult> {
   try {
     const response = await fetch("/api/subscribe", {
@@ -64,16 +80,19 @@ export async function subscribeViaApi({
       body: JSON.stringify({
         email,
         ...(firstName ? { first_name: firstName } : {}),
-        ...(automationIds && automationIds.length > 0
-          ? { automation_ids: automationIds }
-          : {}),
+        // Send the key whenever the caller explicitly passed a list —
+        // including an explicitly empty one ("no automation", used by
+        // tag-only waitlists). Only `undefined` (caller said nothing)
+        // omits it, which keeps the route's default welcome automation.
+        ...(automationIds !== undefined ? { automation_ids: automationIds } : {}),
         ...(utmCampaign ? { utm_campaign: utmCampaign } : {}),
         ...(utmSource ? { utm_source: utmSource } : {}),
+        ...(tags && tags.length > 0 ? { tags } : {}),
       }),
     });
 
     const text = await response.text();
-    let data: { error?: string; message?: string } = {};
+    let data: { error?: string; message?: string; tags_applied?: boolean } = {};
     try {
       if (text) data = JSON.parse(text) as typeof data;
     } catch {
@@ -91,7 +110,11 @@ export async function subscribeViaApi({
       };
     }
 
-    return { ok: true, message: "Subscribed successfully." };
+    return {
+      ok: true,
+      message: "Subscribed successfully.",
+      ...(typeof data.tags_applied === "boolean" ? { tagsApplied: data.tags_applied } : {}),
+    };
   } catch {
     return {
       ok: false,

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SignupTracker } from "@/components/platform/SignupTracker";
 import { AuthPlatformProvider } from "@/app/AuthPlatformProvider";
 import { WrenChatColumn } from "@/components/workspace/chat/WrenChatColumn";
 import { SidebarUserRow, TeamNeedsYouBadge, WorkspaceFrame } from "@/components/workspace/shell";
@@ -55,6 +56,7 @@ export default async function LaunchWorkspaceLayout({
 
   return (
     <AuthPlatformProvider fallbackClassName="bg-home-paper">
+      <SignupTracker />
       <div className={`${newsreaderEditorial.variable} theme-desk min-h-dvh bg-home-paper text-home-ink`}>
         <WorkspaceFrame
           projectId={project._id}

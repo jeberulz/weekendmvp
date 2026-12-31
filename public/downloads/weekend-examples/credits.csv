@@ -1,0 +1,6 @@
+sequence,event,job,change
+1,opening,,100
+2,generation,J-8,-12
+3,generation,J-9,-12
+4,return,J-9,12
+5,generation,J-8,-12

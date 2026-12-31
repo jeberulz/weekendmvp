@@ -1,0 +1,5 @@
+kind,id,reference,amount_pence
+invoice,INV-041,,48000
+invoice,INV-042,,48000
+payment,P-5,INV-042,48000
+payment,P-6,,48000

@@ -12,6 +12,14 @@
  * to the default automation so this endpoint cannot be abused to enroll
  * emails into arbitrary flows.
  *
+ * An explicitly EMPTY automation_ids array ([]) means "tag-only": enroll
+ * with no automation at all. That is the Grok Bot masterclass waitlist
+ * path — its promise is "One email when the masterclass opens. Nothing
+ * else until then." Absent automation_ids keeps the default welcome
+ * flow. The client helper (lib/beehiiv-client.ts) sends the key whenever
+ * the caller explicitly passed a list, including an empty one, and omits
+ * it only when the caller said nothing.
+ *
  * On Beehiiv success, the event is also logged to Convex
  * (api.subscriptions.record) fire-and-forget — Beehiiv is the source of
  * truth for enrollment; a Convex failure never affects the user response.
@@ -35,7 +43,17 @@ const ALLOWED_UTM_CAMPAIGNS = new Set([
   "5-to-9-starter",
   "5-to-9-builder",
   "proof-of-work",
+  "grok-bot-masterclass",
 ]);
+
+/**
+ * Subscriber tags a caller may request via `tags` in the body. Tags are
+ * applied by name after enrollment (see lib/beehiiv.ts). Allowlisted for the
+ * same reason as automations: a tag can gate content and audience counts, so
+ * an arbitrary caller must not be able to apply one. The Grok Bot
+ * masterclass waitlist segment counts this tag.
+ */
+const ALLOWED_TAGS = new Set(["grok-bot-masterclass-waitlist"]);
 
 function corsHeaders(origin: string | null): Record<string, string> {
   const isAllowed =
@@ -117,12 +135,20 @@ export async function POST(request: Request) {
   );
 
   // Honor explicit automation routing if the caller provides allowed IDs.
+  // An explicitly empty list means "tag-only": enroll with no automation.
+  // Absent automation_ids — or a list of only disallowed IDs — keeps the
+  // default welcome flow, so this endpoint cannot be abused to silently
+  // skip enrollment or to enroll into arbitrary flows.
   let automationIds = [DEFAULT_AUTOMATION_ID];
-  if (Array.isArray(body.automation_ids) && body.automation_ids.length > 0) {
-    const filtered = body.automation_ids.filter(
-      (id): id is string => typeof id === "string" && ALLOWED_AUTOMATIONS.has(id),
-    );
-    if (filtered.length > 0) automationIds = filtered;
+  if (Array.isArray(body.automation_ids)) {
+    if (body.automation_ids.length === 0) {
+      automationIds = [];
+    } else {
+      const filtered = body.automation_ids.filter(
+        (id): id is string => typeof id === "string" && ALLOWED_AUTOMATIONS.has(id),
+      );
+      if (filtered.length > 0) automationIds = filtered;
+    }
   }
 
   // Pages may also override the UTM campaign (allowlisted) and form ID.
@@ -134,6 +160,13 @@ export async function POST(request: Request) {
     typeof body.form_id === "string" && body.form_id.length === DEFAULT_FORM_ID.length
       ? body.form_id
       : DEFAULT_FORM_ID;
+
+  // Tag names are allowlisted like automations; anything else is dropped.
+  const tags = Array.isArray(body.tags)
+    ? body.tags.filter(
+        (tag): tag is string => typeof tag === "string" && ALLOWED_TAGS.has(tag),
+      )
+    : [];
 
   if (!process.env.BEEHIIV_API_KEY) {
     return json(500, { error: "BEEHIIV_API_KEY not configured" }, cors);
@@ -153,6 +186,7 @@ export async function POST(request: Request) {
       utmSource,
       utmMedium,
       utmCampaign,
+      tags: tags.length > 0 ? tags : undefined,
     });
 
     if (!result.ok) {
@@ -191,7 +225,8 @@ export async function POST(request: Request) {
       {
         success: true,
         data: result.data ?? {},
-        routed_to: { automation_ids: automationIds, utm_campaign: utmCampaign },
+        ...(tags.length > 0 ? { tags_applied: result.tagsApplied === true } : {}),
+        routed_to: { automation_ids: automationIds, utm_campaign: utmCampaign, tags },
       },
       cors,
     );

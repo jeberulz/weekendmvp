@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { convexAuthNextjsToken } from "@convex-dev/auth/nextjs/server";
 import { fetchQuery } from "convex/nextjs";
+import { SignupTracker } from "@/components/platform/SignupTracker";
 import { AuthPlatformProvider } from "@/app/AuthPlatformProvider";
 import { TenantSite } from "@/components/tenant-site";
 import { TestWaitlist } from "@/components/workspace/landing/TestWaitlist";
@@ -39,6 +40,7 @@ export default async function PrivateLandingPreview({ params }: { params: Promis
 
   return (
     <AuthPlatformProvider fallbackClassName="bg-home-paper">
+      <SignupTracker />
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-home-rule bg-home-paper px-5 py-3 text-sm text-home-ink sm:px-8">
         <p><strong>Private preview</strong> · Draft {preview.version.toString()}</p>
         <Link className="underline underline-offset-4" href={back}>Back to Landing page</Link>

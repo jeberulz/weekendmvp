@@ -23,11 +23,13 @@ import {
   NEXT_SESSION_CHECKOUT_ENABLED,
   POLICY_ANCHOR,
   POLICY_SECTION_LIVE,
+  SALES_OPEN_AT,
   STARTUP_IDEAS_PAID_HREF,
 } from "@/lib/live/config";
+import { workshopHref } from "@/lib/live/workshop-links";
 import { livePriceAt } from "@/lib/live/pricing";
-import { buildAlongPhase } from "@/lib/live/schedule";
-import { seatsLine, type SeatsInfo } from "@/lib/live/seats";
+import { buildAlongPhase, type BuildAlongPhase } from "@/lib/live/schedule";
+import { seatsFromSold, seatsLine, type SeatsInfo } from "@/lib/live/seats";
 import { loadSeatsInfo } from "@/lib/live/seats-server";
 import { readLiveClockMs } from "@/lib/live/now";
 import {
@@ -50,7 +52,13 @@ import {
 export const instant = false;
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { title, description } = buildAlongSearchMetadata(await getBuildAlongCopy());
+  await connection();
+  const { title, description } = readLiveClockMs() >= BUILD_ALONG.endAt
+    ? {
+        title: "Build-Along archive and ticket support | Weekend MVP Live",
+        description: "This Build-Along has ended. Find ticket-holder replay instructions, contact John for help or explore the free workshop calendar.",
+      }
+    : buildAlongSearchMetadata(await getBuildAlongCopy());
   return {
     title: { absolute: title },
     description,
@@ -83,7 +91,9 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-function buildAlongSchema(description: string) {
+function buildAlongSchema(description: string, phase: BuildAlongPhase, soldOut: boolean) {
+  const ended = phase === "ended";
+  const availability = soldOut ? "SoldOut" : "InStock";
   return buildGraph(
     personSchema(),
     organizationSchema(),
@@ -92,7 +102,7 @@ function buildAlongSchema(description: string) {
       { label: "Live", href: `${SITE}/live` },
       { label: "Build-Along", href: `${SITE}/live/build-along` },
     ]),
-    {
+    ended ? null : {
       "@type": "EducationEvent",
       name: BUILD_ALONG.title,
       description,
@@ -110,7 +120,9 @@ function buildAlongSchema(description: string) {
         "@type": "Offer",
         priceCurrency: "USD",
         price: String(BUILD_ALONG.standardUsd),
-        availability: "https://schema.org/InStock",
+        ...(phase === "pre_sale"
+          ? { validFrom: new Date(SALES_OPEN_AT).toISOString() }
+          : { availability: `https://schema.org/${availability}` }),
         url: `${SITE}/live/build-along#ticket`,
       },
     },
@@ -295,21 +307,24 @@ export default async function BuildAlongPage({
   await connection();
   const now = readLiveClockMs();
   const price = livePriceAt(now);
-  const [seats, copy] = await Promise.all([loadSeatsInfo(), getBuildAlongCopy()]);
-  const schema = buildAlongSchema(buildAlongSearchMetadata(copy).description);
   const phase = buildAlongPhase(now);
   const ended = phase === "ended";
+  const [seats, copy] = await Promise.all([
+    ended ? seatsFromSold(null) : loadSeatsInfo(),
+    getBuildAlongCopy(),
+  ]);
+  const schema = buildAlongSchema(buildAlongSearchMetadata(copy).description, phase, seats.soldOut);
   const soldOut = seats.soldOut && !ended && !thanks;
   const preSale = phase === "pre_sale";
   const proof = LIVE_ASSETS.paidProofQuotes;
   const tools = LIVE_ASSETS.toolList;
-  const signupRecorder = signupSrc ? (
+  const signupRecorder = signupSrc && !ended ? (
     <WhenConvexReady>
       <RecordSignupSrc src={signupSrc} />
     </WhenConvexReady>
   ) : null;
 
-  if (thanks) {
+  if (thanks && !ended) {
     return (
       <div className="mx-auto max-w-[720px] px-5 py-16 sm:px-10 sm:py-24">
         {signupRecorder}
@@ -395,21 +410,13 @@ export default async function BuildAlongPage({
           .
         </p>
         <p className="mt-4 text-[15px] text-home-ink">
-          Next build-along: {NEXT_BUILD_ALONG.label}.
+          Want to build with John? Explore the free Saturday workshops.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
-          {NEXT_SESSION_CHECKOUT_ENABLED ? (
-            <TicketCheckoutButton label="Get my ticket" nextSession variant="primary" />
-          ) : null}
+          <LiveButton href={workshopHref("build-along-archive", "calendar")}>See the free workshop calendar</LiveButton>
           <LiveButton href="/starter-kit" variant="ghost">
             Get the free Starter Kit
           </LiveButton>
-          <Link
-            href={STARTUP_IDEAS_PAID_HREF}
-            className="inline-flex h-[52px] items-center text-sm underline decoration-home-rule underline-offset-4"
-          >
-            Browse free ideas
-          </Link>
         </div>
       </div>
     );

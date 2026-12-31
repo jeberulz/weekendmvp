@@ -1,0 +1,4 @@
+step,requests_this_step,expected_distinct_signups,expected_total_jobs,expected_messages,expected_pending,observed,decision
+Pause worker and send addresses 01 through 20 plus repeat 07,21,20,20,0,20,,
+Run once with 07 rejected before acceptance,0,20,20,19,1,,
+Clear failure and retry pending work,0,20,20,20,0,,

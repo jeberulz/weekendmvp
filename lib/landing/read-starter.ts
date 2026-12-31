@@ -10,9 +10,9 @@ export type StarterEntry = Awaited<ReturnType<ReturnType<typeof starterReader>["
 type Section = StarterEntry["sections"][number];
 export type StarterBlock<Kind extends Section["discriminant"]> = Extract<Section, { discriminant: Kind }>["value"];
 
-function validatePriceLabel(label: string) {
-  if (label.split("{buildAlongPrice}").length !== 2 || /[$£€]\s*\d/.test(label)) {
-    throw new Error("Starter Build-Along links require exactly one {buildAlongPrice} token and no hardcoded price");
+function validateCalendarLabel(label: string) {
+  if (!label.trim() || /[{}]|[$£€]\s*\d|build-along/i.test(label)) {
+    throw new Error("Use a free calendar label without paid event copy or price tokens");
   }
 }
 
@@ -22,10 +22,10 @@ export function validateStarter(entry: StarterEntry) {
     throw new Error("Starter requires one of each page section");
   }
   for (const section of entry.sections) {
-    if (section.discriminant === "fiveDays") validatePriceLabel(section.value.buildAlongLabel);
+    if (section.discriminant === "fiveDays") validateCalendarLabel(section.value.calendarLabel);
     if (section.discriminant !== "faq") continue;
     for (const question of section.value.questions) {
-      if (question.discriminant === "nextSteps") validatePriceLabel(question.value.buildAlongLabel);
+      if (question.discriminant === "nextSteps") validateCalendarLabel(question.value.calendarLabel);
     }
   }
   return entry;

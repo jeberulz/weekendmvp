@@ -1,104 +1,162 @@
 // @vitest-environment jsdom
-import { cleanup, render, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { StrictMode } from "react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { ConsentProvider } from "@/components/consent/ConsentProvider";
+import { FIRST_TOUCH_KEY } from "@/components/consent/FirstTouchCapture";
 import { SignupTracker } from "@/components/platform/SignupTracker";
 import { SIGNUP_METHOD_KEY } from "@/lib/track";
 
-type MockUser = {
-  id: string;
-  email?: string;
-  name?: string;
-  image?: string;
-  verifiedAt?: number;
-};
-
 const mocks = vi.hoisted(() => ({
-  ready: true,
-  user: null as MockUser | null,
+  ready: true, authenticated: true,
+  query: vi.fn(() => ({ id: "member" })),
+  record: vi.fn<() => Promise<{ firstTime: boolean }>>(),
 }));
-
-vi.mock("convex/react", () => ({ useQuery: () => mocks.user }));
-vi.mock("@/components/workspace/feedback/useAnalyticsReady", () => ({
-  useAnalyticsReady: () => mocks.ready,
+vi.mock("convex/react", () => ({
+  useQuery: mocks.query,
+  useMutation: () => mocks.record,
+  useConvexAuth: () => ({ isAuthenticated: mocks.authenticated }),
 }));
+vi.mock("@/components/workspace/feedback/useAnalyticsReady", () => ({ useAnalyticsReady: () => mocks.ready }));
 
-const gtagMock = vi.fn();
-
-beforeEach(() => {
-  window.localStorage.clear();
-  gtagMock.mockClear();
-  (window as unknown as { gtag: unknown }).gtag = gtagMock;
-  mocks.ready = true;
-  mocks.user = null;
-});
-
-afterEach(() => {
-  cleanup();
-  delete (window as unknown as { gtag?: unknown }).gtag;
-});
-
-function freshUser(overrides: Partial<MockUser> = {}): MockUser {
-  return {
-    id: "user_fresh",
-    email: "fresh@example.test",
-    verifiedAt: Date.now() - 5 * 60 * 1000,
-    ...overrides,
-  };
+function consent(value: boolean) {
+  localStorage.setItem("analytics_consent", JSON.stringify({ value, memberActivity: value, timestamp: Date.now() }));
+  window.dispatchEvent(new StorageEvent("storage", { key: "analytics_consent" }));
 }
 
-describe("SignupTracker", () => {
-  test("fires sign_up once for a freshly verified account, with the method", async () => {
-    mocks.user = freshUser();
-    window.localStorage.setItem(SIGNUP_METHOD_KEY, "google");
-    render(<SignupTracker />);
-    await waitFor(() =>
-      expect(gtagMock).toHaveBeenCalledWith("event", "sign_up", { method: "google" }),
-    );
-    expect(gtagMock).toHaveBeenCalledTimes(1);
-    expect(window.localStorage.getItem(SIGNUP_METHOD_KEY)).toBeNull();
-  });
+beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_CONVEX_URL", "https://test.convex.cloud");
+  localStorage.clear();
+  mocks.ready = mocks.authenticated = true;
+  mocks.query.mockClear();
+  mocks.record.mockReset().mockResolvedValue({ firstTime: true });
+  window.gtag = vi.fn();
+  window.fbq = vi.fn();
+});
+afterEach(() => { cleanup(); vi.unstubAllEnvs(); delete window.gtag; delete window.fbq; });
 
-  test("fires without a method when none was recorded (cross-device magic link)", async () => {
-    mocks.user = freshUser();
-    render(<SignupTracker />);
-    await waitFor(() =>
-      expect(gtagMock).toHaveBeenCalledWith("event", "sign_up", {}),
-    );
-  });
+function tracker() {
+  return <StrictMode><ConsentProvider><SignupTracker /></ConsentProvider></StrictMode>;
+}
 
-  test("does not fire for an account verified over an hour ago", async () => {
-    mocks.user = freshUser({ verifiedAt: Date.now() - 2 * 60 * 60 * 1000 });
-    render(<SignupTracker />);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(gtagMock).not.toHaveBeenCalled();
-  });
+test.each(["google", "email"])("%s signup sends sanitized GA props once and only method to Meta", async method => {
+  consent(true);
+  localStorage.setItem(SIGNUP_METHOD_KEY, method);
+  localStorage.setItem(FIRST_TOUCH_KEY, JSON.stringify({
+    firstLandingPath: "/build-with/claude?private=secret#x", utmSource: "Winter-News", email: "private@test.example",
+  }));
+  const { rerender } = render(tracker());
+  const attribution = { firstLandingPath: "/build-with/claude", utmSource: "Winter-News" };
+  await waitFor(() => expect(window.gtag).toHaveBeenCalledWith("event", "sign_up", {
+    method, first_landing_path: attribution.firstLandingPath, utm_source: attribution.utmSource,
+  }));
+  rerender(tracker());
+  expect(mocks.record.mock.calls).toEqual([[{ attribution }]]);
+  expect(window.gtag).toHaveBeenCalledTimes(1);
+  expect(window.fbq).toHaveBeenCalledWith("track", "CompleteRegistration", { method });
+  expect(localStorage.getItem(SIGNUP_METHOD_KEY)).toBeNull();
+});
 
-  test("does not fire when the verification time is unknown", async () => {
-    mocks.user = freshUser({ verifiedAt: undefined });
-    render(<SignupTracker />);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(gtagMock).not.toHaveBeenCalled();
-  });
+test("claims while analytics is unready and sends the winning signup once when ready", async () => {
+  consent(true);
+  mocks.ready = false;
+  localStorage.setItem(SIGNUP_METHOD_KEY, "email");
+  const attribution = { firstLandingPath: "/ideas/example", utmSource: "newsletter" };
+  localStorage.setItem(FIRST_TOUCH_KEY, JSON.stringify(attribution));
+  const { rerender } = render(tracker());
 
-  test("does not fire before analytics consent, and does not burn the shot", async () => {
-    mocks.ready = false;
-    mocks.user = freshUser();
-    window.localStorage.setItem(SIGNUP_METHOD_KEY, "email");
-    const { unmount } = render(<SignupTracker />);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(gtagMock).not.toHaveBeenCalled();
-    expect(window.localStorage.getItem("wmvp:t1:sign_up:user_fresh")).toBeNull();
-    expect(window.localStorage.getItem(SIGNUP_METHOD_KEY)).toBe("email");
-    unmount();
-  });
+  await waitFor(() => expect(mocks.record).toHaveBeenCalledExactlyOnceWith({ attribution }));
+  expect(window.gtag).not.toHaveBeenCalled();
+  expect(window.fbq).not.toHaveBeenCalled();
+  expect(localStorage.getItem("wmvp:t1:sign_up:member")).toBeNull();
 
-  test("fires only once across remounts for the same account", async () => {
-    mocks.user = freshUser();
-    const first = render(<SignupTracker />);
-    await waitFor(() => expect(gtagMock).toHaveBeenCalledTimes(1));
-    first.unmount();
-    render(<SignupTracker />);
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(gtagMock).toHaveBeenCalledTimes(1);
+  mocks.ready = true;
+  rerender(tracker());
+  rerender(tracker());
+  expect(mocks.record).toHaveBeenCalledTimes(1);
+  expect(window.gtag).toHaveBeenCalledExactlyOnceWith("event", "sign_up", {
+    method: "email", first_landing_path: "/ideas/example", utm_source: "newsletter",
   });
+  expect(window.fbq).toHaveBeenCalledExactlyOnceWith("track", "CompleteRegistration", { method: "email" });
+  expect(localStorage.getItem("wmvp:t1:sign_up:member")).toBe("1");
+});
+
+test("a returning account emits nothing even when analytics becomes ready", async () => {
+  consent(true);
+  mocks.ready = false;
+  mocks.record.mockResolvedValue({ firstTime: false });
+  const { rerender } = render(tracker());
+  await waitFor(() => expect(mocks.record).toHaveBeenCalledTimes(1));
+  mocks.ready = true;
+  rerender(tracker());
+  expect(window.gtag).not.toHaveBeenCalled();
+  expect(window.fbq).not.toHaveBeenCalled();
+});
+
+test("waits for consent even with a loaded gtag, then can count a cross-device signup without storage", async () => {
+  render(tracker());
+  async function expectNoSignup() {
+    await act(async () => {});
+    expect(mocks.query).toHaveBeenLastCalledWith(expect.anything(), "skip");
+    expect(mocks.record).not.toHaveBeenCalled();
+    expect(window.gtag).not.toHaveBeenCalled();
+    expect(window.fbq).not.toHaveBeenCalled();
+    expect(Object.keys(localStorage).filter(key => key.startsWith("wmvp:t1:sign_up"))).toEqual([]);
+  }
+  await expectNoSignup();
+  act(() => consent(false));
+  await expectNoSignup();
+  act(() => consent(true));
+  await waitFor(() => expect(window.gtag).toHaveBeenCalledWith("event", "sign_up", {}));
+  expect(window.fbq).toHaveBeenCalledWith("track", "CompleteRegistration", {});
+  expect(mocks.record).toHaveBeenCalledWith({});
+});
+
+test("skips anonymous callers even with consent and analytics ready", async () => {
+  consent(true);
+  mocks.authenticated = false;
+  render(tracker());
+  await act(async () => {});
+  expect(mocks.query).toHaveBeenLastCalledWith(expect.anything(), "skip");
+  expect(mocks.record).not.toHaveBeenCalled();
+  expect(window.gtag).not.toHaveBeenCalled();
+});
+
+test("withdrawing consent during the mutation suppresses the event", async () => {
+  consent(true);
+  const pending = Promise.withResolvers<{ firstTime: boolean }>();
+  mocks.record.mockReturnValue(pending.promise);
+  render(tracker());
+  await waitFor(() => expect(mocks.record).toHaveBeenCalledTimes(1));
+  act(() => consent(false));
+  await act(async () => { pending.resolve({ firstTime: true }); });
+  expect(window.gtag).not.toHaveBeenCalled();
+  expect(window.fbq).not.toHaveBeenCalled();
+});
+
+test("withdrawing consent while the winning event waits for analytics discards it", async () => {
+  consent(true);
+  mocks.ready = false;
+  const { rerender } = render(tracker());
+  await waitFor(() => expect(mocks.record).toHaveBeenCalledTimes(1));
+  act(() => consent(false));
+  mocks.ready = true;
+  rerender(tracker());
+  act(() => consent(true));
+  expect(window.gtag).not.toHaveBeenCalled();
+  expect(window.fbq).not.toHaveBeenCalled();
+  expect(localStorage.getItem("wmvp:t1:sign_up:member")).toBeNull();
+});
+
+test("the winning response can arrive after the newsletter hop unmounts", async () => {
+  consent(true);
+  const pending = Promise.withResolvers<{ firstTime: boolean }>();
+  mocks.record.mockReturnValueOnce(pending.promise).mockResolvedValue({ firstTime: false });
+  const first = render(tracker());
+  await waitFor(() => expect(mocks.record).toHaveBeenCalledTimes(1));
+  first.unmount();
+  render(tracker());
+  await waitFor(() => expect(mocks.record).toHaveBeenCalledTimes(2));
+  await act(async () => { pending.resolve({ firstTime: true }); });
+  expect(window.gtag).toHaveBeenCalledExactlyOnceWith("event", "sign_up", {});
 });

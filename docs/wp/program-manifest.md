@@ -201,3 +201,39 @@ Freeze the owner-approved scope and exit criteria in docs/plans/idea-engine/publ
 Program/Migration lane. The production member inventory found 231 eligible ideas, 180 complete numeric score sets and 51 incomplete sets. Only one row carried the new editorial method. Two older MDX articles include verbatim score summaries. Legacy manifest inputs and managed revision inputs have different ownership.
 
 Freeze three implementation slices: an evidence assessment and reproducible inventory, a revision-bound reversible catalogue update, and shared reader output. Preserve reviewed editorial ratings. Withhold numeric estimates when evidence cannot support a dimension and show the evidence gap. Gate production waves on read-only inventory, source validation, a representative canary, published-reader agreement, retry and rollback tests. Exclude unreleased and withdrawn ideas. Preserve the article release controls. Run recurring reassessment for eligible changed or due inputs.
+
+## WP126 · Q1 Live registration (31 December 2026)
+
+One coordinated feature branch with isolated story boundaries. The two Claude Starter commits from #407 are applied locally on f669f55e. The remote PR remains John's. The old WP125 waitlist sketch is superseded. John confirmed the free January 23 slot replaces the paid proposal. No production writes, sends, campaign activation or deployments in this work.
+
+| Wave | Boundary | Risk and gate |
+| --- | --- | --- |
+| 0 | Audit, register scope, freeze contracts | Config assumes Luma and a linked idea. Both editor validators encode past offers. Legacy paid checkout is authenticated and November-specific. New jobs must not use the tenant sender. |
+| 1A | Public Live UI, editorial contract, sessions, availability display and confirmation | Preserve HydroTrail. Test exact boundaries, themed rollover, no-open and inaccessible states. |
+| 1B | Guest registration API, Convex schema, private operations, delivery queue | Authoritative transactional counts, replay-safe writes, fail closed without operator open. Isolated concurrency and lifecycle tests. |
+| 1C | Site links, Starter, archives and attribution | Preserved Starter hero and end, consent, no stale event markup. |
+| 2 | Transactional delivery, opt-in Beehiiv segmentation and attendance follow-up | Test doubles only, verified identities and idempotence. No credentials in public output. |
+| 3 | Integration, QA and operating notes | Full quality checks, isolated clock and mobile journeys, reconciliation and rollback. External activation stays separate. |
+
+Scope amendment before the multi-date extension. John chose a date checklist and “Select all open workshops”. Preserve each approved revision, return per-date outcomes, send a single summary for new seats and retain separate reminders and attendance for each workshop. Gate on mixed availability, duplicate retries, cancelled seats, local dates and one calendar file.
+
+## WP127 · Workshop administration (31 December 2026)
+
+John requested signup management and insights inside the existing admin dashboard. Audit found the public booking and queue in WP126, protected internal operations only, a shared /admin navigation and a super-admin binding checked by Convex. A requested newsletter preference or a successful delivery job cannot prove a confirmed subscription. No public access to the roster, rooms, or provider data. No production deployment or sending.
+
+1. Freeze shared types for bounded, current roster and performance reporting. Keep sensitive operations in Convex behind verified super-admin checks.
+2. Record Beehiiv status at sync time. Provide a refresh that reads the provider without subscribing, tagging, reactivating or sending. Retain an explicit unknown state and timestamp.
+3. Add /admin/workshops with the existing admin navigation, signup and attendance insights, session controls, searchable roster, email status and recovery.
+4. Gate anonymous and ordinary member denial, correctness of aggregates and changes, private data boundaries, accessibility, production build and full tests.
+
+## WP128 · Luma acquisition reporting · 31 December 2026
+
+John identified Weekend MVP Live as an additional acquisition channel. The existing site only links to Luma. The public calendar identifies cal-4uocICaFyJvslvM, and the current Luma API requires a calendar-scoped key. No calendar credentials were present in local configuration or the Vercel environment listing. A full guest CSV export can support accounts without API access.
+
+1. Add a GET-only, calendar-bound, paginated reader and guest CSV fallback to protected Workshop administration. Keep Luma registrations distinct from site seat inventory and email jobs.
+2. Compare approved people by normalized, keyed email fingerprint across Luma and site registrations. Keep waitlist and pending counts, ticket check-ins and online join clicks distinct. Discard raw guest data and private event fields.
+3. Schedule bounded refreshes, preserve the previous complete result on failure and provide explicit freshness and operator controls. Gate anonymous denial, malformed and partial results, cross-channel and ticket deduplication, dashboard states, build and documentation. No production deployment or Luma mutations.
+
+### WP128 owner amendment · Free Luma only
+
+John ruled out Luma Plus. This supersedes the API key, scheduled pulls, and manual provider refresh above. Use built-in CSV downloads for Luma guest reporting and a tracked website link in Admin for signups originating on Luma. Preserve consent, first-touch credit, deduplication, inventory isolation and separate attendance signals. No new provider credentials, paid plan, browser scraping, or public listing changes.

@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 
+import { isWorkshopTheme } from "./q1.ts";
 import type { LiveSession } from "@/lib/live/sessions";
 import { LIVE_SESSION_RESERVED_SLUGS } from "@/lib/live/sessions";
 
@@ -62,8 +63,14 @@ export function validateSession(
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(session.slug)) {
     push(`slug "${session.slug}" must be lowercase kebab-case`);
   }
-  if (!session.ideaSlug.trim()) push("ideaSlug is required");
-  else if (!opts.ideaSlugs.has(session.ideaSlug)) {
+  if (session.theme !== undefined) {
+    if (!isWorkshopTheme(session.theme)) push("Unknown workshop theme");
+    if (!session.outcome?.trim() || !session.prerequisites?.trim()) {
+      push("Workshop outcome and prerequisites are required");
+    }
+  }
+  if (!session.theme && !session.ideaSlug?.trim()) push("ideaSlug is required");
+  else if (session.ideaSlug !== undefined && !opts.ideaSlugs.has(session.ideaSlug)) {
     push(`ideaSlug "${session.ideaSlug}" is missing from ideas/manifest.json`);
   }
   if (!session.ideaName.trim()) push("ideaName is required");
@@ -90,14 +97,12 @@ export function validateSession(
     push(`updatedAt must be ISO-8601 with an explicit offset (got "${session.updatedAt}")`);
   }
 
-  if (session.status !== "draft") {
-    if (!session.lumaUrl.trim()) {
-      push("lumaUrl is required unless status is draft");
-    } else if (!isLumaUrl(session.lumaUrl)) {
-      push(`lumaUrl must be an https luma.com / lu.ma URL (got "${session.lumaUrl}")`);
-    }
-  } else if (session.lumaUrl.trim() && !isLumaUrl(session.lumaUrl)) {
-    push(`lumaUrl must be an https luma.com / lu.ma URL (got "${session.lumaUrl}")`);
+  if (session.theme) {
+    if (session.lumaUrl) push("Native workshops cannot use a Luma link");
+  } else if (session.lumaUrl?.trim()) {
+    if (!isLumaUrl(session.lumaUrl)) push("lumaUrl must be an https luma.com / lu.ma URL");
+  } else if (session.status !== "draft") {
+    push("lumaUrl is required for Luma events unless status is draft");
   }
 
   if (session.youtubeId !== undefined) {

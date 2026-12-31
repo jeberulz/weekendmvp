@@ -47,8 +47,8 @@
             "text": "Write your first small paid offer for one person, with one outcome and one price. Then build the weekend version."
           }
         },
-        "followUp": "After Day 5 you move onto the daily Weekend MVP list: one idea a day, with the honest catch and a verdict. When you're ready to build, the next step is the",
-        "buildAlongLabel": "Build-Along sprint, two hours live with John for {buildAlongPrice}"
+        "followUp": "After Day 5 you join the daily Weekend MVP list. Each email covers one idea, who it’s for, what it costs and the honest catch. Ready to try yours?",
+        "calendarLabel": "See the free Saturday workshop calendar"
       }
     },
     {
@@ -124,10 +124,10 @@
             "discriminant": "nextSteps",
             "value": {
               "question": "What happens after Day 5?",
-              "intro": "You get the daily list: one researched idea a day, who it's for, what it costs, the honest catch, and a verdict. Day 5 ends with your first small paid offer. When you're ready to build it, the next step is the",
-              "buildAlongLabel": "Build-Along sprint ({buildAlongPrice})",
-              "continuation": ": two hours live on Zoom, building your MVP while John builds his. You can revisit the method in",
-              "guideLabel": "The 5-to-9 Builder"
+              "intro": "You get the daily list with one researched idea a day. Day 5 ends with your first small paid offer. Ready to build it?",
+              "continuation": ". You can revisit the method in",
+              "guideLabel": "The 5-to-9 Builder",
+              "calendarLabel": "See the free Saturday workshop calendar"
             }
           }
         ]

@@ -1,0 +1,119 @@
+---
+slug: "bolt-landing-page-painter-quotes"
+title: "Build a Bolt Landing Page That Turns Quotes Into Leads"
+description: "Build a Bolt landing page for a painter. Copy the prompt, check the room estimate and test what happens when a customer clicks twice or a lead fails to save."
+category: "Tutorial"
+publishedAt: "2026-12-22"
+wordCount: 1056
+readMinutes: 5
+heroAlt: "A yellow measuring tape stretches from a coil across a striped worktop."
+---
+
+A painter opens an enquiry that says, “You quoted me £320. Can you do next Friday?”
+
+There’s no room size, no ceiling height and no clue how the customer got that figure. The painter has to start the conversation again.
+
+A good **Bolt landing page** can put the measurements and the estimate in the same enquiry. The visitor gets a useful number before giving up an email address. The painter gets enough detail to ask a better first question.
+
+Our [Bolt.new examples](/articles/bolt-new-examples-weekend) cover several weekend projects. Here we’ll take the [estimator idea](/ideas/ai-material-estimator) through one complete enquiry for a rectangular room. If you’re exploring [other local service ideas](/startup-ideas), keep an eye on what the person doing the work needs to know when they reply.
+
+## Work out one room by hand
+
+Use made-up rates while you build. Our fictional painter charges a £40 setup fee plus £8 per square metre of wall. The estimate covers four walls. It excludes the ceiling, woodwork and repairs, with no deduction for doors or windows.
+
+Take a room four metres long, three metres wide and two and a half metres high.
+
+| Calculation | Result |
+| --- | ---: |
+| Two long walls, 4 × 2.5 × 2 | 20 m² |
+| Two short walls, 3 × 2.5 × 2 | 15 m² |
+| 35 m² at £8 | £280 |
+| Add the £40 setup fee | **£320** |
+
+If the page shows £136, you’ve spotted a common mistake. Four times three gives the floor area. That’s a fine start for a carpet fitter.
+
+## Give Bolt the calculation first
+
+Open a new project in Bolt.new. You can use [Plan Mode](https://support.bolt.new/prompting) to check the proposed approach before switching to Build Mode. Keep the first pass to the calculator.
+
+```text
+Build a mobile landing page for a fictional painter called Moss & Pine.
+Start with the heading “What would it cost to paint this room?”
+
+Ask for length, width and wall height in metres. Support decimal values
+above zero and up to 20 metres per field for this demo. Use visible
+labels. Leave the fields blank on first load.
+
+Wall area = 2 × (length + width) × height.
+Estimate in pence = round(4000 + wall area × 800).
+Show area, setup fee, wall cost and the estimate in pounds.
+Round only at the end. Show the assumptions beside the amount.
+
+Hide the old result as soon as a measurement becomes invalid.
+Explain which field needs attention. Let people see the price
+without entering contact details. Do not save anything yet.
+```
+
+Try the room above. Change the height to three metres. The area becomes 42 square metres and the estimate should rise to £376. Clear the width. The £376 should disappear immediately.
+
+That last check matters more than it sounds. A stale number is an easy thing to screenshot and an awkward thing to explain on the phone.
+
+## Let the customer ask for a reply
+
+Once the sums work, add a second step below the estimate. A button saying “Ask about this room” is specific enough to make sense beside the price. Tell people the painter will confirm the details before agreeing a final quote.
+
+Here’s the second prompt. It uses a [Bolt server function](https://support.bolt.new/bolt-cloud/database/server-functions) to handle the save.
+
+```text
+Below a valid estimate, add an email field and “Ask about this room”.
+Use Bolt Database and create a quote_requests table.
+
+Save one row with a unique request_id, length_m, width_m, height_m,
+email, estimate_pence, rate_version and created_at. Use demo-v1 for
+the rates. Recheck the inputs and calculate the price on the server.
+Never accept the price from the browser as the final amount.
+
+Let the public form submit only through the server function.
+Keep table reads private to the owner. Never return customer details
+to a public caller. Return a confirmation reference after saving.
+
+Create a request ID for each new enquiry. Reuse it for retries of
+the unchanged form. Enforce uniqueness in the database. If an identical
+request already exists, return its reference. Reject conflicting data
+under the same ID. Give an edited enquiry a fresh ID.
+
+Disable repeat clicks while saving. On an uncertain result, say
+“We couldn’t confirm your request. Please try again.”
+Keep all fields filled. Only show success after confirmation.
+Skip emails, payments and appointments for this test.
+```
+
+For this first demo, the painter reads incoming requests in the project’s [database Tables view](https://support.bolt.new/bolt-cloud/database/tables). If you’re building this for someone else, agree on a private way for them to receive enquiries before launch.
+
+When comparing [lead generation ideas](/startup-ideas), I’d favour one where you can show the owner the exact row they’ll receive. They can tell you in seconds whether they could act on it.
+
+## What should happen when the save fails?
+
+We tested the calculation and save behaviour in a local browser form backed by SQLite. The tests below are a way to check your own Bolt build. We didn’t run them against a hosted Bolt project. Use the measurements below to check what Bolt generates for you.
+
+For each case, use a different fictional address ending in `@example.test`. Start with the four-by-three room and a height of 2.5 metres. Count new rows by address.
+
+| Test | What the visitor sees | New rows |
+| --- | --- | ---: |
+| Clear the width | Estimate disappears, request unavailable | 0 |
+| Click twice during a slow save | One confirmation | 1 |
+| Fail before saving | Retry message, measurements still filled | 0 |
+| Retry after that failure | One confirmation | 1 total |
+| Cut off the reply after saving, then retry | Retry message, then the existing reference | 1 total |
+
+The last two failures look identical from the kitchen table. In one case the painter already has the enquiry. In the other they don’t. This is why a disabled button alone won’t solve duplicates.
+
+Ask Bolt to simulate each failure once in a private test copy. For the interrupted reply, have the test save the row first and then discard the response before the form can read it. Check the table before clicking again. Remove the simulation before sharing the page.
+
+## Can the painter answer without calling back for measurements?
+
+Open the saved row. It should contain 4, 3 and 2.5 in separate measurement fields, 32000 in the price field and the address that requested a reply. An estimate of £320 alone leaves the painter guessing which walls you counted.
+
+The first reply can now be “I’ve allowed for four walls at 2.5 metres high. Is there any plaster damage I should see before I confirm Friday?”
+
+That’s the test I’d use for [another weekend service business idea](/startup-ideas). Read the enquiry and write the first sentence of the reply. If you’re asking for information the visitor already typed, go back to the saved row.

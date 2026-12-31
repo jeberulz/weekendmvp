@@ -1,6 +1,9 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
+import { readWorkshopAttribution } from "@/lib/live/workshop-attrib";
+import { workshopHref } from "@/lib/live/workshop-links";
 import { useSearchParams } from "next/navigation";
 import { Info, MailCheck, X } from "lucide-react";
 
@@ -23,6 +26,8 @@ export function GuideSubscribedModal() {
     // Small delay so the open transition can run, then clean the URL.
     const t = setTimeout(() => {
       setOpen(true);
+      // A same-page signup redirect need not trigger the root pathname effect.
+      readWorkshopAttribution();
       window.history.replaceState({}, document.title, window.location.pathname);
     }, 100);
     return () => clearTimeout(t);
@@ -100,6 +105,13 @@ export function GuideSubscribedModal() {
               so you don&apos;t miss the next four days.
             </p>
           </div>
+
+          <Link
+            className="mb-5 inline-flex min-h-11 items-center font-medium text-home-orange-ink underline underline-offset-4"
+            href={workshopHref("starter", "starter-confirmation")}
+          >
+            See the next free workshop
+          </Link>
 
           <button
             type="button"

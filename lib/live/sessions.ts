@@ -1,17 +1,10 @@
-/**
- * Weekend MVP Live — typed free-session list.
- *
- * Config-only (no Convex). One entry per free session page at
- * `/live/{slug}`. Paid Build-Along stays on `/live/build-along`.
- *
- * John flow: copy the last block, fill slug/times/Luma, open a PR.
- * After the session: add youtubeId, durationIso, thumbnail, recap.
- */
+import { Q1_SESSIONS, type WorkshopTheme } from "./q1.ts";
 
 export const LIVE_SESSION_RESERVED_SLUGS = [
   "build-along",
   "48-hours",
   "replays",
+  "confirmation",
 ] as const;
 
 /** Status override wins over the clock in `sessionPhase`. */
@@ -42,7 +35,7 @@ export type LiveSession = {
   id: string;
   /** URL segment under `/live/`. Defaults to ideaSlug for the first build. */
   slug: string;
-  ideaSlug: string;
+  ideaSlug?: string;
   ideaName: string;
   title: string;
   oneLiner: string;
@@ -58,7 +51,10 @@ export type LiveSession = {
   startsAt: string;
   endsAt: string;
   timezone: "Europe/London";
-  lumaUrl: string;
+  lumaUrl?: string;
+  theme?: WorkshopTheme;
+  outcome?: string;
+  prerequisites?: string;
   youtubeLiveUrl?: string;
   /** Public YouTube video id (11 chars). Absent → replay-pending after live. */
   youtubeId?: string;
@@ -85,6 +81,16 @@ export type LiveSession = {
  * John adds the public replay.
  */
 export const LIVE_SESSIONS: readonly LiveSession[] = [
+  ...Q1_SESSIONS.map((workshop): LiveSession => ({
+    ...workshop,
+    slug: workshop.id,
+    kind: "free",
+    timezone: "Europe/London",
+    category: workshop.theme,
+    ideaName: workshop.title,
+    oneLiner: workshop.outcome,
+    updatedAt: "2026-12-31T00:00:00Z",
+  })),
   {
     id: "2026-10-31-hydrotrail",
     slug: "hydration-app-for-hikers",
@@ -269,9 +275,9 @@ export function sessionDefaultDescription(
 
 /** Hub series title from Demand §2 / §6. */
 export const LIVE_HUB_SEO = {
-  title: "Weekend MVP Live: Free Live AI App Builds, Every Two Weeks",
+  title: "Weekend MVP Live · Free Saturday workshops",
   description:
-    "Watch an app idea go from page to live link with AI, live and free every two weeks. Past sessions and full replays below.",
+    "Free Saturday workshops with John Iseghohi. Choose a session, scope a project and find past builds and replays.",
   keywords: [
     "Weekend MVP Live",
     "build app live",

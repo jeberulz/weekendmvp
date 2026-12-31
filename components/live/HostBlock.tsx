@@ -23,16 +23,12 @@ export function HostBlock({
         />
       ) : null}
       <div>
-        <div className="font-mono text-[12px] tracking-[0.08em] text-home-orange uppercase">
+        <div className="font-mono text-[12px] tracking-[0.08em] text-home-orange-ink uppercase">
           {eyebrow}
         </div>
-        {heading ? (
-          <h3 className="font-editorial mt-2 text-3xl font-medium tracking-tight">{heading}</h3>
-        ) : (
-          <h3 className="font-editorial mt-2 text-3xl font-medium tracking-tight">
-            John Iseghohi
-          </h3>
-        )}
+        <h2 className="font-editorial mt-2 text-3xl font-medium tracking-tight">
+          {heading ?? "John Iseghohi"}
+        </h2>
         <p className="mt-1 text-[#6B6457]">
           Staff product designer and founder of Weekend MVP.
         </p>

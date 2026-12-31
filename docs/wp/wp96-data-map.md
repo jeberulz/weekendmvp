@@ -24,7 +24,7 @@ Prod deployment: `first-squirrel-244`, region eu-west-1 (`convex/editorial/reade
 
 | Table | Personal / founder-authored fields | Owner key | Delete-by | Treatment |
 |---|---|---|---|---|
-| `users` [S, custom over `authTables`] | `email`, `name`, `image` (Google picture URL), `phone` (unused), `displayName`, `stripeCustomerId`, `tokenIdentifier`, `signupSrc`, `createdAt`, `accountClosureRequestedAt`, `platformOwnerAccess` | `_id` | `_id`; `email` index | KEEP-SCRUBBED (other tables point at this id). Written by `convex/authUser.ts` `createOrUpdateAuthUser`, `googleProfile` |
+| `users` [S, custom over `authTables`] | `email`, `name`, `image` (Google picture URL), `phone` (unused), `displayName`, `stripeCustomerId`, `tokenIdentifier`, `signupSrc`, `firstLandingPath`, `firstReferrer`, `firstSearchSource`, `utmSource`, `utmMedium`, `utmCampaign`, `utmContent`, `utmTerm`, `firstSeenAt`, `firstTouchRecordedAt`, `createdAt`, `accountClosureRequestedAt`, `platformOwnerAccess` | `_id` | `_id`; `email` index | KEEP-SCRUBBED (other tables point at this id). First-touch fields are set by `attribution.recordSignup` and scrubbed on closure. Identity written by `convex/authUser.ts` `createOrUpdateAuthUser`, `googleProfile` |
 | `authSessions` [@convex-dev/auth `authTables`, `node_modules/@convex-dev/auth/dist/server/implementation/types.js`] | `userId`, `expirationTime` | `userId` | `userId` | DELETE |
 | `authAccounts` [same] | `provider`, `providerAccountId` (the email, or Google subject), `secret` (unused here), `emailVerified` | `userId` | `userIdAndProvider` (prefix `userId`) | DELETE |
 | `authRefreshTokens` [same] | `sessionId`, `expirationTime` | via session | `sessionId` | DELETE |

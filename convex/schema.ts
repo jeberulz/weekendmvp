@@ -36,6 +36,7 @@ import { previewTemplateValidator } from "./platform/preview/renderSpec";
 import { workspaceTables } from "./schema/workspace";
 import { aiTables } from "./schema/ai";
 import { growthTables } from "./schema/growth";
+import { freeWorkshopTables } from "./live/freeTables";
 import { feedbackTables } from "./feedback/tables";
 import { notificationTables } from "./notifications/tables";
 import {
@@ -43,6 +44,7 @@ import {
   briefStatusValidator,
   documentFormatValidator,
   documentKindValidator,
+  firstTouchValidator,
   ledgerReasonValidator,
   projectSourceValidator,
   projectStatusValidator,
@@ -67,6 +69,7 @@ export default defineSchema({
   ...workspaceTables,
   ...aiTables,
   ...growthTables,
+  ...freeWorkshopTables,
   ...feedbackTables,
   // WP120: the member notifications inbox. Additive.
   ...notificationTables,
@@ -313,6 +316,9 @@ export default defineSchema({
     accountClosureRequestedAt: v.optional(v.number()),
     /** Optional signup attribution (e.g. live-buildalong). Set once, never overwritten. */
     signupSrc: v.optional(v.string()),
+    // Consented signup attribution, claimed atomically by attribution.recordSignup.
+    ...firstTouchValidator.fields,
+    firstTouchRecordedAt: v.optional(v.number()),
     /** Operator-controlled commercial access for the platform owner's account. */
     platformOwnerAccess: v.optional(v.object({
       enabled: v.boolean(),

@@ -185,3 +185,13 @@ Append-only owner/orchestrator decisions for questions not settled by project do
 | 2026-12-02 | WP120 inbox (default, owner to confirm) | How do broadcasts go out, and can a sent one change? | **Immediately, in-product only, to every member.** No email, push or scheduling in WP120. A published broadcast cannot be edited (what members read is what was sent); the owner can withdraw it, which removes it from every inbox and is audited. Drafts are private and editable. Publishing asks for an explicit confirm. | Orchestrator |
 
 For WP107, the owner approved immediate Beehiiv activation after an explicit newsletter opt-in at signup on 28 November 2026. This supersedes the separate Beehiiv confirmation for that flow. Historical held accounts do not inherit consent. Suppressed contacts remain suppressed.
+
+**31 December 2026 · WP126.** John confirmed all eleven Q1 workshops are free, including January 23. The new funnel has no checkout, offer tracking, buyer segmentation or sales follow-up. Existing historic orders and access remain separate.
+
+**31 December 2026 · WP126 dates.** John requested a date checklist and Select all open workshops. One submission can book multiple independent seats. Count people separately from registrations.
+
+**31 December 2026 · WP126 newsletter.** John requested a checked default and no provider name in the form. John confirmed automatic activation for new subscribers. The submission label reflects whether newsletter signup is selected. A cleared choice skips newsletter sync and workshop access remains independent.
+
+### WP128 · Luma reporting boundary
+
+John requested tracking for the existing Weekend MVP Live acquisition channel. The report compares approved people across channels by normalized email. Count Luma separately from direct inventory. Luma registration alone grants no newsletter permission and cannot trigger a second confirmation. An online join click is a separate signal from a ticket check-in. John chose the free plan. Measure consented website referrals with tagged links and Luma RSVPs with manual CSV snapshots. There is no paid API dependency.

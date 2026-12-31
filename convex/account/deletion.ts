@@ -131,6 +131,16 @@ export const requestDeletion = mutation({
       name: undefined, image: undefined, email: undefined, emailVerificationTime: undefined,
       phone: undefined, phoneVerificationTime: undefined, displayName: undefined,
       tokenIdentifier: undefined, signupSrc: undefined,
+      firstLandingPath: undefined,
+      firstReferrer: undefined,
+      firstSearchSource: undefined,
+      utmSource: undefined,
+      utmMedium: undefined,
+      utmCampaign: undefined,
+      utmContent: undefined,
+      utmTerm: undefined,
+      firstSeenAt: undefined,
+      firstTouchRecordedAt: undefined,
       accountClosureRequestedAt: user.accountClosureRequestedAt ?? now,
     });
     // Sign-in records next, so the account cannot be used again while the rest runs.
