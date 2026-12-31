@@ -43,7 +43,7 @@ export function NewsletterSignupForm({
       >
         {subscribed
           ? "Check your inbox to confirm — you're in."
-          : "Free. 2 emails a day. Unsubscribe anytime."}
+          : "Free. Unsubscribe anytime."}
       </p>
     </div>
   );
