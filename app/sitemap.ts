@@ -17,6 +17,10 @@ import {
   listMdxFrontmatter,
   loadIdeaPublishedAtMap,
 } from "@/lib/sitemap-data";
+import { readWorkshopAvailability } from "@/lib/live/availability";
+import { hubScheduleAt } from "@/lib/live/hub";
+import { readLiveClockMs } from "@/lib/live/now";
+import { workshopPath } from "@/lib/live/workshop-links";
 import { SITE } from "@/lib/seo";
 
 const BUILD_WITH_SLUGS = [
@@ -60,14 +64,18 @@ function entry(
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   await connection();
-  const [ideas, articles, newsletters, ideaDates, publications] = await Promise.all([
+  const [ideas, articles, newsletters, ideaDates, publications, availability] = await Promise.all([
     listMdxFrontmatter("content/ideas"),
     listMdxFrontmatter("content/articles"),
     listMdxFrontmatter("content/newsletter-pages"),
     loadIdeaPublishedAtMap(),
     // On backend failure, omit idea entries rather than listing removed pages.
     fetchQuery(api.editorial.public.listing, {}).catch(() => null),
+    readWorkshopAvailability().catch(() => null),
   ]);
+
+  const schedule = availability && hubScheduleAt(readLiveClockMs(), undefined, undefined, availability);
+  const workshops = schedule ? [...schedule.bookable, ...schedule.announced] : [];
 
   const rootPages: Entry[] = [
     entry("/", { priority: 1.0, changeFrequency: "weekly" }),
@@ -98,6 +106,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }),
     entry("/shipable", { priority: 0.85, changeFrequency: "weekly" }),
     entry("/live", { priority: 0.85, changeFrequency: "weekly" }),
+    ...workshops.map(({ id }) => entry(workshopPath(id), { priority: 0.8 })),
     entry("/live/48-hours", { priority: 0.85, changeFrequency: "weekly" }),
     entry("/live/build-along", { priority: 0.85, changeFrequency: "weekly" }),
     entry("/john-iseghohi", { priority: 0.8, changeFrequency: "monthly" }),

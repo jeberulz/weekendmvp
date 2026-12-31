@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { Q1_SESSIONS } from "../live/q1.ts";
 
 /**
  * Does an internal URL path hit a page in the Next.js app directory? (WP103-S3)
@@ -32,6 +33,9 @@ function walk(dir: string, segments: readonly string[]): boolean {
   }
   const [segment, ...rest] = segments;
   for (const name of names) {
+    // The workshop route rejects unknown IDs, even though its file is dynamic.
+    if (name === "[sessionId]" && path.basename(dir) === "live" &&
+        !Q1_SESSIONS.some((session) => session.id === segment)) continue;
     if (/^\(.+\)$/.test(name)) {
       if (walk(path.join(dir, name), segments)) return true;
     } else if (name === segment) {

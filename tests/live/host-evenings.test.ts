@@ -18,7 +18,7 @@ describe("host evenings confirmed", () => {
 
   test("free webinar, hub, and build-along pages gate the evenings line on the flag", () => {
     const free = readFileSync("app/(marketing)/live/48-hours/page.tsx", "utf8");
-    const hub = readFileSync("app/(marketing)/live/live-hub-data.tsx", "utf8");
+    const hub = readFileSync("app/(workshops)/live/live-hub-data.tsx", "utf8");
     const paid = readFileSync(
       "app/(live-checkout)/live/build-along/page.tsx",
       "utf8",

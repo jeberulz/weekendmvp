@@ -6,7 +6,10 @@ import {
 } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import LiveHub, { generateMetadata } from "@/app/(marketing)/live/page";
+import Workshop, {
+  generateMetadata as workshopMetadata,
+} from "@/app/(workshops)/live/[sessionId]/page";
+import LiveHub, { generateMetadata } from "@/app/(workshops)/live/page";
 import { readLiveHub, validateLiveHub } from "@/lib/landing/read-live-hub";
 import { Q1_SESSIONS } from "@/lib/live/q1";
 import type { WorkshopAvailability } from "@/lib/live/availability";
@@ -15,7 +18,15 @@ import * as calendar from "@/lib/live/calendar";
 import { hubScheduleAt } from "@/lib/live/hub";
 
 vi.mock("next/server", () => ({ connection: async () => {} }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+  notFound: () => {
+    throw Error("not found");
+  },
+  redirect: (url: string) => {
+    throw Error("redirect " + url);
+  },
+}));
 vi.mock("@/lib/fonts", () => ({
   newsreaderEditorial: { variable: "newsreader-test" },
 }));
@@ -72,7 +83,7 @@ async function render(theme?: string | string[]) {
     metadata: await generateMetadata(props),
     text: doc.querySelector("main")!.textContent,
     heading: doc.querySelector("h1")!.textContent,
-    date: doc.querySelector("form time")?.textContent,
+    date: doc.querySelector("#calendar article:has(h3) time")?.textContent,
     schema:
       JSON.parse(
         doc.querySelector('script[type="application/ld+json"]')?.textContent ??
@@ -93,26 +104,18 @@ test("catalogue contains all eleven one-hour Saturday workshops, including the J
   expect(Q1_SESSIONS[1].theme).toBe("projects-vs-code");
 });
 
-test("the calendar, form, social metadata and event graph agree", async () => {
+test("the calendar links to the same sessions as the event graph and honours theme filters", async () => {
   const page = await render("builder-choice");
   expect(page.heading).toContain("Pick an AI app builder");
   expect(page.date).toContain("30 January");
-  expect(page.doc.querySelectorAll("#calendar article")).toHaveLength(1);
-  expect(
-    page.doc
-      .querySelector("form input[name=marketing]")
-      ?.hasAttribute("checked"),
-  ).toBe(true);
-  expect(page.text).not.toMatch(/paid|offers|checkout|beehiiv/i);
-  expect(page.text).toContain("Register free and subscribe");
-  expect(page.text).not.toContain("confirm by email");
-  expect(page.metadata.description).toContain(page.heading);
+  expect(page.doc.querySelectorAll("#calendar article")).toHaveLength(2);
+  expect(page.doc.querySelector("form")).toBeNull();
   expect(page.metadata.openGraph?.description).toBe(page.metadata.description);
   expect(page.metadata.twitter?.description).toBe(page.metadata.description);
   expect(page.metadata.alternates).toEqual({ canonical: "/live" });
   expect(page.schema).toHaveLength(2);
   expect(page.schema[0]).toMatchObject({
-    name: page.heading,
+    name: Q1_SESSIONS[2].title,
     startDate: "2027-01-30T15:00:00.000Z",
     isAccessibleForFree: true,
   });
@@ -122,9 +125,105 @@ test("the calendar, form, social metadata and event graph agree", async () => {
     "constructor",
     "invalid",
     ["builder-choice", "builder-choice"],
-  ]) {
+  ])
     expect((await render(invalid)).date).toContain("16 January");
+});
+
+const detailProps = (sessionId: string) => ({
+  params: Promise.resolve({ sessionId }),
+});
+test("all eleven standalone pages match the advertised date, schedule, URL and open form", async () => {
+  const hub = await render();
+  expect(new Set(Q1_SESSIONS.map((s) => s.title)).size).toBe(11);
+  for (const [i, session] of Q1_SESSIONS.entries()) {
+    const path = "/live/" + session.id;
+    expect(
+      hub.doc.querySelector("#calendar a[href='" + path + "']"),
+    ).toBeTruthy();
+    expect(hub.schema[i].url).toMatch(new RegExp(path + "$"));
+    const props = detailProps(session.id);
+    const meta = await workshopMetadata(props);
+    expect(meta.alternates?.canonical).toBe(path);
+    expect(meta.openGraph?.url).toBe(path);
+    expect(meta.description).toContain(session.outcome);
+    const doc = new DOMParser().parseFromString(
+      renderToStaticMarkup(await Workshop(props)),
+      "text/html",
+    );
+    expect(doc.querySelector("h1")?.textContent).toContain(session.accent);
+    for (const text of [
+      session.intro,
+      session.audience,
+      session.prerequisites,
+      ...session.takeaways,
+      session.demo,
+      session.exercise,
+      session.questions,
+      "15:55–16:00",
+    ])
+      expect(doc.body.textContent).toContain(text);
+    expect(
+      doc.querySelector("form input[name=marketing]")?.hasAttribute("checked"),
+    ).toBe(false);
+    expect(doc.querySelector("form button[type=submit]")?.textContent).toBe(
+      "Register free",
+    );
+    expect(doc.querySelector("form")?.textContent).not.toMatch(
+      /paid|offers|checkout|beehiiv/i,
+    );
+    expect(doc.querySelector('a[href*="luma.com"]')).toBeNull();
+    expect(
+      JSON.parse(
+        doc.querySelector('script[type="application/ld+json"]')!.textContent!,
+      )["@graph"],
+    ).toEqual([hub.schema[i]]);
   }
+});
+test("legacy Luma referrals resolve the exact date and preserve campaign tags", async () => {
+  const id = Q1_SESSIONS[10].id;
+  await expect(
+    LiveHub({
+      searchParams: Promise.resolve({
+        theme: "claude-projects",
+        utm_source: "luma",
+        utm_content: id,
+      }),
+    }),
+  ).rejects.toThrow(
+    "redirect /live/" + id + "?utm_source=luma&utm_content=" + id,
+  );
+  await expect(Workshop(detailProps("no-such-page"))).rejects.toThrow(
+    "not found",
+  );
+});
+test("operator overrides update the timed agenda and ineligible direct links never switch to another date", async () => {
+  const session = Q1_SESSIONS[0],
+    props = detailProps(session.id);
+  const html = async () => renderToStaticMarkup(await Workshop(props));
+  const seat = runtime.seats[session.id];
+  seat.startsAt += 86400000 + 3600000;
+  seat.endsAt = seat.startsAt + 3600000;
+  seat.status = "announced";
+  expect(await html()).toContain("16:20–16:40");
+  expect(await html()).toContain("17 January");
+  expect(await html()).toContain("Registration opens soon");
+  for (const status of [
+    "announced",
+    "closed",
+    "postponed",
+    "cancelled",
+    "full",
+  ] as const) {
+    seat.status = status;
+    expect(await html()).not.toMatch(
+      /<form|EducationEvent|Register free|luma.com/,
+    );
+  }
+  runtime.outage = true;
+  expect(await html()).not.toMatch(
+    /<form|EducationEvent|Registration opens soon/,
+  );
+  expect(await html()).toContain("Check availability again");
 });
 
 test("full, closed, postponed, unconfirmed and cancelled roll only to the next session of the same theme", async () => {
@@ -171,7 +270,7 @@ test("no booking data never promotes a legacy paid date or a draft workshop", as
   expect(result.text).not.toContain("Build-Along");
   expect(result.doc.querySelector("form")).toBeNull();
   runtime.now = FREE_WEBINAR.replayEndsAt;
-  expect((await render()).text).toContain("Public replay pending");
+  expect((await render()).text).not.toContain("Public replay pending");
   vi.stubEnv(
     "NEXT_PUBLIC_LIVE_YOUTUBE_REPLAY_URL",
     "https://youtube.com/watch?v=fixtureLive",
@@ -193,33 +292,33 @@ test("editor accepts reordering and rejects missing sections", async () => {
   ).toThrow("one of each");
 });
 
-test("a closed date stays selected until the visitor chooses another date", async () => {
-  const props = { searchParams: Promise.resolve({ theme: "builder-choice" }) };
+test("a closed date stays selected until explicitly removed, retaining guest details", async () => {
+  const props = detailProps(Q1_SESSIONS[2].id);
   vi.stubGlobal("requestAnimationFrame", vi.fn());
-  const ui = renderClient(await LiveHub(props));
-  const email = ui.getByLabelText("Email address") as HTMLInputElement;
-  fireEvent.click(ui.getByLabelText(/Send me the Weekend MVP newsletter/));
+  const ui = renderClient(await Workshop(props));
+  const email = ui.getByLabelText("Email address");
   fireEvent.focus(email);
   fireEvent.change(email, { target: { value: "guest@example.com" } });
   runtime.seats[Q1_SESSIONS[2].id].status = "full";
-  ui.rerender(await LiveHub(props));
+  ui.rerender(await Workshop(props));
   expect(ui.getByRole("alert").textContent).toContain("full");
-  expect(ui.container.querySelector("form time")?.textContent).toContain(
+  expect(ui.container.querySelector("aside time")?.textContent).toContain(
     "30 January",
   );
   expect(ui.container.querySelector("button[type=submit]")).toBeNull();
-  fireEvent.click(
-    ui.getByRole("button", { name: /Register for this session/ }),
-  );
+  fireEvent.click(ui.getByText("Remove unavailable dates"));
+  fireEvent.click(ui.getByRole("button", { name: /Select Saturday 6 March/ }));
+  fireEvent.click(ui.getByText(/Continue with 1 date/));
   expect(ui.queryByRole("alert")).toBeNull();
-  expect(ui.container.querySelector("form time")?.textContent).toContain(
+  expect(ui.container.querySelector("aside time")?.textContent).toContain(
     "6 March",
   );
-  expect(email.value).toBe("guest@example.com");
+  expect((ui.getByLabelText("Email address") as HTMLInputElement).value).toBe(
+    "guest@example.com",
+  );
   expect(ui.container.querySelector("button[type=submit]")?.textContent).toBe(
     "Register free",
   );
-
   const post = vi
     .fn<(url: string, init: RequestInit) => Promise<Response>>()
     .mockResolvedValue(Response.json({ ok: true, created: true }));
@@ -234,7 +333,7 @@ test("a closed date stays selected until the visitor chooses another date", asyn
     sessionId: Q1_SESSIONS[7].id,
   });
   runtime.seats[Q1_SESSIONS[7].id].status = "closed";
-  ui.rerender(await LiveHub(props));
+  ui.rerender(await Workshop(props));
   expect(done.textContent).toContain("6 March");
   expect(ui.getByRole("button", { name: "Add to calendar" })).toBeTruthy();
 });
@@ -245,38 +344,40 @@ async function dateForm(theme?: string) {
   const ui = renderClient(await LiveHub(props));
   const post = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
   vi.stubGlobal("fetch", post);
-  fireEvent.change(ui.getByLabelText("Email address"), {
-    target: { value: "guest@example.com" },
-  });
-  fireEvent.click(ui.getByRole("button", { name: "Add more workshop dates" }));
+  fireEvent.click(ui.getByRole("button", { name: "Choose dates" }));
   const toggleAll = () =>
-    fireEvent.click(
-      ui.getByRole("checkbox", { name: "Select all open workshops" }),
-    );
+    fireEvent.click(ui.getByRole("button", { name: /Select all|Clear all/ }));
   const toggle = (day: string) =>
-    fireEvent.click(ui.getByLabelText(new RegExp(day)));
-  const submit = () =>
+    fireEvent.click(
+      ui.getByRole("button", { name: new RegExp("Select Saturday " + day) }),
+    );
+  const review = () =>
+    fireEvent.click(ui.getByRole("button", { name: /Continue with/ }));
+  const submit = () => {
+    if (!ui.container.querySelector("form")) review();
+    fireEvent.change(ui.getByLabelText("Email address"), {
+      target: { value: "guest@example.com" },
+    });
     fireEvent.click(ui.container.querySelector("button[type=submit]")!);
+  };
   const payload = () => JSON.parse(String(post.mock.calls[0][1].body));
-  return { ui, props, post, toggleAll, toggle, submit, payload };
+  return { ui, props, post, toggleAll, toggle, review, submit, payload };
 }
-
 test("themed signups include all 11 dates, allow clearing, and submit one request", async () => {
-  const { ui, post, toggleAll, submit, payload } =
+  const { ui, post, toggleAll, review, submit, payload } =
     await dateForm("builder-choice");
+  toggleAll();
+  expect(ui.getByText(/Continue with 11 dates/)).toBeTruthy();
+  toggleAll();
+  expect(ui.getByText(/Continue with 0 dates/).hasAttribute("disabled")).toBe(
+    true,
+  );
+  toggleAll();
+  review();
+  fireEvent.click(ui.getByLabelText(/Send me the Weekend MVP newsletter/));
   expect(
-    ui.container.querySelectorAll("#workshop-dates fieldset input:checked"),
-  ).toHaveLength(1);
-  toggleAll();
-  expect(ui.getByText("11 workshops selected")).toBeTruthy();
-  toggleAll();
-  expect(ui.getByText("Choose at least one workshop.")).toBeTruthy();
-  expect(
-    ui.container.querySelector("button[type=submit]")?.hasAttribute("disabled"),
-  ).toBe(true);
-  toggleAll();
-  fireEvent.click(ui.getByRole("button", { name: /Review my dates/ }));
-  expect(ui.getByText("11 workshops selected")).toBeTruthy();
+    ui.container.querySelector("button[type=submit]")?.textContent,
+  ).toContain("and subscribe");
   post.mockResolvedValue(
     Response.json({
       ok: true,
@@ -303,10 +404,9 @@ test("themed signups include all 11 dates, allow clearing, and submit one reques
 
 test("a partial batch shows conflicts, tracks only newly created seats and downloads only confirmations", async () => {
   const { ui, post, toggle, submit, payload } = await dateForm();
+  toggle("16 January");
   toggle("23 January");
-  fireEvent.click(
-    ui.getByRole("button", { name: /Add to my dates on Saturday 6 March/ }),
-  );
+  toggle("6 March");
   const [first, second, third] = [
     Q1_SESSIONS[0],
     Q1_SESSIONS[1],
@@ -362,18 +462,18 @@ test("refresh never replaces or silently removes selected dates or adds newly-op
   runtime.seats[third.id].status = "closed";
   const { ui, props, post, toggleAll, submit, payload } = await dateForm();
   toggleAll();
-  expect(ui.getByText("10 workshops selected")).toBeTruthy();
+  expect(ui.getByText(/Continue with 10 dates/)).toBeTruthy();
   runtime.seats[third.id].status = "open";
   runtime.seats[first.id].revision++;
   runtime.seats[second.id].status = "cancelled";
   ui.rerender(await LiveHub(props));
-  expect(ui.getByText("10 workshops selected")).toBeTruthy();
+  expect(ui.getByText(/Continue with 10 dates/)).toBeTruthy();
   expect(ui.getByRole("alert").textContent).toMatch(
     /16 January.*changed.*23 January.*cancelled/,
   );
   expect(ui.container.querySelector("button[type=submit]")).toBeNull();
   fireEvent.click(ui.getByRole("button", { name: "Remove unavailable dates" }));
-  expect(ui.getByText("8 workshops selected")).toBeTruthy();
+  expect(ui.getByText(/Continue with 8 dates/)).toBeTruthy();
   post.mockResolvedValue(
     Response.json({ ok: false, error: "limited" }, { status: 429 }),
   );
@@ -388,25 +488,25 @@ test("refresh never replaces or silently removes selected dates or adds newly-op
 test("the announced series is visible before setup without registering, exposing provider links or claiming seats", async () => {
   runtime.seats = {};
   const page = await render();
-  expect(page.heading).toBe(Q1_SESSIONS[0].title);
+  expect(page.heading).toContain("Free Saturday");
   expect(page.text).toContain("Registration opens soon");
   expect(page.text).toContain("16 January");
   expect(page.text).toContain("27 March");
   expect(page.metadata.description).toContain("Registration opens soon");
-  expect(page.doc.querySelectorAll("#calendar article")).toHaveLength(10);
+  expect(page.doc.querySelectorAll("#calendar article")).toHaveLength(11);
   expect(page.doc.querySelector('a[href="/newsletter"]')).not.toBeNull();
   expect(page.doc.querySelector('a[href="/5-to-9-starter"]')).not.toBeNull();
   expect(page.doc.querySelector('form, a[href*="luma.com"]')).toBeNull();
   expect(page.text).not.toContain("Register free");
   expect(page.schema).toEqual([]);
   const themed = await render("builder-choice");
-  expect(themed.heading).toBe(Q1_SESSIONS[2].title);
+  expect(themed.heading).toContain("Pick an AI app builder");
   expect(themed.text).toContain("30 January");
   expect(themed.text).not.toContain("16 January");
-  expect(themed.doc.querySelectorAll("#calendar article")).toHaveLength(1);
+  expect(themed.doc.querySelectorAll("#calendar article")).toHaveLength(2);
   expect(themed.doc.querySelector('a[href="/live"]')).not.toBeNull();
   runtime.now = Date.parse(Q1_SESSIONS[0].startsAt);
-  expect((await render()).heading).toBe(Q1_SESSIONS[1].title);
+  expect((await render()).date).toContain("23 January");
   runtime.now = Date.parse(Q1_SESSIONS[10].endsAt);
   expect((await render()).text).not.toContain("Registration opens soon");
 });
@@ -419,10 +519,14 @@ test("operator actions override announced dates, outages hide them and an open d
   runtime.seats[d.id].status = "closed";
   runtime.seats[e.id].status = "full";
   const mixed = await render();
-  expect(mixed.date).toContain("20 February");
-  expect(mixed.doc.querySelector("form")?.textContent).not.toContain("16 January");
+  expect(mixed.doc.querySelector("main a")?.getAttribute("href")).toBe(
+    "/live/" + f.id,
+  );
+  expect(mixed.doc.querySelector("form")).toBeNull();
   expect(mixed.text).toContain("16 January");
-  expect(mixed.text).not.toMatch(/23 January|30 January|6 February|13 February/);
+  expect(mixed.text).not.toMatch(
+    /23 January|30 January|6 February|13 February/,
+  );
   expect(mixed.schema[0].name).toBe(f.title);
   expect(mixed.schema).toHaveLength(6);
   runtime.outage = true;
@@ -435,15 +539,74 @@ test("saving a room keeps the new time visible without a booking option", async 
   const first = Q1_SESSIONS[0];
   const startsAt = Date.parse("2027-01-17T14:00:00Z");
   runtime.seats = {
-    [first.id]: { ...runtime.seats[first.id], status: "announced", startsAt, endsAt: startsAt + 3_600_000 },
+    [first.id]: {
+      ...runtime.seats[first.id],
+      status: "announced",
+      startsAt,
+      endsAt: startsAt + 3_600_000,
+    },
   };
   const page = await render();
   expect(page.text).toContain("17 January");
   expect(page.text).not.toContain("16 January");
   expect(page.text).toContain("Registration opens soon");
-  expect(page.doc.querySelectorAll("#calendar article")).toHaveLength(10);
+  expect(page.doc.querySelectorAll("#calendar article")).toHaveLength(11);
   expect(page.doc.querySelector('form, a[href*="luma.com"]')).toBeNull();
   expect(page.schema).toEqual([]);
   runtime.now = startsAt;
   expect((await render()).text).not.toContain("17 January");
+});
+
+test("a direct registration only books its exact date and the default skips email marketing", async () => {
+  vi.stubGlobal("requestAnimationFrame", vi.fn());
+  const post = vi
+    .fn()
+    .mockResolvedValue(Response.json({ ok: true, created: true }));
+  vi.stubGlobal("fetch", post);
+  const last = Q1_SESSIONS[10];
+  const ui = renderClient(await Workshop(detailProps(last.id)));
+  fireEvent.change(ui.getByLabelText("Email address"), {
+    target: { value: "guest@example.test" },
+  });
+  fireEvent.click(ui.getByRole("button", { name: "Register free" }));
+  await ui.findByRole("status");
+  expect(post).toHaveBeenCalledTimes(1);
+  const request = JSON.parse(post.mock.calls[0][1].body);
+  expect(request).toMatchObject({
+    sessionId: last.id,
+    revision: 1,
+    marketing: false,
+  });
+  expect(request).not.toHaveProperty("sessions");
+  expect(runtime.track).toHaveBeenCalledExactlyOnceWith(
+    last.id,
+    last.theme,
+    Date.parse(last.startsAt),
+  );
+});
+
+test("filtering the multi-date list preserves dates selected in another month", async () => {
+  const { ui, toggle, submit, post, payload } = await dateForm();
+  toggle("16 January");
+  fireEvent.click(ui.getByRole("button", { name: "Mar" }));
+  expect(ui.container.querySelectorAll("#calendar article")).toHaveLength(4);
+  toggle("27 March");
+  post.mockResolvedValue(
+    Response.json({
+      ok: true,
+      results: [Q1_SESSIONS[0], Q1_SESSIONS[10]].map((s) => ({
+        sessionId: s.id,
+        ok: true,
+        created: true,
+      })),
+    }),
+  );
+  submit();
+  await ui.findByRole("status");
+  expect(payload().sessions).toEqual(
+    [Q1_SESSIONS[0], Q1_SESSIONS[10]].map((s) => ({
+      sessionId: s.id,
+      revision: 1,
+    })),
+  );
 });

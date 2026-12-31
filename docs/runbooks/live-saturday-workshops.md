@@ -1,6 +1,12 @@
 # Free Saturday workshops
 
-The public entry point is `/live`. Visitors can book a single workshop, choose a few dates, or select all open workshops across topics. A topic link such as `/live?theme=claude-projects` changes the featured session and matching calendar. The checklist still offers the full series. A new date never joins an existing selection automatically.
+Use `/live` for the full calendar. Visitors can filter by month, open a workshop to book that date or choose several Saturdays in one booking. **Select all** covers every open date across months and topics. Review the selected dates before submitting. A new date never joins an existing selection automatically.
+
+## Links for email and Luma
+
+- For one workshop, use its dedicated page, for example `https://www.weekendmvp.app/live/2027-01-16-claude-projects`. The original ID stays in the URL after a reschedule. Check the date and registration status on the published page before sending traffic.
+- **Share workshop** copies a clean link. Add campaign tags to the email link before sending, for example `?utm_source=beehiiv&utm_medium=email&utm_campaign=q1-2027-workshops-launch&utm_content=2027-01-16-claude-projects`.
+- A topic link such as `/live?theme=claude-projects` follows the next matching session. Existing Luma referrals to the calendar with `utm_source=luma` and an exact workshop ID in `utm_content` redirect to that date and retain campaign tags. A closed date never redirects to a different workshop.
 
 ## Before opening a date
 
@@ -90,7 +96,7 @@ For a design test, send a single `[TEST]` message to the agreed inbox with publi
 
 ## Beehiiv setup
 
-The newsletter checkbox starts checked. Clearing it skips the newsletter workflow for this registration. Leaving it checked queues synchronization for each newly booked date. The checked form explicitly says “Register free and subscribe”. The worker requests automatic confirmation for new addresses and applies tags when Beehiiv reports active status. No second confirmation click is required. Existing active subscribers can get workshop tags immediately. Inactive subscriptions are left alone. No private links or roster identifiers are sent to Beehiiv.
+The newsletter checkbox starts unchecked. Leaving it unchecked skips the newsletter workflow for this registration. Selecting it adds “and subscribe” to the registration button and queues synchronization for each newly booked date. The worker requests automatic confirmation for new addresses and applies tags when Beehiiv reports active status. No second confirmation click is required. Existing active subscribers can get workshop tags immediately. Inactive subscriptions are left alone. No private links or roster identifiers are sent to Beehiiv.
 
 The following dynamic audiences were saved and checked in WeekendMVP. They count unique active subscribers and refresh daily. Recalculate in Beehiiv for a current count. The old paused Live Workshops segment was left untouched.
 
