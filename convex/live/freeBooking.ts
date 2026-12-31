@@ -219,7 +219,6 @@ async function reserveSeat(
       confirmedAt: now,
       calendarOffset: (previous.calendarOffset ?? 0) + row.revision + 2,
       attended: undefined,
-      marketing,
       timeZone,
     });
   }

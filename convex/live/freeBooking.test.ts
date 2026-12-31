@@ -570,6 +570,23 @@ describe("My workshops", () => {
       )?.input.sessionId,
     ).toBe(sessionId);
   });
+  it.each([true, false])("keeps marketing=%s when a guest restores a seat", async (marketing) => {
+    const { t, guests, queue } = await setup();
+    await t.mutation(booking.reserve, { ...form, marketing });
+    const anchor = (await guests())[0]._id;
+    const write = (kind: "book" | "cancel", version: number) =>
+      t.mutation(internal.live.freeGuest.write, {
+        anchor,
+        rateKey: "guest",
+        command: { ...first, kind, version },
+      });
+    await write("cancel", 0);
+    expect(await write("book", 1)).toMatchObject({ schedule: { dates: [{ state: "booked" }] } });
+    expect(await guests()).toMatchObject([{ _id: anchor, marketing }]);
+    expect((await queue()).filter((job) => job.kind === "registered")).toHaveLength(
+      marketing ? 1 : 0,
+    );
+  });
   it("blocks operator-cancelled dates and respects competing bookings and postponement", async () => {
     const { t, guests } = await setup();
     await t.mutation(ops.configure, { ...session, sessionId: second });
