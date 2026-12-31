@@ -1,3 +1,4 @@
+import { load } from "cheerio/slim";
 import { describe, expect, it, vi } from "vitest";
 import {
   checkWorkshopSubscriber,
@@ -64,6 +65,10 @@ describe("Workshop delivery", () => {
       );
       expect(ics).not.toContain(input.joinUrl);
       expect(mail.text.includes(input.joinUrl)).toBe(kind !== "cancel");
+      if (kind !== "confirmation") {
+        expect(mail.html).toBeUndefined();
+        expect(mail.attachments).toHaveLength(1);
+      }
     }
     const ics = workshopCalendar({
       ...input,
@@ -77,6 +82,64 @@ describe("Workshop delivery", () => {
         .split("\r\n")
         .every((line) => new TextEncoder().encode(line).length <= 75),
     ).toBe(true);
+  });
+
+  it("escapes guest and workshop details and keeps a single confirmation usable without images", async () => {
+    const send = provider();
+    const firstName = 'Sam & <img src="bad" onerror="alert(1)">';
+    const title = "Build <this> & test it";
+    const joinUrl = input.joinUrl + "?a=1&b=2";
+    await deliverWorkshop(
+      { ...input, firstName, title, joinUrl, timeZone: "Invalid/Zone" },
+      config,
+      send,
+    );
+    const mail = JSON.parse(String(send.mock.calls[0][1]?.body));
+    const $ = load(mail.html);
+    expect($("[onerror],script")).toHaveLength(0);
+    expect(mail.html).not.toContain("cid:wmvp-join");
+    $("img").remove();
+    expect($("h1").text()).toBe(`You’re in, ${firstName}.`);
+    expect($("h2").first().text()).toBe(title);
+    expect($("body").text()).toContain("Save the date");
+    expect($("body").text()).toContain("3–4 pm UK time");
+    expect($("body").text()).not.toMatch(/Your other|Invalid\/Zone/);
+    expect($("a")).toHaveLength(1);
+    expect($("a").text().trim()).toBe("Join the workshop");
+    expect($("a").attr("href")).toBe(joinUrl);
+  });
+
+  it("features the earliest actual date when a booking moves and lists only the other selected date", async () => {
+    const send = provider();
+    const second = Q1_SESSIONS[1];
+    await deliverWorkshop(
+      {
+        ...input,
+        startsAt: "2027-04-04T16:30:00Z",
+        endsAt: "2027-04-04T17:30:00Z",
+        additionalSessions: [
+          {
+            ...second,
+            sessionId: second.id,
+            revision: 1,
+            joinUrl: "https://example.test/second",
+          },
+        ],
+      },
+      config,
+      send,
+    );
+    const mail = JSON.parse(String(send.mock.calls[0][1]?.body));
+    const $ = load(mail.html);
+    expect(mail.subject).toBe("You're registered for 2 free workshops");
+    expect($("h1").text()).toBe("You’re in.");
+    expect($("h2").first().text()).toBe(second.title);
+    expect($("a").first().attr("href")).toBe("https://example.test/second");
+    expect($("a").last().attr("href")).toBe(input.joinUrl);
+    expect($("body").text()).toContain("Save both dates");
+    expect($(".when").text()).toBe("4 Apr");
+    expect($(".topic").text()).toContain("5:30–6:30 pm UK time");
+    expect($("body").text()).not.toMatch(/16 Jan|all 2|Saturdays/);
   });
 
   it("sends one localised summary and one importable calendar for all eleven dates", async () => {
@@ -104,7 +167,39 @@ describe("Workshop delivery", () => {
     expect(mail.text.indexOf("23 January")).toBeLessThan(
       mail.text.indexOf("27 March"),
     );
-    expect(mail.attachments).toHaveLength(1);
+    const $ = load(mail.html);
+    expect($("body").text()).toContain(
+      "You’re booked for all 11 Saturday workshops.",
+    );
+    expect($("body").text()).toContain("Save all 11 dates");
+    expect($("body").text()).toContain("Your other 10 workshops");
+    expect($("body").text()).toContain("Sunday, 17 January");
+    expect(
+      $("body")
+        .text()
+        .match(/Pacific\/Auckland/g),
+    ).toHaveLength(11);
+    expect(
+      $("a")
+        .toArray()
+        .map((a) => $(a).attr("href")),
+    ).toEqual(
+      [input, ...additionalSessions.slice().reverse()].map((s) => s.joinUrl),
+    );
+    const [calendar, ...images] = mail.attachments;
+    expect(calendar.filename).toBe("weekend-mvp.ics");
+    const sources = new Set(
+      $("img")
+        .toArray()
+        .map((img) => $(img).attr("src")),
+    );
+    expect(images).toHaveLength(sources.size);
+    for (const image of images) {
+      expect(image.content_type).toMatch(/^image\/(png|jpeg)$/);
+      expect(atob(image.content).length).toBeGreaterThan(0);
+      expect(sources.delete("cid:" + image.content_id)).toBe(true);
+    }
+    expect(sources.size).toBe(0);
     const ics = atob(mail.attachments[0].content);
     expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(11);
     expect(ics.match(/BEGIN:VCALENDAR/g)).toHaveLength(1);
@@ -147,6 +242,9 @@ describe("Workshop delivery", () => {
     expect(send.mock.calls.map(([url]) => url)).toEqual(
       Array(3).fill("https://api.resend.com/emails"),
     );
+    for (const [, opts] of send.mock.calls) {
+      expect(JSON.parse(String(opts?.body)).html).toBeUndefined();
+    }
     expect(String(send.mock.calls[2][1]?.body)).toContain("/replay");
     expect(String(send.mock.calls[2][1]?.body)).not.toContain(input.joinUrl);
   });

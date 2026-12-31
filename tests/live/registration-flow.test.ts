@@ -45,6 +45,7 @@ it.each([false, true])(
     let subscriptions = 0;
     const mail: Array<{
       text: string;
+      html: string;
       attachments: Array<{ content: string }>;
     }> = [];
     const transport = vi.fn(async (url: string, init: RequestInit) => {
@@ -116,6 +117,13 @@ it.each([false, true])(
     }
     expect(mail).toHaveLength(1);
     expect(mail[0].text).toContain("Pacific/Auckland");
+    expect(mail[0].html).toContain("Save all 11 dates");
+    for (const session of Q1_SESSIONS) {
+      expect(mail[0].html).toContain(session.agendaTitle);
+      expect(mail[0].html).toContain(
+        `href="https://example.test/room/${session.id}"`,
+      );
+    }
     expect(
       atob(mail[0].attachments[0].content).match(/BEGIN:VEVENT/g),
     ).toHaveLength(11);
