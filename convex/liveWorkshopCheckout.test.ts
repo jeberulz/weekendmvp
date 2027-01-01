@@ -2,13 +2,9 @@
 
 import { convexTest, type TestConvex } from "convex-test";
 import { describe, expect, test } from "vitest";
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import {
-  DEFAULT_EVENT_KEY,
-  RESERVATION_MS,
-  SESSION_GRACE_MS,
-} from "./live/workshopCheckout";
+import { DEFAULT_EVENT_KEY, RESERVATION_MS, SESSION_GRACE_MS } from "./live/workshopCheckout";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");
@@ -143,5 +139,390 @@ describe("live workshop seat holds", () => {
     if (!second.ok) throw new Error("expected reuse");
     expect(second.reservedUntil).toBeGreaterThanOrEqual(before + RESERVATION_MS);
     expect(second.sessionExpiresAt).toBe(second.reservedUntil - SESSION_GRACE_MS);
+  });
+});
+
+const checkout = internal.live.workshopCheckout;
+const events = internal.live.workshopEvents;
+const keyA = "synthetic_attempt_a";
+const keyB = "synthetic_attempt_b";
+const session = "cs_test_first";
+const bindingFor = (orderId: Id<"workshop_orders">) => ({
+  orderId,
+  eventKey: DEFAULT_EVENT_KEY,
+  lookupKey: "weekendmvp_buildalong_20261114_early",
+  seatNumber: 1,
+  livemode: false,
+});
+const payment = { checkoutSessionId: session, stripeEventId: "evt_paid", priceId: "price_first" };
+
+async function hold(t: T, member: Member, key = keyA) {
+  const order = await begin(t, member, key);
+  if (!order.ok) throw new Error(order.code);
+  return order;
+}
+
+function attach(t: T, member: Member, orderId: Id<"workshop_orders">, checkoutSessionId = session) {
+  return asUser(t, member).mutation(checkout.attachSession, {
+    orderId,
+    checkoutSessionId,
+    priceId: payment.priceId,
+  });
+}
+
+async function fixture() {
+  const t = setup();
+  await seedSeats(t);
+  const a = await seedUser(t);
+  const b = await seedUser(t);
+  const order = await hold(t, a);
+  expect(await attach(t, a, order.orderId)).toEqual({ attached: true });
+  return { t, a, b, order };
+}
+
+const status = (t: T, member: Member) =>
+  asUser(t, member).query(api.live.workshopQueries.myStatus, { nowMs: Date.now() });
+const count = (t: T) => t.query(api.live.workshopQueries.seatCount, {});
+
+describe("WP139 paid ticket integrity", () => {
+  test("a late payment cannot take the replacement buyer's reservation", async () => {
+    const { t, a, b, order } = await fixture();
+    const old = (await seat(t, 1))!;
+    await t.run((ctx) => ctx.db.patch(old._id, { reservedUntil: 1 }));
+    const replacement = await hold(t, b);
+    expect(replacement.seatNumber).toBe(1);
+    await expect(t.mutation(events.markPaid, payment)).rejects.toThrow("WORKSHOP_REVIEW");
+    expect(await status(t, a)).toMatchObject({ kind: "none" });
+    expect(await status(t, b)).toMatchObject({ kind: "pending" });
+    expect(await count(t)).toMatchObject({ sold: 0, reserved: 1, free: 19 });
+    await t.mutation(events.markRefunded, {
+      checkoutSessionId: session,
+      stripeEventId: "evt_full",
+      binding: bindingFor(order.orderId),
+    });
+    expect(await seat(t, 1)).toMatchObject({ orderId: replacement.orderId, status: "reserved" });
+  });
+
+  test("full refund is terminal even after duplicate success, failure and retry", async () => {
+    const { t, a, order } = await fixture();
+    await t.mutation(events.markPaid, payment);
+    expect(await t.mutation(events.markPaid, payment)).toMatchObject({ duplicate: true });
+    await t.mutation(events.markExpired, { checkoutSessionId: session });
+    expect(await status(t, a)).toMatchObject({ kind: "paid" });
+    const refund = {
+      checkoutSessionId: session,
+      stripeEventId: "evt_refund",
+      binding: bindingFor(order.orderId),
+    };
+    await t.mutation(events.markRefunded, refund);
+    await t.mutation(events.markRefunded, refund);
+    await t.mutation(events.markPaid, payment);
+    expect((await status(t, a)).kind).toBe("none");
+    expect(await count(t)).toMatchObject({ sold: 0, free: 20, reserved: 0 });
+  });
+
+  test("session binding is authenticated, exclusive and immutable on key change", async () => {
+    const { t, a, b, order } = await fixture();
+    const retry = await hold(t, a, keyB);
+    expect(retry.checkoutSessionId).toBe(session);
+    expect(await attach(t, a, order.orderId, "cs_test_second")).toEqual({ attached: false });
+    expect(await attach(t, a, order.orderId)).toEqual({ attached: true });
+    const second = await hold(t, b);
+    expect(await attach(t, a, second.orderId, "cs_test_stolen")).toEqual({ attached: false });
+    expect(
+      await t.mutation(checkout.attachSession, {
+        orderId: second.orderId,
+        checkoutSessionId: "cs_test_anon",
+      }),
+    ).toEqual({ attached: false });
+    expect(await attach(t, b, second.orderId)).toEqual({ attached: false });
+    await t.mutation(events.markPaid, payment);
+    expect((await status(t, a)).kind).toBe("paid");
+  });
+
+  test("retired keys and legacy duplicate rows fail closed without another insert", async () => {
+    const { t, a, order } = await fixture();
+    await t.mutation(events.markExpired, { checkoutSessionId: session });
+    expect(await begin(t, a, keyA)).toMatchObject({ ok: false });
+    await t.run(async (ctx) => {
+      const original = (await ctx.db.get(order.orderId))!;
+      await ctx.db.insert("workshop_orders", {
+        ownerId: a.userId,
+        eventKey: DEFAULT_EVENT_KEY,
+        status: "expired",
+        lookupKey: original.lookupKey,
+        idempotencyKey: keyA,
+        livemode: false,
+        createdAt: 1,
+        updatedAt: 1,
+      });
+    });
+    expect(await begin(t, a, keyA)).toMatchObject({ ok: false });
+    expect(await begin(t, a, keyB)).toMatchObject({ ok: true });
+    expect(await count(t)).toMatchObject({ reserved: 1 });
+  });
+});
+
+describe("WP139 ordering and ownership", () => {
+  test("two members racing the final seat get one reservation and one sold-out result", async () => {
+    const t = setup();
+    await seedSeats(t);
+    for (let i = 0; i < 19; i++) await hold(t, await seedUser(t));
+    const a = await seedUser(t);
+    const b = await seedUser(t);
+    const results = await Promise.all([begin(t, a, keyA), begin(t, b, keyB)]);
+    expect(results).toContainEqual({ ok: false, code: "SOLD_OUT" });
+    expect(results).toContainEqual(expect.objectContaining({ ok: true, seatNumber: 20 }));
+    expect(await count(t)).toMatchObject({ reserved: 20, sold: 0, free: 0 });
+  });
+
+  test("concurrent attachments select one immutable winner and reject unknown delivery", async () => {
+    const t = setup();
+    await seedSeats(t);
+    const a = await seedUser(t);
+    const order = await hold(t, a);
+    const ids = ["cs_test_one", "cs_test_two"];
+    const attempts = await Promise.all(ids.map((id) => attach(t, a, order.orderId, id)));
+    expect(attempts.filter((result) => result.attached)).toHaveLength(1);
+    const winner = ids[attempts.findIndex((result) => result.attached)];
+    const loser = ids.find((id) => id !== winner)!;
+    await expect(
+      t.mutation(events.markPaid, { ...payment, checkoutSessionId: loser }),
+    ).rejects.toThrow("WORKSHOP_REVIEW");
+    await expect(t.mutation(events.markExpired, { checkoutSessionId: loser })).rejects.toThrow(
+      "WORKSHOP_REVIEW",
+    );
+    await expect(
+      t.mutation(events.markRefunded, {
+        checkoutSessionId: loser,
+        stripeEventId: "evt_unbound",
+        binding: bindingFor(order.orderId),
+      }),
+    ).rejects.toThrow("WORKSHOP_REVIEW");
+    expect(await count(t)).toMatchObject({ reserved: 1, sold: 0 });
+    await t.mutation(events.markPaid, { ...payment, checkoutSessionId: winner });
+    expect(await count(t)).toMatchObject({ reserved: 0, sold: 1 });
+  });
+
+  test("earlier orders in another event do not hide pending or paid status", async () => {
+    const t = setup();
+    const a = await seedUser(t);
+    const other = "other-date";
+    // Historical rows may predate the permitted event/price catalogue.
+    const first = await t.run((ctx) =>
+      ctx.db.insert("workshop_orders", {
+        ownerId: a.userId,
+        eventKey: other,
+        status: "pending",
+        lookupKey: "other",
+        idempotencyKey: keyB,
+        livemode: false,
+        createdAt: 1,
+        updatedAt: 1,
+      }),
+    );
+    await seedSeats(t);
+    expect(await begin(t, a, keyB)).toMatchObject({ ok: false });
+    const second = await hold(t, a);
+    expect(await status(t, a)).toMatchObject({ orderId: second.orderId, kind: "pending" });
+    await t.run((ctx) => ctx.db.patch(first, { status: "paid" }));
+    await attach(t, a, second.orderId);
+    await t.mutation(events.markPaid, payment);
+    expect(await status(t, a)).toMatchObject({ orderId: second.orderId, kind: "paid" });
+    expect(await begin(t, a, "another_synthetic_key")).toEqual({ ok: false, code: "ALREADY_PAID" });
+    const row = (await seat(t, 1))!;
+    await t.run((ctx) => ctx.db.patch(row._id, { orderId: first }));
+    expect((await status(t, a)).kind).toBe("none");
+    await expect(t.mutation(events.markPaid, payment)).rejects.toThrow("WORKSHOP_REVIEW");
+  });
+
+  test("grace protects a delayed success but never authorizes attachment or renewal", async () => {
+    const { t, a, order } = await fixture();
+    const held = (await seat(t, 1))!;
+    await t.run((ctx) => ctx.db.patch(held._id, { reservedUntil: Date.now() - 1000 }));
+    expect(await begin(t, a, keyB)).toMatchObject({ ok: false });
+    expect(await attach(t, a, order.orderId)).toEqual({ attached: false });
+    await t.mutation(events.markPaid, payment);
+    expect((await status(t, a)).kind).toBe("paid");
+  });
+
+  test("after grace, no success even before reclaim, and a fresh key can retry", async () => {
+    const { t, a } = await fixture();
+    const held = (await seat(t, 1))!;
+    await t.run((ctx) => ctx.db.patch(held._id, { reservedUntil: 1 }));
+    await expect(t.mutation(events.markPaid, payment)).rejects.toThrow("WORKSHOP_REVIEW");
+    expect(await begin(t, a, keyA)).toMatchObject({ ok: false });
+    expect(await begin(t, a, keyB)).toMatchObject({ ok: true, seatNumber: 1 });
+    expect(await count(t)).toMatchObject({ free: 19, sold: 0, reserved: 1 });
+  });
+
+  test("full refund before success releases once, failure before success requires review", async () => {
+    const { t, a, order: original } = await fixture();
+    await t.mutation(events.markRefunded, {
+      checkoutSessionId: session,
+      stripeEventId: "evt_first",
+      binding: bindingFor(original.orderId),
+    });
+    await t.mutation(events.markPaid, payment);
+    expect((await status(t, a)).kind).toBe("none");
+    const order = await hold(t, a, keyB);
+    const checkoutSessionId = "cs_test_retry";
+    await attach(t, a, order.orderId, checkoutSessionId);
+    expect(await t.mutation(events.markExpired, { checkoutSessionId })).toEqual({ freed: true });
+    expect(await t.mutation(events.markExpired, { checkoutSessionId })).toEqual({ freed: false });
+    await expect(t.mutation(events.markPaid, { ...payment, checkoutSessionId })).rejects.toThrow(
+      "WORKSHOP_REVIEW",
+    );
+    expect(await count(t)).toMatchObject({ free: 20, sold: 0, reserved: 0 });
+  });
+});
+
+describe("WP139 historical conflicts", () => {
+  test("a matching December lookup cannot grant or display November access", async () => {
+    const { t, a, order } = await fixture();
+    const lookupKey = "weekendmvp_buildalong_20261205_regular";
+    await t.run((ctx) => ctx.db.patch(order.orderId, { lookupKey }));
+    const binding = {
+      orderId: order.orderId,
+      seatNumber: 1,
+      eventKey: DEFAULT_EVENT_KEY,
+      livemode: false,
+      lookupKey,
+    };
+    await expect(t.mutation(events.markPaid, { ...payment, binding })).rejects.toThrow(
+      "WORKSHOP_REVIEW",
+    );
+    const held = (await seat(t, 1))!;
+    await t.run(async (ctx) => {
+      await ctx.db.patch(order.orderId, { status: "paid" });
+      await ctx.db.patch(held._id, { status: "taken", reservedUntil: undefined });
+    });
+    expect((await status(t, a)).kind).toBe("none");
+    await expect(t.mutation(events.markPaid, { ...payment, binding })).rejects.toThrow(
+      "WORKSHOP_REVIEW",
+    );
+  });
+
+  test("two historical reservations by one owner both require review", async () => {
+    const { t, a, b } = await fixture();
+    const second = await hold(t, b, keyB);
+    const secondId = "cs_test_duplicate";
+    await attach(t, b, second.orderId, secondId);
+    const held = (await seat(t, 2))!;
+    await t.run(async (ctx) => {
+      await ctx.db.patch(second.orderId, { ownerId: a.userId });
+      await ctx.db.patch(held._id, { ownerId: a.userId });
+    });
+    const results = await Promise.allSettled(
+      [session, secondId].map((checkoutSessionId) =>
+        t.mutation(events.markPaid, { ...payment, checkoutSessionId }),
+      ),
+    );
+    expect(results.map((result) => result.status)).toEqual(["rejected", "rejected"]);
+    for (const result of results)
+      if (result.status === "rejected") expect(String(result.reason)).toContain("WORKSHOP_REVIEW");
+    expect(await count(t)).toMatchObject({ sold: 0, reserved: 2 });
+  });
+
+  test("a pending duplicate cannot sell a second seat or displace the existing ticket", async () => {
+    const { t, a, b, order } = await fixture();
+    await t.mutation(events.markPaid, payment);
+    const second = await hold(t, b, keyB);
+    const checkoutSessionId = "cs_test_second";
+    await attach(t, b, second.orderId, checkoutSessionId);
+    const held = (await seat(t, 2))!;
+    await t.run(async (ctx) => {
+      await ctx.db.patch(second.orderId, { ownerId: a.userId });
+      await ctx.db.patch(held._id, { ownerId: a.userId });
+    });
+    await expect(t.mutation(events.markPaid, { ...payment, checkoutSessionId })).rejects.toThrow(
+      "WORKSHOP_REVIEW",
+    );
+    expect(await status(t, a)).toMatchObject({ kind: "paid", orderId: order.orderId });
+    expect(await count(t)).toMatchObject({ sold: 1, reserved: 1 });
+  });
+
+  test.each(["duplicate", "missing", "out of range", "duplicate within cap"])(
+    "%s seat cannot allocate or overwrite cached counts",
+    async (fault) => {
+      const { t, b } = await fixture();
+      const last = (await seat(t, 20))!;
+      const cached = () => t.run((ctx) => ctx.db.query("workshop_seat_counts").first());
+      const before = await cached();
+      await t.run(async (ctx) => {
+        if (fault === "duplicate") {
+          await ctx.db.insert("workshop_seats", {
+            eventKey: DEFAULT_EVENT_KEY,
+            seatNumber: 20,
+            status: "free",
+            updatedAt: 1,
+          });
+        } else if (fault === "missing") await ctx.db.delete(last._id);
+        else await ctx.db.patch(last._id, { seatNumber: fault === "out of range" ? 21 : 19 });
+      });
+      await expect(begin(t, b, keyB)).rejects.toThrow("WORKSHOP_REVIEW");
+      await expect(t.mutation(events.markPaid, payment)).rejects.toThrow("WORKSHOP_REVIEW");
+      expect(await cached()).toEqual(before);
+      expect(await count(t)).toBeNull();
+      expect(await seat(t, 1)).toMatchObject({ status: "reserved" });
+      expect(await seat(t, 2)).toMatchObject({ status: "free" });
+    },
+  );
+});
+
+describe("WP139 refund identity and availability", () => {
+  test("regular price grants access, but an ambiguous tally blocks another hold", async () => {
+    const t = setup();
+    await seedSeats(t);
+    const a = await seedUser(t);
+    const b = await seedUser(t);
+    const lookupKey = "weekendmvp_buildalong_20261114_regular";
+    const order = await begin(t, a, keyA, lookupKey);
+    if (!order.ok) throw new Error(order.code);
+    await attach(t, a, order.orderId);
+    await t.mutation(events.markPaid, {
+      ...payment,
+      binding: { ...bindingFor(order.orderId), lookupKey },
+    });
+    expect(await status(t, a)).toMatchObject({ kind: "paid", seatsLeft: 19 });
+    await t.run((ctx) =>
+      ctx.db.insert("workshop_seat_counts", {
+        eventKey: DEFAULT_EVENT_KEY,
+        free: 20,
+        reserved: 0,
+        sold: 0,
+        updatedAt: 1,
+      }),
+    );
+    await expect(begin(t, b, keyB)).rejects.toThrow("WORKSHOP_REVIEW");
+    expect(await status(t, a)).toMatchObject({ kind: "paid", seatsLeft: null });
+    expect(await count(t)).toBeNull();
+    expect(await seat(t, 2)).toMatchObject({ status: "free" });
+  });
+
+  test("a changed lookup never bypasses immutable refund identifiers or frees a replacement", async () => {
+    const { t, a, b, order } = await fixture();
+    await t.mutation(events.markPaid, payment);
+    const binding = {
+      ...bindingFor(order.orderId),
+      lookupKey: "weekendmvp_buildalong_20261114_regular",
+    };
+    const refund = { checkoutSessionId: session, stripeEventId: "evt_revoke", binding };
+    for (const conflict of [
+      { orderId: "other" },
+      { livemode: true },
+      { eventKey: "other-date" },
+      { seatNumber: 2 },
+    ]) {
+      await expect(
+        t.mutation(events.markRefunded, { ...refund, binding: { ...binding, ...conflict } }),
+      ).rejects.toThrow("WORKSHOP_REVIEW");
+      expect((await status(t, a)).kind).toBe("paid");
+    }
+    expect(await t.mutation(events.markRefunded, refund)).toEqual({ freed: true });
+    const replacement = await hold(t, b);
+    expect(await t.mutation(events.markRefunded, refund)).toEqual({ freed: false });
+    expect(await seat(t, 1)).toMatchObject({ orderId: replacement.orderId, status: "reserved" });
+    expect(await count(t)).toMatchObject({ reserved: 1, free: 19, sold: 0 });
   });
 });

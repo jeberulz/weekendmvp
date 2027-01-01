@@ -102,7 +102,8 @@ export type LiveWorkshopWebhookConfig = {
 export function readLiveWorkshopWebhookConfig(env: Environment): LiveWorkshopWebhookConfig {
   const billing = readLiveWorkshopBillingConfig(env);
   const webhookSecret = env[LIVE_WORKSHOP_ENV.webhookSecret] ?? "";
-  if (!webhookSecret.startsWith("whsec_")) throw new LiveWorkshopConfigError("WEBHOOK_SECRET_MISSING");
+  if (!webhookSecret.startsWith("whsec_"))
+    throw new LiveWorkshopConfigError("WEBHOOK_SECRET_MISSING");
   return {
     livemode: billing.livemode,
     stripeKey: billing.stripeKey,
@@ -234,3 +235,30 @@ export const LIVE_CHECKOUT_ERROR_STATUS: Record<string, number> = {
 };
 
 void BUILD_ALONG;
+
+/** Only server-created sessions carry this complete binding. */
+export function workshopBinding(session: Stripe.Checkout.Session, livemode: boolean) {
+  const m = session.metadata;
+  const seatNumber = Number(m?.seat_number);
+  if (
+    session.mode !== "payment" ||
+    session.livemode !== livemode ||
+    !session.id.startsWith(livemode ? "cs_live_" : "cs_test_") ||
+    m?.purpose !== LIVE_WORKSHOP_PURPOSE ||
+    !m.order_id ||
+    session.client_reference_id !== m.order_id ||
+    !m.event_key ||
+    !m.lookup_key ||
+    !Number.isSafeInteger(seatNumber) ||
+    seatNumber < 1
+  ) {
+    throw new LiveWorkshopConfigError("WORKSHOP_BINDING_INVALID");
+  }
+  return {
+    orderId: m.order_id,
+    eventKey: m.event_key,
+    seatNumber,
+    lookupKey: m.lookup_key,
+    livemode,
+  };
+}
