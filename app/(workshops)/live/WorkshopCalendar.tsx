@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { Announcement, WorkshopCard } from "@/lib/live/hub";
 import { workshopPath } from "@/lib/live/workshop-links";
+import { WorkshopArt } from "./WorkshopArt";
 import {
   dateTile,
   londonMonth,
@@ -35,18 +36,29 @@ export function WorkshopRow({
   onToggle,
   selected = false,
   showTime = true,
+  compact = false,
 }: {
   date: PublicDate;
   next?: boolean;
   onToggle?: (date: WorkshopCard) => void;
   selected?: boolean;
   showTime?: boolean;
+  compact?: boolean;
 }) {
   const time = workshopTime(date);
+  const { day, month } = dateTile(date.startsAt);
   return (
-    <article id={date.id} className={s.row}>
+    <article
+      id={date.id}
+      className={compact ? s.row : `${s.row} ${s.illustrated}`}
+    >
       <Tile start={date.startsAt} highlight={next} />
       <div className={s.grow}>
+        {!compact && (
+          <span aria-hidden className={s.mobileDate}>
+            {day} {month}
+          </span>
+        )}
         {(next || !("revision" in date)) && (
           <div className={s.kicker}>
             {next && (
@@ -71,6 +83,7 @@ export function WorkshopRow({
           {time}
         </time>
       </div>
+      {!compact && <WorkshopArt id={date.id} placement="thumbnail" />}
       {onToggle && "revision" in date ? (
         <button
           type="button"
@@ -188,6 +201,7 @@ export function WorkshopCalendar({
           <WorkshopRow
             key={d.id}
             date={d}
+            compact={!!picker}
             next={featured === d.id}
             onToggle={picker && !picker.blocked ? toggle : undefined}
             selected={has(d.id)}

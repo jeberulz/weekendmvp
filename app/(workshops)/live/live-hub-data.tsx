@@ -15,7 +15,7 @@ import {
   type WorkshopDetails,
   type WorkshopTheme,
 } from "@/lib/live/q1";
-import { workshopPath } from "@/lib/live/workshop-links";
+import { workshopArt, workshopPath } from "@/lib/live/workshop-links";
 import { SITE } from "@/lib/seo";
 import { WorkshopBooking } from "./WorkshopBooking";
 import { workshopTime } from "./workshop-time";
@@ -79,7 +79,9 @@ export function metadataFor(view: View): Metadata {
   const description = first
     ? `${first.title} · ${workshopTime(first)}. ${"revision" in first ? "Free online workshop." : "Registration opens soon."} ${first.outcome}`
     : (detail?.outcome ?? copy.seoDescription);
-  const image = SITE + "/image/og-image.png";
+  const subject = detail ?? first;
+  const image =
+    SITE + (subject ? workshopArt(subject.id).share : "/image/og-image.png");
   return {
     title: { absolute: title },
     description,
@@ -93,7 +95,12 @@ export function metadataFor(view: View): Metadata {
       title,
       description,
       images: [
-        { url: image, alt: "Weekend MVP Live", width: 1200, height: 630 },
+        {
+          url: image,
+          alt: subject?.title ?? "Weekend MVP Live",
+          width: 1200,
+          height: 630,
+        },
       ],
     },
     twitter: {
@@ -119,6 +126,7 @@ export function WorkshopPage(view: View) {
         "@id": url,
         url,
         name: row.title,
+        image: SITE + workshopArt(row.id).share,
         description: row.outcome,
         startDate: new Date(row.startsAt).toISOString(),
         endDate: new Date(row.endsAt).toISOString(),

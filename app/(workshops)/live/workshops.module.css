@@ -190,39 +190,52 @@
 .hero .lede {
   max-width: 44ch;
 }
-.hero figure {
+.print {
+  display: block;
   justify-self: center;
-  width: 94%;
-  max-width: 356px;
-  transform: rotate(2.5deg);
+  width: 100%;
+  max-width: 448px;
+  transform: rotate(1.5deg);
   background: var(--white);
-  padding: 11px 11px 14px;
+  padding: 11px 11px 16px;
   box-shadow:
     0 1px 2px #38261018,
     0 13px 24px -14px #41270450;
   border: 1px solid #e4ddd0;
   border-radius: 3px;
 }
-.hero figure img {
+.print:hover {
+  color: var(--rust);
+}
+.feature,
+.scene {
+  display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 1.26;
-  object-fit: cover;
-  object-position: 50% 61%;
 }
-.paper figcaption {
-  font: italic 450 20px/1.15 var(--display);
-  letter-spacing: -0.01em;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 15px 4px 0;
+.scene {
+  margin-bottom: 22px;
+  border-radius: 12px;
 }
-.paper figcaption small {
-  font: 500 10px var(--tiny);
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--rust);
+.caption {
+  display: block;
+  padding: 15px 6px 0;
+  font: 500 24px/1.08 var(--display);
+  letter-spacing: -0.02em;
+  text-wrap: pretty;
+}
+.caption .kicker {
+  display: block;
+  margin-bottom: 7px;
+}
+.thumbnail {
+  width: 132px;
+  height: auto;
+  flex: none;
+  border-radius: 8px;
+}
+.mobileDate {
+  display: none;
 }
 .controls {
   margin-top: 25px;
@@ -627,9 +640,11 @@
     gap: 4%;
     padding: 44px 0;
   }
-  .hero figure {
-    width: 96%;
+  .print {
     padding: 8px 8px 11px;
+  }
+  .thumbnail {
+    width: 96px;
   }
   .hero h1 {
     font-size: clamp(49px, 8.5vw, 79px);
@@ -638,9 +653,12 @@
   .lede {
     font-size: 16px;
   }
-  .hero figcaption {
-    font-size: 17px;
+  .caption {
+    font-size: 20px;
     padding: 11px 4px 0;
+  }
+  .caption .kicker {
+    font-size: 9px;
   }
   .controls {
     gap: 13px;
@@ -777,32 +795,49 @@
     gap: 19px;
     padding: 34px 0;
   }
-  .hero figure {
+  .print {
     display: flex;
     align-items: center;
-    gap: 11px;
-    padding: 0;
+    gap: 12px;
+    max-width: none;
+    padding: 9px;
     transform: none;
-    background: transparent;
-    border: 0;
-    box-shadow: none;
   }
-  .hero figure img {
-    height: 44px;
-    width: 44px;
-    object-fit: cover;
-    border-radius: 50%;
+  .feature {
+    width: 36%;
+    flex: none;
   }
-  .hero figcaption {
-    display: flex;
-    align-items: start;
-    flex-direction: column-reverse;
-    gap: 4px;
+  .caption {
     padding: 0;
-    font: 550 14px/1.2 var(--ui);
+    font-size: clamp(17px, 4.7vw, 23px);
+    line-height: 1.15;
+    overflow-wrap: anywhere;
   }
-  .hero figcaption small {
-    font-size: 10px;
+  .caption .kicker {
+    letter-spacing: 0.04em;
+    margin-bottom: 5px;
+  }
+  .scene {
+    margin-bottom: 17px;
+  }
+  .thumbnail {
+    width: min(25vw, 116px);
+    border-radius: 6px;
+  }
+  .illustrated .date,
+  .illustrated .end {
+    display: none;
+  }
+  .mobileDate {
+    display: inline-block;
+    margin: 0 8px 8px 0;
+    font: 600 12px/1.2 var(--tiny);
+    text-transform: uppercase;
+    color: var(--rust);
+  }
+  .illustrated .kicker {
+    display: inline;
+    letter-spacing: 0.05em;
   }
   .hero h1 {
     font-size: clamp(47px, 14.5vw, 72px);

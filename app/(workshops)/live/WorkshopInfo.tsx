@@ -39,14 +39,14 @@ export function ShareWorkshop({ path }: { path: string }) {
   );
 }
 
-export function Portrait({ small = false }: { small?: boolean }) {
+export function Portrait() {
   return (
     <Image
       src="/image/john-portrait.webp"
-      alt={small ? "" : "John Iseghohi at his computer"}
+      alt=""
       width={1000}
       height={1250}
-      sizes={small ? "49px" : "(max-width: 665px) 44px, 356px"}
+      sizes="49px"
     />
   );
 }

@@ -26,6 +26,7 @@ import {
   type PublicDate,
 } from "./WorkshopCalendar";
 import { Portrait, ShareWorkshop, WorkshopInfo } from "./WorkshopInfo";
+import { WorkshopArt } from "./WorkshopArt";
 import s from "./workshops.module.css";
 import type { LiveHubCopy } from "@/lib/landing/read-live-hub";
 import type { hubScheduleAt, WorkshopCard } from "@/lib/live/hub";
@@ -630,9 +631,10 @@ export function WorkshopBooking({
                       Register free <ArrowRight size={17} aria-hidden />
                     </a>
                   )}
+                  <WorkshopArt id={detail.id} placement="scene" />
                   <p className={s.lede}>{detail.intro}</p>
                   <div className={s.host}>
-                    <Portrait small />
+                    <Portrait />
                     <div>
                       <b>John Iseghohi</b>
                       <p className={s.minor}>
@@ -649,7 +651,10 @@ export function WorkshopBooking({
                 />
               </section>
             ) : (
-              fallback
+              <div className={s.detail}>
+                {fallback}
+                <WorkshopArt id={detail.id} placement="scene" />
+              </div>
             )}
             {next && (
               <section className={s.related}>
@@ -691,12 +696,15 @@ export function WorkshopBooking({
                   )}
                 </div>
               </div>
-              <figure>
-                <Portrait />
-                <figcaption>
-                  John Iseghohi<small>Your host</small>
-                </figcaption>
-              </figure>
+              <Link className={s.print} href={workshopPath(featured.id)}>
+                <WorkshopArt id={featured.id} placement="feature" />
+                <span className={s.caption}>
+                  <span className={s.kicker}>
+                    Next up · {londonDay.format(featured.startsAt)}
+                  </span>
+                  {featured.title}
+                </span>
+              </Link>
             </section>
             <WorkshopCalendar
               dates={filtered}

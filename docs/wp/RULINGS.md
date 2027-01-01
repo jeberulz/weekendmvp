@@ -209,3 +209,5 @@ John requested tracking for the existing Weekend MVP Live acquisition channel. T
 **31 December 2026 · WP135.** John approved the My workshops mockup. Use a private email link without account creation for website bookings. Show the next date, local calendar options, preparation notes, per-date cancellation, available replays and extra dates. Keep Luma separate.
 
 **31 December 2026 · WP136.** John approved the six Resend mockups. Retain the existing confirmation, workshop delivery triggers and separate Beehiiv workflows.
+
+**1 January 2027 · WP137.** John approved extending the Luma illustration series to the website. Use text-free artwork on the calendar and workshop pages, landscape images for shared links and matching artwork for single-date confirmations. Keep the multi-date picker compact, website registration primary and Luma links private.
