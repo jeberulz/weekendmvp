@@ -1,4 +1,5 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
+import { LIVE_WORKSHOP_LOOKUP_KEYS } from "../../lib/live/stripe-catalog";
 import type { Doc } from "../_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx } from "../_generated/server";
 import { requireCurrentPlatformUserForMutation } from "../platform/authz";
@@ -18,23 +19,64 @@ const IDEMPOTENCY_KEY = /^[A-Za-z0-9_:-]{16,80}$/;
 type Seat = Doc<"workshop_seats">;
 type Order = Doc<"workshop_orders">;
 
-async function refreshCount(ctx: MutationCtx, eventKey: string, now: number) {
+// Only the November event has a provisioned paid seat pool. The old
+// checkout could write December prices against the November event.
+export function permittedTicket({ eventKey, lookupKey }: Pick<Order, "eventKey" | "lookupKey">) {
+  return (
+    eventKey === DEFAULT_EVENT_KEY &&
+    (lookupKey === LIVE_WORKSHOP_LOOKUP_KEYS.early ||
+      lookupKey === LIVE_WORKSHOP_LOOKUP_KEYS.regular)
+  );
+}
+
+export function review(): never {
+  throw new ConvexError({ code: "WORKSHOP_REVIEW" });
+}
+
+// Reading one extra row detects overflow. The ordered index also exposes
+// missing or repeated numbers when the total happens to be exactly 20.
+export async function inventory(ctx: QueryCtx, eventKey: string) {
   const rows = await ctx.db
     .query("workshop_seats")
-    .withIndex("by_eventKey_and_status_and_seatNumber", (q) => q.eq("eventKey", eventKey))
-    .take(SEATS_TOTAL);
+    .withIndex("by_eventKey_and_seatNumber", (q) => q.eq("eventKey", eventKey))
+    .take(SEATS_TOTAL + 1);
+  if (rows.length !== SEATS_TOTAL || rows.some((row, i) => row.seatNumber !== i + 1)) return null;
+  const [existing, duplicate] = await ctx.db
+    .query("workshop_seat_counts")
+    .withIndex("by_eventKey", (q) => q.eq("eventKey", eventKey))
+    .take(2);
+  if (duplicate) return null;
   let free = 0;
   let reserved = 0;
   let sold = 0;
   for (const row of rows) {
-    if (row.status === "free") free += 1;
-    else if (row.status === "reserved") reserved += 1;
-    else sold += 1;
+    if (row.status === "free") {
+      if (row.ownerId || row.orderId || row.reservedUntil !== undefined) return null;
+      free += 1;
+    } else {
+      if (!row.ownerId || !row.orderId) return null;
+      if (row.status === "reserved") {
+        if (!row.reservedUntil || !Number.isFinite(row.reservedUntil)) return null;
+        reserved += 1;
+      } else sold += 1;
+    }
   }
-  const existing = await ctx.db
-    .query("workshop_seat_counts")
-    .withIndex("by_eventKey", (q) => q.eq("eventKey", eventKey))
-    .unique();
+  return { rows, existing, free, reserved, sold };
+}
+
+export async function verifiedCount(ctx: QueryCtx, eventKey: string) {
+  const tally = await inventory(ctx, eventKey);
+  if (!tally?.existing) return null;
+  const { existing, free, reserved, sold } = tally;
+  return existing.free === free && existing.reserved === reserved && existing.sold === sold
+    ? existing
+    : null;
+}
+
+async function refreshCount(ctx: MutationCtx, eventKey: string, now: number) {
+  const snapshot = await inventory(ctx, eventKey);
+  if (!snapshot) review();
+  const { existing, free, reserved, sold } = snapshot;
   if (existing) {
     await ctx.db.patch(existing._id, { free, reserved, sold, updatedAt: now });
   } else {
@@ -139,6 +181,8 @@ export const begin = internalMutation({
     const now = Date.now();
 
     const invalid = { ok: false, code: "INVALID_REQUEST" } as const;
+    if (!permittedTicket(args)) return invalid;
+
     const paid = await ctx.db
       .query("workshop_orders")
       .withIndex("by_ownerId_and_status", (q) => q.eq("ownerId", member._id).eq("status", "paid"))
@@ -170,6 +214,7 @@ export const begin = internalMutation({
       const held = await ownedSeat(ctx, pending, "reserved");
       if (!held || !held.reservedUntil) return invalid;
       if (held.reservedUntil > now) {
+        if (!(await inventory(ctx, args.eventKey))) review();
         if (pending.lookupKey !== args.lookupKey || pending.livemode !== args.livemode)
           return invalid;
         // Keep identical provider parameters across overlapping retries.
@@ -197,10 +242,15 @@ export const begin = internalMutation({
       await refreshCount(ctx, args.eventKey, now);
     }
 
-    const seat = await pickSeat(ctx, args.eventKey, now);
+    const snapshot = await inventory(ctx, args.eventKey);
+    if (!snapshot) review();
+    const seat = snapshot.rows.find(
+      (row) =>
+        row.status === "free" ||
+        (row.status === "reserved" && (row.reservedUntil ?? 0) <= now - LAPSED_HOLD_GRACE_MS),
+    );
     if (!seat) return { ok: false as const, code: "SOLD_OUT" as const };
     if (seat.status === "reserved" && !(await releaseLapsed(ctx, seat, now))) return invalid;
-    if (seat.status === "free" && (seat.orderId || seat.ownerId)) return invalid;
 
     const orderId = await ctx.db.insert("workshop_orders", {
       eventKey: args.eventKey,
@@ -244,14 +294,17 @@ export const binding = v.object({
   livemode: v.boolean(),
 });
 
-export function matchesBinding(order: Order, b: typeof binding.type) {
+export function matchesIdentity(order: Order, b: typeof binding.type) {
   return (
     order._id === b.orderId &&
     order.eventKey === b.eventKey &&
     order.seatNumber === b.seatNumber &&
-    order.lookupKey === b.lookupKey &&
     order.livemode === b.livemode
   );
+}
+
+export function matchesBinding(order: Order, b: typeof binding.type) {
+  return matchesIdentity(order, b) && order.lookupKey === b.lookupKey;
 }
 
 export const attachSession = internalMutation({
@@ -270,6 +323,7 @@ export const attachSession = internalMutation({
       !member?.emailVerificationTime ||
       !order ||
       order.ownerId !== member._id ||
+      !permittedTicket(order) ||
       (args.binding && !matchesBinding(order, args.binding)) ||
       order.status !== "pending" ||
       !validSession(order, args.checkoutSessionId) ||
@@ -278,6 +332,7 @@ export const attachSession = internalMutation({
     ) {
       return { attached: false };
     }
+    if (!(await inventory(ctx, order.eventKey))) return { attached: false };
     const seat = await ownedSeat(ctx, order, "reserved");
     if (!seat || (seat.reservedUntil ?? 0) <= now) return { attached: false };
     const [bound, duplicate] = await sessionOrders(ctx, args.checkoutSessionId);
@@ -350,25 +405,6 @@ export async function releaseLapsed(ctx: MutationCtx, seat: Seat, now: number) {
   await ctx.db.patch(order._id, { status: "expired", updatedAt: now });
   await freeSeat(ctx, seat, now);
   return true;
-}
-
-async function pickSeat(ctx: MutationCtx, eventKey: string, now: number): Promise<Seat | null> {
-  const free = await ctx.db
-    .query("workshop_seats")
-    .withIndex("by_eventKey_and_status_and_seatNumber", (q) =>
-      q.eq("eventKey", eventKey).eq("status", "free"),
-    )
-    .first();
-  const reserved = await ctx.db
-    .query("workshop_seats")
-    .withIndex("by_eventKey_and_status_and_seatNumber", (q) =>
-      q.eq("eventKey", eventKey).eq("status", "reserved"),
-    )
-    .take(SEATS_TOTAL);
-  const lapsed =
-    reserved.find((row) => (row.reservedUntil ?? 0) <= now - LAPSED_HOLD_GRACE_MS) ?? null;
-  if (free && (!lapsed || free.seatNumber < lapsed.seatNumber)) return free;
-  return lapsed;
 }
 
 export { refreshCount };

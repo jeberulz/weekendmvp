@@ -20,3 +20,22 @@ On Node 22.23.1, npm ci applied both locked patches. Before implementation, the 
 App and Convex type checks passed. Lint reported 43 existing warnings and no errors. The production dependency audit reported zero findings. All 14 prompts matched and 231 ideas passed tag validation. The full npm test gate passed 7,862 tests including security and Live, with seven skipped. The CI-only prompt check and six built HTML tests passed separately with CI=true and CHECK_BUILT_GUIDE=1 respectively. The membership isolation run passed 383 tests. The local Next build generated 548 pages and server traces passed. Git whitespace checks passed. Existing jsdom canvas and Next middleware notices remain.
 
 Independent 06 and 05 reviews and hosted CI are pending. No provider, deployed-backend or historical-data verification. The dashboard guard cannot revoke an already shared meeting URL. The provider delivery history is the recovery record, so persistent failures need owner attention before retries end. No preview, merge or deployment is part of this work.
+
+## 1 January 2027 · Independent review intake
+
+06 reported four additional historical data cases at 464d9a24. 01 assigned S5–S8 in the existing paid paths, plus Stripe expansion verification. No data changes or additional storage authorized.
+
+## 1 January 2027 · Review repairs
+
+- S5. The isolated catalogue permits only the November early and regular lookups for November. Checkout, attachment, settlement and dashboard access enforce this. The paid webhook requests `line_items` and `payment_intent.latest_charge`. The SDK exposes the price on the line item. A mock checks both expansion paths.
+- S6. A verified full refund requires the unique session, order, seat number, event and mode. A changed price label cannot prevent revocation. The mutation frees a seat only when its order and owner still match. Conflicting immutable identifiers require urgent review because access may remain active.
+- S7. Settlement checks other pending and paid orders belonging to the same member and event within the payment transaction. Competing holds cannot both settle. A previously valid ticket remains visible during a conflict.
+- S8–S9. Allocation and recount validate the numbered pool before using it. Availability reads check up to 21 seat rows and two tally rows instead of trusting a single cached document. Duplicate numbers, extra or missing seats and duplicate counters block allocation. An unverifiable count returns unknown. Existing valid tickets are checked independently. A verified refund against ambiguous inventory commits revocation, preserves the seat rows and counts, invalidates the Next cache and requests retry. The [runbook](../live/STRIPE_SETUP.md#historical-order-conflicts) describes escalation and recovery after an independently approved repair.
+
+Ten new checks failed against 464d9a24 before S5–S8. The additional duplicate-counter test reproduced a rolled-back revocation during S9. Both duplicate-counter and duplicate-seat tests now confirm the persisted refunded state after two HTTP 500 deliveries. All 39 focused tests passed with isolated Convex data and provider mocks. No historical rows were examined or repaired.
+
+### Revised local gate
+
+Both type checks passed. Lint finished with 43 existing warnings, none in the changed paths. CI=true npm test passed 7,877 tests including 353 security checks and the Live suite. The six skipped built-page cases passed separately with CHECK_BUILT_GUIDE=1 after the local build generated 548 pages. Server traces, 383 membership isolation tests, the production audit (zero findings), 14 prompt versions, all 231 idea tags and Git whitespace checks passed.
+
+Both GitHub reviewers had no actionable findings at 464d9a24. The revised commit still requires hosted checks and independent re-review. No live Stripe requests, historical repair, sends, reconciliation jobs or releases were performed.

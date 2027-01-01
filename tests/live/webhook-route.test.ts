@@ -6,7 +6,7 @@ import { signLiveWorkshopEvent } from "@/lib/live/workshop-bridge";
 import { LIVE_EVENT_KEY } from "@/lib/live/config";
 import type StripeType from "stripe";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { LIVE_WORKSHOP_PURPOSE } from "@/lib/live/stripe-catalog";
+import { LIVE_SEATS_CACHE_TAG, LIVE_WORKSHOP_PURPOSE } from "@/lib/live/stripe-catalog";
 
 const mocks = vi.hoisted(() => ({
   action: vi.fn(),
@@ -358,7 +358,7 @@ describe("WP139 route and signed bridge", () => {
     expect(mocks.action).not.toHaveBeenCalled();
   });
 
-  test("real signatures, checkout, pre-attachment retry, access and full refund", async () => {
+  async function signedFixture() {
     vi.setSystemTime(saleTime);
     const t = convexTest(schema, import.meta.glob("/convex/**/*.ts"));
     await t.mutation(internal.live.workshopCheckout.seedSeats, { apply: true });
@@ -379,6 +379,115 @@ describe("WP139 route and signed bridge", () => {
       );
     });
     const read = () => member.query(api.live.workshopQueries.myStatus, { nowMs: saleTime });
+    return { t, member, read };
+  }
+
+  test("signed settlement rejects a legacy December price on a November ticket", async () => {
+    const { t, read } = await signedFixture();
+    mocks.create.mockImplementation(async (params) => openSession(params.client_reference_id));
+    expect((await buy(checkoutRequest())).status).toBe(200);
+    const orderId = (await read()).orderId!;
+    const paid = checkoutSession("cs_test_ticket", orderId);
+    paid.metadata.lookup_key = "weekendmvp_buildalong_20261205_regular";
+    await t.run((ctx) => ctx.db.patch(orderId, { lookupKey: paid.metadata.lookup_key }));
+    mocks.sessionRetrieve.mockResolvedValue(paid);
+    expect((await deliver("checkout.session.completed", paid)).status).toBe(500);
+    expect((await read()).kind).toBe("none");
+  });
+
+  test("a verified full refund revokes access when a historical retry rewrote the lookup", async () => {
+    const { t, read } = await signedFixture();
+    mocks.create.mockImplementation(async (params) => openSession(params.client_reference_id));
+    expect((await buy(checkoutRequest())).status).toBe(200);
+    const orderId = (await read()).orderId!;
+    const paid = checkoutSession("cs_test_ticket", orderId);
+    mocks.sessionRetrieve.mockResolvedValue(paid);
+    expect((await deliver("checkout.session.completed", paid)).status).toBe(200);
+    await t.run((ctx) =>
+      ctx.db.patch(orderId, { lookupKey: "weekendmvp_buildalong_20261114_regular" }),
+    );
+    expect((await read()).kind).toBe("paid");
+    mocks.sessionList.mockResolvedValue({ data: [{ id: paid.id }] });
+    const charge = {
+      id: "ch_full",
+      metadata: paid.metadata,
+      payment_intent: "pi_example",
+      refunded: true,
+    };
+    expect((await deliver("charge.refunded", { ...charge, refunded: false })).status).toBe(200);
+    expect((await read()).kind).toBe("paid");
+    mocks.sessionRetrieve.mockResolvedValueOnce({
+      ...paid,
+      metadata: { ...paid.metadata, seat_number: "2" },
+    });
+    expect((await deliver("charge.refunded", charge)).status).toBe(500);
+    expect((await read()).kind).toBe("paid");
+    expect((await deliver("charge.refunded", charge)).status).toBe(200);
+    expect((await read()).kind).toBe("none");
+    expect((await deliver("charge.refunded", charge)).status).toBe(200);
+    expect(await t.query(api.live.workshopQueries.seatCount, {})).toMatchObject({
+      sold: 0,
+      free: 20,
+    });
+  });
+
+  test.each(["counts", "seats"])(
+    "duplicate %s cannot roll back a verified refund",
+    async (table) => {
+      const { t, read } = await signedFixture();
+      mocks.create.mockImplementation(async (params) => openSession(params.client_reference_id));
+      expect((await buy(checkoutRequest())).status).toBe(200);
+      const orderId = (await read()).orderId!;
+      const paid = checkoutSession("cs_test_ticket", orderId);
+      mocks.sessionRetrieve.mockResolvedValue(paid);
+      expect((await deliver("checkout.session.completed", paid)).status).toBe(200);
+      await t.run(async (ctx) => {
+        if (table === "counts") {
+          await ctx.db.insert("workshop_seat_counts", {
+            eventKey: LIVE_EVENT_KEY,
+            free: 20,
+            reserved: 0,
+            sold: 0,
+            updatedAt: 1,
+          });
+        } else {
+          await ctx.db.insert("workshop_seats", {
+            eventKey: LIVE_EVENT_KEY,
+            seatNumber: 20,
+            status: "free",
+            updatedAt: 1,
+          });
+        }
+      });
+      expect(await read()).toMatchObject({ kind: "paid", seatsLeft: null });
+      mocks.sessionList.mockResolvedValue({ data: [{ id: paid.id }] });
+      const charge = {
+        id: "ch_full",
+        metadata: paid.metadata,
+        payment_intent: "pi_example",
+        refunded: true,
+      };
+      for (let i = 0; i < 2; i++) {
+        expect((await deliver("charge.refunded", charge)).status).toBe(500);
+        expect(mocks.revalidateTag).toHaveBeenCalledWith(LIVE_SEATS_CACHE_TAG, { expire: 0 });
+        expect((await t.run((ctx) => ctx.db.get(orderId)))?.status).toBe("refunded");
+        expect(await read()).toMatchObject({ kind: "none", seatsLeft: null });
+        expect(await t.query(api.live.workshopQueries.seatCount, {})).toBeNull();
+      }
+    },
+  );
+
+  test("payment lookup expands the line items and the latest charge", async () => {
+    const paid = checkoutSession("cs_test_expand");
+    mocks.sessionRetrieve.mockResolvedValueOnce(paid);
+    expect((await deliver("checkout.session.completed", paid)).status).toBe(200);
+    expect(mocks.sessionRetrieve).toHaveBeenCalledWith(paid.id, {
+      expand: ["line_items", "payment_intent.latest_charge"],
+    });
+  });
+
+  test("real signatures, checkout, pre-attachment retry, access and full refund", async () => {
+    const { t, member, read } = await signedFixture();
     const raw = signLiveWorkshopEvent(
       {
         kind: "begin_checkout",

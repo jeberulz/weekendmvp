@@ -1,11 +1,16 @@
-import { ConvexError, v } from "convex/values";
+import { v } from "convex/values";
 import { internalMutation, type MutationCtx } from "../_generated/server";
 import {
   DEFAULT_EVENT_KEY,
   LAPSED_HOLD_GRACE_MS,
   SEATS_TOTAL,
   binding,
-  matchesBinding,
+  matchesIdentity,
+  permittedTicket,
+  review,
+  inventory,
+  verifiedCount,
+  matchesSeat,
   freeSeat,
   ownedSeat,
   refreshCount,
@@ -14,18 +19,12 @@ import {
   validSession,
 } from "./workshopCheckout";
 
-// Throw before acknowledging a provider event. No identifiers or provider
-// payloads in logs. A delivery racing attachment can succeed on redelivery.
-function review(): never {
-  throw new ConvexError({ code: "WORKSHOP_REVIEW" });
-}
-
 const sessionArgs = {
   checkoutSessionId: v.string(),
   binding: v.optional(binding),
 };
 
-async function resolveOrder(
+async function resolveSession(
   ctx: MutationCtx,
   args: {
     checkoutSessionId: string;
@@ -34,7 +33,17 @@ async function resolveOrder(
 ) {
   const [order, duplicate] = await sessionOrders(ctx, args.checkoutSessionId);
   if (!order || duplicate || !validSession(order, args.checkoutSessionId)) review();
-  if (args.binding && !matchesBinding(order, args.binding)) review();
+  if (args.binding && !matchesIdentity(order, args.binding)) review();
+  return order;
+}
+
+async function resolveOrder(
+  ctx: MutationCtx,
+  args: { checkoutSessionId: string; binding?: typeof binding.type },
+) {
+  const order = await resolveSession(ctx, args);
+  if (!permittedTicket(order) || (args.binding && args.binding.lookupKey !== order.lookupKey))
+    review();
   return order;
 }
 
@@ -56,12 +65,24 @@ export const markPaid = internalMutation({
     if (!order.priceId || order.priceId !== args.priceId) review();
     if (order.status === "refunded" || order.status === "paid") {
       if (order.status === "paid" && !(await ownedSeat(ctx, order, "taken"))) review();
-      const count = await ctx.db
-        .query("workshop_seat_counts")
-        .withIndex("by_eventKey", (q) => q.eq("eventKey", order.eventKey))
-        .unique();
-      const sold = count?.sold ?? 0;
+      const count = await verifiedCount(ctx, order.eventKey);
+      if (!count) review();
+      const sold = count.sold;
       return { duplicate: true, sold, soldOut: sold >= SEATS_TOTAL, orderId: order._id };
+    }
+    // Reads in the same transaction fence concurrent payments as well
+    // as conflicts that predate the one-hold-per-member rule.
+    for (const status of ["paid", "pending"] as const) {
+      const conflict = await ctx.db
+        .query("workshop_orders")
+        .withIndex("by_ownerId_and_status", (q) =>
+          q.eq("ownerId", order.ownerId).eq("status", status),
+        )
+        .filter((q) =>
+          q.and(q.eq(q.field("eventKey"), order.eventKey), q.neq(q.field("_id"), order._id)),
+        )
+        .first();
+      if (conflict) review();
     }
     const seat = await ownedSeat(ctx, order, "reserved");
     if (
@@ -94,22 +115,25 @@ export const markExpired = internalMutation({
 });
 
 export const markRefunded = internalMutation({
-  args: { ...sessionArgs, stripeEventId: v.string() },
-  returns: v.object({ freed: v.boolean() }),
+  args: { ...sessionArgs, binding, stripeEventId: v.string() },
+  returns: v.object({ freed: v.boolean(), reviewRequired: v.optional(v.boolean()) }),
   handler: async (ctx, args) => {
-    const order = await resolveOrder(ctx, args);
-    if (order.status === "refunded") return { freed: false };
+    // Only a verified full refund reaches this mutation. Historical retries
+    // could overwrite the lookup label. It must never veto revocation.
+    const order = await resolveSession(ctx, args);
     const now = Date.now();
-    const seat =
-      order.status === "expired"
-        ? null
-        : await ownedSeat(ctx, order, order.status === "paid" ? "taken" : "reserved");
-    if (seat) {
-      await freeSeat(ctx, seat, now);
-      await refreshCount(ctx, order.eventKey, now);
+    if (order.status !== "refunded") {
+      await ctx.db.patch(order._id, { status: "refunded", updatedAt: now });
     }
-    await ctx.db.patch(order._id, { status: "refunded", updatedAt: now });
-    return { freed: !!seat };
+    const snapshot = await inventory(ctx, order.eventKey);
+    // Keep revocation committed, but do not alter ambiguous inventory.
+    // Signal retry outside this transaction so a throw cannot undo it.
+    if (!snapshot) return { freed: false, reviewRequired: true };
+    const seat = snapshot.rows.find((row) => matchesSeat(row, order));
+    if (!seat || seat.status === "free") return { freed: false };
+    await freeSeat(ctx, seat, now);
+    await refreshCount(ctx, order.eventKey, now);
+    return { freed: true };
   },
 });
 

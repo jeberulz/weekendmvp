@@ -56,6 +56,10 @@ export async function POST(request: Request) {
       signLiveWorkshopEvent(payload, config.bridgeSecret),
     );
     if (!result || typeof result !== "object") throw new LiveWorkshopLookupError("missing result");
+    if ("reviewRequired" in result && result.reviewRequired === true) {
+      revalidateTag(LIVE_SEATS_CACHE_TAG, { expire: 0 });
+      throw new LiveWorkshopLookupError("inventory requires review");
+    }
     if (payload.kind === "mark_paid") {
       if (!("orderId" in result) || result.orderId !== payload.binding.orderId) {
         throw new LiveWorkshopLookupError("unconfirmed payment");
@@ -82,7 +86,7 @@ export async function POST(request: Request) {
       // A refund may have reached Stripe before the first paid delivery or
       // while attachment was still in flight. Never revive that purchase.
       const full = await stripe.checkout.sessions.retrieve(session.id, {
-        expand: ["line_items.data.price", "payment_intent.latest_charge"],
+        expand: ["line_items", "payment_intent.latest_charge"],
       });
       const intent = full.payment_intent;
       const charge = typeof intent === "object" && intent ? intent.latest_charge : null;

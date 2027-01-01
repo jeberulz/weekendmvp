@@ -5,6 +5,8 @@ import {
   DEFAULT_EVENT_KEY,
   SEATS_TOTAL,
   ownedSeat,
+  permittedTicket,
+  verifiedCount,
   validSession,
   sessionOrders,
 } from "./workshopCheckout";
@@ -13,7 +15,7 @@ import {
 const SESSION_STARTS_AT = Date.parse("2026-11-14T15:00:00.000Z");
 
 /**
- * Public seat tally — one document read. Pages should wrap this in a tagged
+ * Public seat tally checked against the bounded seat pool. Pages should wrap this in a tagged
  * Next cache; do not subscribe from the client.
  */
 export const seatCount = query({
@@ -30,10 +32,7 @@ export const seatCount = query({
   ),
   handler: async (ctx, args) => {
     const eventKey = args.eventKey ?? DEFAULT_EVENT_KEY;
-    const row = await ctx.db
-      .query("workshop_seat_counts")
-      .withIndex("by_eventKey", (q) => q.eq("eventKey", eventKey))
-      .unique();
+    const row = await verifiedCount(ctx, eventKey);
     if (!row) return null;
     // Available to buy = free seats (holds reduce left until they lapse).
     const left = Math.max(0, Math.min(SEATS_TOTAL, row.free));
@@ -63,10 +62,7 @@ export const myStatus = query({
   }),
   handler: async (ctx, args) => {
     const eventKey = args.eventKey ?? DEFAULT_EVENT_KEY;
-    const count = await ctx.db
-      .query("workshop_seat_counts")
-      .withIndex("by_eventKey", (q) => q.eq("eventKey", eventKey))
-      .unique();
+    const count = await verifiedCount(ctx, eventKey);
     const seatsLeft = count ? Math.max(0, Math.min(SEATS_TOTAL, count.free)) : null;
 
     let member;
@@ -87,6 +83,7 @@ export const myStatus = query({
         .filter((q) => q.eq(q.field("eventKey"), eventKey))
         .take(SEATS_TOTAL);
       for (const order of orders) {
+        if (!permittedTicket(order)) continue;
         const seat = await ownedSeat(ctx, order, kind === "paid" ? "taken" : "reserved");
         if (!seat) continue;
         if (kind === "pending" && (seat.reservedUntil ?? 0) <= args.nowMs) continue;
