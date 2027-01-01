@@ -1,6 +1,7 @@
 "use node";
 
 import artwork from "./confirmation-images.json";
+import illustrations from "./workshop-images.json";
 import { Q1_SESSIONS } from "../../lib/live/q1";
 import {
   workshopNotice,
@@ -8,6 +9,7 @@ import {
 } from "../../lib/live/workshop-notices";
 
 type Session = {
+  sessionId: string;
   startsAt: string;
   endsAt: string;
   title: string;
@@ -115,7 +117,12 @@ function row(session: Session) {
 }
 
 type ImageName = keyof typeof artwork;
-function image(name: ImageName, width: number, alt = "", display = "block") {
+function image(
+  name: ImageName | "workshop",
+  width: number,
+  alt = "",
+  display = "block",
+) {
   const darkInk = ["logo", "signature", "join", "calendar"].includes(name);
   const surface = name === "calendar" ? "#dfe7d4" : paper;
   return `<img src="cid:wmvp-${name}" width="${width}" alt="${alt}"${darkInk ? ' class="ink-art"' : ""} style="display:${display};width:${width}px;max-width:100%;height:auto;vertical-align:middle;border:0;${darkInk ? backing(surface) : ""}">`;
@@ -245,12 +252,19 @@ export function confirmationEmail(
     ? `You’re booked for ${all}${count} ${what}s.`
     : `Your free ${what} is confirmed.`;
   const name = firstName?.trim();
+  // Reschedules keep the original session ID. A series or an older booking
+  // without matching art keeps the shared sketch.
+  const { sessionId } = sessions[0];
+  const illustration =
+    !multiple && Object.hasOwn(illustrations, sessionId)
+      ? illustrations[sessionId as keyof typeof illustrations]
+      : undefined;
   const body = `
     <tr><td style="padding:24px 0">
       ${table}<tr><td width="51%" style="overflow-wrap:anywhere;word-break:break-word">
         <h1 class="hero" style="margin:0;font:700 38px/1.1 ${serif};letter-spacing:-1.8px;color:${ink}">You’re in${name ? `, <em style="color:${accent};font-weight:400">${escape(name)}.</em>` : "."}</h1>
         <p class="intro" style="margin:12px 0 0;font:20px/1.3 ${sans}">${intro}</p>
-      </td><td width="49%">${image("sketch", 270)}</td></tr></table>
+      </td><td width="49%">${image(illustration ? "workshop" : "sketch", 270)}</td></tr></table>
     </td></tr>
     <tr><td class="feature" bgcolor="#fffaf4" style="background:#fffaf4;border:1px solid #cdb79a;border-radius:14px;padding:20px">
       <p class="eyebrow" style="margin:0 0 16px;${label}">${multiple ? "First" : "Your"} workshop</p>
@@ -293,13 +307,22 @@ export function confirmationEmail(
         : ""
     }
 `;
+  const frame = emailFrame(
+    "Booking confirmed",
+    `${intro} ${first.date} · ${first.time}. Your calendar file is attached.`,
+    body,
+    true,
+  );
+  if (illustration) {
+    frame.images.push({
+      filename: "workshop.jpg",
+      content_type: "image/jpeg",
+      content_id: "wmvp-workshop",
+      content: illustration,
+    });
+  }
   return {
-    ...emailFrame(
-      "Booking confirmed",
-      `${intro} ${first.date} · ${first.time}. Your calendar file is attached.`,
-      body,
-      true,
-    ),
+    ...frame,
     seriesSubject: multiple
       ? `You're registered for ${count} free ${what}s`
       : undefined,

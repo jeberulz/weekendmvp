@@ -8,6 +8,14 @@ Use `/live` for the full calendar. Visitors can filter by month, open a workshop
 - **Share workshop** copies a clean link. Add campaign tags to the email link before sending, for example `?utm_source=beehiiv&utm_medium=email&utm_campaign=q1-2027-workshops-launch&utm_content=2027-01-16-claude-projects`.
 - A topic link such as `/live?theme=claude-projects` follows the next matching session. Existing Luma referrals to the calendar with `utm_source=luma` and an exact workshop ID in `utm_content` redirect to that date and retain campaign tags. A closed date never redirects to a different workshop.
 
+## Workshop illustrations
+
+The calendar features the same session as its main booking link. The page, thumbnails, social cards and single-date confirmation use its permanent ID. A change of date needs no image edit. The schedule supplies the date and time shown to visitors. Multi-date confirmations and reminders retain the series sketch.
+
+To add or replace an illustration, save a text-free landscape PNG at a 3:2 aspect ratio with the full session ID as its filename, for example `2027-01-16-claude-projects.png`. Use Node 22 to run `node --experimental-strip-types scripts/prepare-workshop-art.mjs path/to/approved-images`. The directory can contain just the new illustrations. Run the command without a directory after a title change to refresh the share cards from the existing WebPs.
+
+Review the matching WebP and share JPEG in `public/image/workshops/` and the inline JPEG entries in `convex/live/workshop-images.json`. Include those files in the same change. The website serves optimized images and the email embeds just the selected illustration, so no external image service is required. Check the calendar, a direct link and a test confirmation before release.
+
 ## Before opening a date
 
 1. Rehearse in isolation. For a visual check only, run `WMVP_LIVE_FIXTURES=1 npm run dev` on localhost and open `/live`. This option simulates availability and receipts, writes no bookings and sends no mail. It is rejected on Vercel and outside local development.

@@ -204,3 +204,7 @@ The [stories](wp/wp127-stories.md) and [progress](wp/wp127-progress.md) track fr
 ### WP136 · Workshop emails
 
 [Stories](wp/wp136-stories.md) and [progress](wp/wp136-progress.md) cover branded Resend reminders, changes, cancellations, postponements and replays.
+
+### WP137 · Workshop illustrations
+
+[Stories](wp/wp137-stories.md) and [progress](wp/wp137-progress.md) cover session-specific illustrations on the free calendar, workshop pages, social cards and single-workshop confirmation emails.

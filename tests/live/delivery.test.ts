@@ -7,6 +7,7 @@ import {
 } from "@/convex/live/freeDelivery";
 import { workshopCalendar, workshopCalendarFile } from "@/lib/live/calendar";
 import { Q1_SESSIONS } from "@/lib/live/q1";
+import illustrations from "@/convex/live/workshop-images.json";
 
 const session = Q1_SESSIONS[0];
 const input: WorkshopDelivery = {
@@ -44,6 +45,36 @@ function provider(status = "active") {
 }
 
 describe("Workshop delivery", () => {
+  it("attaches only the matching illustration, even after a change of date", async () => {
+    const seen = new Set<string>();
+    for (const { id } of Q1_SESSIONS) {
+      const send = provider();
+      // All deliveries use the same time and title. Only the permanent ID varies.
+      await deliverWorkshop({ ...input, sessionId: id }, config, send);
+      const mail = JSON.parse(String(send.mock.calls[0][1]?.body));
+      expect(mail.html).toContain("cid:wmvp-workshop");
+      expect(mail.html).not.toContain("cid:wmvp-sketch");
+      const parts = mail.attachments.filter(
+        (part: { content_id: string }) => part.content_id === "wmvp-workshop",
+      );
+      expect(parts).toHaveLength(1);
+      expect(parts[0].content_type).toBe("image/jpeg");
+      expect(parts[0].content).toBe(
+        illustrations[id as keyof typeof illustrations],
+      );
+      seen.add(parts[0].content);
+    }
+    expect(seen.size).toBe(Q1_SESSIONS.length);
+  });
+
+  it("falls back to the shared sketch for an unknown session", async () => {
+    const send = provider();
+    await deliverWorkshop({ ...input, sessionId: "legacy-date" }, config, send);
+    const mail = JSON.parse(String(send.mock.calls[0][1]?.body));
+    expect(mail.html).toContain("cid:wmvp-sketch");
+    expect(mail.html).not.toContain("cid:wmvp-workshop");
+  });
+
   it("sends calendar updates outside Beehiiv, with one stable UID and no public meeting link", async () => {
     const send = provider();
     for (const [revision, kind] of (
@@ -201,6 +232,8 @@ describe("Workshop delivery", () => {
       "You’re booked for all 11 Saturday workshops.",
     );
     expect($("body").text()).toContain("Save all 11 dates");
+    expect(mail.html).toContain("cid:wmvp-sketch");
+    expect(mail.html).not.toContain("cid:wmvp-workshop");
     expect($("body").text()).toContain("Your other 10 workshops");
     expect($(".join img.ink-art")).toHaveLength(10);
     expect($("body").text()).toContain("Sunday, 17 January");

@@ -32,3 +32,9 @@ export function lumaReferralHref(theme?: string) {
 export function workshopPath(id: string) {
   return "/live/" + encodeURIComponent(id);
 }
+
+/** Both files are generated from one illustration, keyed by the permanent ID. */
+export function workshopArt(id: string) {
+  const base = "/image/workshops/" + encodeURIComponent(id);
+  return { illustration: base + ".webp", share: base + "-share.jpg" };
+}

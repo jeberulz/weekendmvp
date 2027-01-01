@@ -141,16 +141,37 @@ test("all eleven standalone pages match the advertised date, schedule, URL and o
       hub.doc.querySelector("#calendar a[href='" + path + "']"),
     ).toBeTruthy();
     expect(hub.schema[i].url).toMatch(new RegExp(path + "$"));
+    const illustration = "/image/workshops/" + session.id;
+    const thumbnail = hub.doc.getElementById(session.id)?.querySelector("img");
+    expect(decodeURIComponent(thumbnail?.src ?? "")).toContain(
+      illustration + ".webp",
+    );
+    expect(thumbnail?.getAttribute("loading")).toBe("lazy");
+    expect(hub.schema[i].image).toContain(illustration + "-share.jpg");
     const props = detailProps(session.id);
     const meta = await workshopMetadata(props);
     expect(meta.alternates?.canonical).toBe(path);
     expect(meta.openGraph?.url).toBe(path);
+    expect(meta.openGraph?.images).toEqual([
+      {
+        url: hub.schema[i].image,
+        width: 1200,
+        height: 630,
+        alt: session.title,
+      },
+    ]);
+    expect(meta.twitter?.images).toEqual([hub.schema[i].image]);
     expect(meta.description).toContain(session.outcome);
     const doc = new DOMParser().parseFromString(
       renderToStaticMarkup(await Workshop(props)),
       "text/html",
     );
     expect(doc.querySelector("h1")?.textContent).toContain(session.accent);
+    const hero = doc.querySelector("main img");
+    expect(decodeURIComponent(hero?.getAttribute("src") ?? "")).toContain(
+      illustration + ".webp",
+    );
+    expect(hero?.getAttribute("loading")).toBe("eager");
     for (const text of [
       session.intro,
       session.audience,
@@ -215,7 +236,9 @@ test("operator overrides update the timed agenda and ineligible direct links nev
     "full",
   ] as const) {
     seat.status = status;
-    expect(await html()).not.toMatch(
+    const output = await html();
+    expect(output).toContain(session.id + ".webp");
+    expect(output).not.toMatch(
       /<form|EducationEvent|Register free|luma.com/,
     );
   }
@@ -346,6 +369,7 @@ async function dateForm(theme?: string) {
   const post = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
   vi.stubGlobal("fetch", post);
   fireEvent.click(ui.getByRole("button", { name: "Choose dates" }));
+  expect(ui.container.querySelector("#calendar img")).toBeNull();
   const toggleAll = () =>
     fireEvent.click(ui.getByRole("button", { name: /Select all|Clear all/ }));
   const toggle = (day: string) =>
@@ -529,6 +553,12 @@ test("operator actions override announced dates, outages hide them and an open d
     /23 January|30 January|6 February|13 February/,
   );
   expect(mixed.schema[0].name).toBe(f.title);
+  expect(mixed.metadata.twitter?.images).toEqual([mixed.schema[0].image]);
+  expect(
+    decodeURIComponent(
+      mixed.doc.querySelector("main img")?.getAttribute("src") ?? "",
+    ),
+  ).toContain(f.id + ".webp");
   expect(mixed.schema).toHaveLength(6);
   runtime.outage = true;
   const down = await render();
@@ -549,6 +579,11 @@ test("saving a room keeps the new time visible without a booking option", async 
   };
   const page = await render();
   expect(page.text).toContain("17 January");
+  expect(
+    decodeURIComponent(
+      page.doc.querySelector("main img")?.getAttribute("src") ?? "",
+    ),
+  ).toContain(first.id + ".webp");
   expect(page.text).not.toContain("16 January");
   expect(page.text).toContain("Registration opens soon");
   expect(page.doc.querySelectorAll("#calendar article")).toHaveLength(11);
