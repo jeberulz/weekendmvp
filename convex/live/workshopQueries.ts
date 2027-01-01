@@ -1,7 +1,13 @@
 import { v } from "convex/values";
 import { query } from "../_generated/server";
 import { requireCurrentPlatformUser } from "../platform/authz";
-import { DEFAULT_EVENT_KEY, SEATS_TOTAL } from "./workshopCheckout";
+import {
+  DEFAULT_EVENT_KEY,
+  SEATS_TOTAL,
+  ownedSeat,
+  validSession,
+  sessionOrders,
+} from "./workshopCheckout";
 
 /** Sat 14 Nov 2026 15:00 GMT — keep in sync with lib/live/config BUILD_ALONG.startAt. */
 const SESSION_STARTS_AT = Date.parse("2026-11-14T15:00:00.000Z");
@@ -74,36 +80,29 @@ export const myStatus = query({
       };
     }
 
-    const paid = await ctx.db
-      .query("workshop_orders")
-      .withIndex("by_ownerId_and_status", (q) =>
-        q.eq("ownerId", member._id).eq("status", "paid"),
-      )
-      .first();
-    if (paid && paid.eventKey === eventKey) {
-      return {
-        kind: "paid" as const,
-        seatsLeft,
-        seatNumber: paid.seatNumber,
-        sessionStartsAt: SESSION_STARTS_AT,
-        orderId: paid._id,
-      };
-    }
-
-    const pending = await ctx.db
-      .query("workshop_orders")
-      .withIndex("by_ownerId_and_status", (q) =>
-        q.eq("ownerId", member._id).eq("status", "pending"),
-      )
-      .first();
-    if (pending && pending.eventKey === eventKey) {
-      return {
-        kind: "pending" as const,
-        seatsLeft,
-        seatNumber: pending.seatNumber,
-        sessionStartsAt: SESSION_STARTS_AT,
-        orderId: pending._id,
-      };
+    for (const kind of ["paid", "pending"] as const) {
+      const orders = await ctx.db
+        .query("workshop_orders")
+        .withIndex("by_ownerId_and_status", (q) => q.eq("ownerId", member._id).eq("status", kind))
+        .filter((q) => q.eq(q.field("eventKey"), eventKey))
+        .take(SEATS_TOTAL);
+      for (const order of orders) {
+        const seat = await ownedSeat(ctx, order, kind === "paid" ? "taken" : "reserved");
+        if (!seat) continue;
+        if (kind === "pending" && (seat.reservedUntil ?? 0) <= args.nowMs) continue;
+        if (kind === "paid") {
+          const id = order.stripeCheckoutSessionId;
+          if (!id || !validSession(order, id) || (await sessionOrders(ctx, id)).length !== 1)
+            continue;
+        }
+        return {
+          kind,
+          seatsLeft,
+          seatNumber: seat.seatNumber,
+          sessionStartsAt: SESSION_STARTS_AT,
+          orderId: order._id,
+        };
+      }
     }
 
     return {

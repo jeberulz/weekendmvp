@@ -19,34 +19,33 @@ export class LiveBridgeError extends Error {
   }
 }
 
+export type WorkshopBinding = {
+  orderId: string;
+  eventKey: string;
+  seatNumber: number;
+  lookupKey: string;
+  livemode: boolean;
+};
+
+type SessionEvent = {
+  issuedAt: number;
+  checkoutSessionId: string;
+  binding: WorkshopBinding;
+};
+
 export type LiveBridgePayload =
   | {
       kind: "begin_checkout";
+      issuedAt: number;
       eventKey: string;
       lookupKey: string;
       idempotencyKey: string;
       livemode: boolean;
     }
-  | {
-      kind: "attach_session";
-      orderId: string;
-      checkoutSessionId: string;
-      priceId?: string;
-    }
-  | {
-      kind: "mark_paid";
-      issuedAt: number;
-      checkoutSessionId: string;
-      stripeEventId: string;
-      priceId?: string;
-    }
-  | { kind: "mark_expired"; issuedAt: number; checkoutSessionId: string }
-  | {
-      kind: "mark_refunded";
-      issuedAt: number;
-      checkoutSessionId: string;
-      stripeEventId: string;
-    }
+  | (SessionEvent & { kind: "attach_session"; priceId: string })
+  | (SessionEvent & { kind: "mark_paid"; stripeEventId: string; priceId: string })
+  | (SessionEvent & { kind: "mark_expired" })
+  | (SessionEvent & { kind: "mark_refunded"; stripeEventId: string })
   | { kind: "release_expired_holds"; issuedAt: number; eventKey?: string };
 
 function assertSecret(secret: string | undefined): string {

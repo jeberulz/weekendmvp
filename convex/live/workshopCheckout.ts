@@ -1,6 +1,6 @@
 import { v } from "convex/values";
-import type { Doc, Id } from "../_generated/dataModel";
-import { internalMutation, type MutationCtx } from "../_generated/server";
+import type { Doc } from "../_generated/dataModel";
+import { internalMutation, type MutationCtx, type QueryCtx } from "../_generated/server";
 import { requireCurrentPlatformUserForMutation } from "../platform/authz";
 
 /** Hold length — matches founding seats. */
@@ -138,82 +138,69 @@ export const begin = internalMutation({
 
     const now = Date.now();
 
+    const invalid = { ok: false, code: "INVALID_REQUEST" } as const;
     const paid = await ctx.db
       .query("workshop_orders")
-      .withIndex("by_ownerId_and_status", (q) =>
-        q.eq("ownerId", member._id).eq("status", "paid"),
-      )
+      .withIndex("by_ownerId_and_status", (q) => q.eq("ownerId", member._id).eq("status", "paid"))
+      .filter((q) => q.eq(q.field("eventKey"), args.eventKey))
       .first();
-    if (paid && paid.eventKey === args.eventKey) {
-      return { ok: false as const, code: "ALREADY_PAID" as const };
-    }
+    if (paid) return { ok: false as const, code: "ALREADY_PAID" as const };
 
-    const prior = await ctx.db
+    // The original key remains immutable. Ambiguous or retired keys need a
+    // fresh attempt, never another row under the same key.
+    const [prior, duplicate] = await ctx.db
       .query("workshop_orders")
       .withIndex("by_ownerId_and_idempotencyKey", (q) =>
         q.eq("ownerId", member._id).eq("idempotencyKey", args.idempotencyKey),
       )
-      .unique();
-    if (prior && prior.status === "pending" && prior.seatNumber !== undefined) {
-      const seat = await seatByNumber(ctx, args.eventKey, prior.seatNumber);
-      if (seat && seat.status === "reserved" && (seat.reservedUntil ?? 0) > now) {
-        // Renew the hold so Checkout Session expires_at stays ≥ ~31 minutes
-        // (Stripe rejects anything under 30 minutes from now).
-        const reservedUntil = now + RESERVATION_MS;
-        await ctx.db.patch(seat._id, { reservedUntil, updatedAt: now });
-        await ctx.db.patch(prior._id, {
-          lookupKey: args.lookupKey,
-          updatedAt: now,
-        });
+      .take(2);
+    if (duplicate || (prior && (prior.eventKey !== args.eventKey || prior.status !== "pending"))) {
+      return invalid;
+    }
+
+    const [pending, extra] = await ctx.db
+      .query("workshop_orders")
+      .withIndex("by_ownerId_and_status", (q) =>
+        q.eq("ownerId", member._id).eq("status", "pending"),
+      )
+      .filter((q) => q.eq(q.field("eventKey"), args.eventKey))
+      .take(2);
+    if (extra || (prior && prior._id !== pending?._id)) return invalid;
+    if (pending) {
+      const held = await ownedSeat(ctx, pending, "reserved");
+      if (!held || !held.reservedUntil) return invalid;
+      if (held.reservedUntil > now) {
+        if (pending.lookupKey !== args.lookupKey || pending.livemode !== args.livemode)
+          return invalid;
+        // Keep identical provider parameters across overlapping retries.
+        // Only renew an unattached hold when a new Stripe expiry is needed.
+        let reservedUntil = held.reservedUntil;
+        if (
+          !pending.stripeCheckoutSessionId &&
+          reservedUntil - SESSION_GRACE_MS <= now + 30 * 60_000
+        ) {
+          reservedUntil = now + RESERVATION_MS;
+          await ctx.db.patch(held._id, { reservedUntil, updatedAt: now });
+        }
         return {
           ok: true as const,
-          orderId: prior._id,
-          seatNumber: prior.seatNumber,
+          orderId: pending._id,
+          seatNumber: held.seatNumber,
           reservedUntil,
           sessionExpiresAt: reservedUntil - SESSION_GRACE_MS,
           email,
-          checkoutSessionId: prior.stripeCheckoutSessionId,
+          checkoutSessionId: pending.stripeCheckoutSessionId,
         };
       }
+      // Do not let a retry cut short the delayed-webhook grace period.
+      if (prior || !(await releaseLapsed(ctx, held, now))) return invalid;
+      await refreshCount(ctx, args.eventKey, now);
     }
-
-    // Reuse this member's live hold if any (fresh Stripe session still created by Next).
-    const reservedMine = await findReservedForOwner(ctx, args.eventKey, member._id, now);
-    if (reservedMine) {
-      const orderId = reservedMine.orderId!;
-      const order = await ctx.db.get(orderId);
-      if (order && order.status === "pending") {
-        const reservedUntil = now + RESERVATION_MS;
-        await ctx.db.patch(reservedMine._id, { reservedUntil, updatedAt: now });
-        await ctx.db.patch(order._id, {
-          lookupKey: args.lookupKey,
-          idempotencyKey: args.idempotencyKey,
-          updatedAt: now,
-        });
-        return {
-          ok: true as const,
-          orderId: order._id,
-          seatNumber: reservedMine.seatNumber,
-          reservedUntil,
-          sessionExpiresAt: reservedUntil - SESSION_GRACE_MS,
-          email,
-          checkoutSessionId: order.stripeCheckoutSessionId,
-        };
-      }
-    }
-
-    // Drop stale pending rows (hold already lapsed) so Continue can open a new hold.
-    await expireStalePending(ctx, args.eventKey, member._id, now);
 
     const seat = await pickSeat(ctx, args.eventKey, now);
     if (!seat) return { ok: false as const, code: "SOLD_OUT" as const };
-
-    if (seat.status === "reserved" && seat.orderId) {
-      const old = await ctx.db.get(seat.orderId);
-      if (old && old.status === "pending") {
-        await ctx.db.patch(old._id, { status: "expired", updatedAt: now });
-      }
-    }
+    if (seat.status === "reserved" && !(await releaseLapsed(ctx, seat, now))) return invalid;
+    if (seat.status === "free" && (seat.orderId || seat.ownerId)) return invalid;
 
     const orderId = await ctx.db.insert("workshop_orders", {
       eventKey: args.eventKey,
@@ -249,100 +236,123 @@ export const begin = internalMutation({
   },
 });
 
+export const binding = v.object({
+  orderId: v.string(),
+  eventKey: v.string(),
+  seatNumber: v.number(),
+  lookupKey: v.string(),
+  livemode: v.boolean(),
+});
+
+export function matchesBinding(order: Order, b: typeof binding.type) {
+  return (
+    order._id === b.orderId &&
+    order.eventKey === b.eventKey &&
+    order.seatNumber === b.seatNumber &&
+    order.lookupKey === b.lookupKey &&
+    order.livemode === b.livemode
+  );
+}
+
 export const attachSession = internalMutation({
   args: {
     orderId: v.id("workshop_orders"),
+    binding: v.optional(binding),
     checkoutSessionId: v.string(),
     priceId: v.optional(v.string()),
   },
   returns: v.object({ attached: v.boolean() }),
   handler: async (ctx, args) => {
+    const member = await requireCurrentPlatformUserForMutation(ctx).catch(() => null);
     const order = await ctx.db.get(args.orderId);
-    if (!order || order.status !== "pending") return { attached: false };
+    const now = Date.now();
+    if (
+      !member?.emailVerificationTime ||
+      !order ||
+      order.ownerId !== member._id ||
+      (args.binding && !matchesBinding(order, args.binding)) ||
+      order.status !== "pending" ||
+      !validSession(order, args.checkoutSessionId) ||
+      !args.priceId ||
+      (order.priceId && args.priceId !== order.priceId)
+    ) {
+      return { attached: false };
+    }
+    const seat = await ownedSeat(ctx, order, "reserved");
+    if (!seat || (seat.reservedUntil ?? 0) <= now) return { attached: false };
+    const [bound, duplicate] = await sessionOrders(ctx, args.checkoutSessionId);
+    if (duplicate || (bound && bound._id !== order._id)) return { attached: false };
+    if (order.stripeCheckoutSessionId) {
+      return { attached: order.stripeCheckoutSessionId === args.checkoutSessionId };
+    }
     await ctx.db.patch(order._id, {
       stripeCheckoutSessionId: args.checkoutSessionId,
-      priceId: args.priceId ?? order.priceId,
-      updatedAt: Date.now(),
+      priceId: args.priceId,
+      updatedAt: now,
     });
     return { attached: true };
   },
 });
 
-async function seatByNumber(
-  ctx: MutationCtx,
-  eventKey: string,
-  seatNumber: number,
-): Promise<Seat | null> {
-  return await ctx.db
-    .query("workshop_seats")
-    .withIndex("by_eventKey_and_seatNumber", (q) =>
-      q.eq("eventKey", eventKey).eq("seatNumber", seatNumber),
-    )
-    .unique();
+export function validSession(order: Order, id: string) {
+  return id.startsWith(order.livemode ? "cs_live_" : "cs_test_");
 }
 
-async function findReservedForOwner(
-  ctx: MutationCtx,
-  eventKey: string,
-  ownerId: Id<"users">,
-  now: number,
-): Promise<Seat | null> {
-  const reserved = await ctx.db
-    .query("workshop_seats")
-    .withIndex("by_eventKey_and_status_and_seatNumber", (q) =>
-      q.eq("eventKey", eventKey).eq("status", "reserved"),
-    )
-    .take(SEATS_TOTAL);
+export function sessionOrders(ctx: QueryCtx, id: string) {
+  return ctx.db
+    .query("workshop_orders")
+    .withIndex("by_stripeCheckoutSessionId", (q) => q.eq("stripeCheckoutSessionId", id))
+    .take(2);
+}
+
+export function matchesSeat(seat: Seat, order: Order) {
   return (
-    reserved.find(
-      (row) => row.ownerId === ownerId && (row.reservedUntil ?? 0) > now,
-    ) ?? null
+    seat.orderId === order._id &&
+    seat.ownerId === order.ownerId &&
+    seat.eventKey === order.eventKey &&
+    seat.seatNumber === order.seatNumber
   );
 }
 
-async function expireStalePending(
-  ctx: MutationCtx,
-  eventKey: string,
-  ownerId: Id<"users">,
-  now: number,
-) {
-  const pending = await ctx.db
-    .query("workshop_orders")
-    .withIndex("by_ownerId_and_status", (q) =>
-      q.eq("ownerId", ownerId).eq("status", "pending"),
+export async function ownedSeat(ctx: QueryCtx, order: Order, status: "reserved" | "taken") {
+  const number = order.seatNumber;
+  if (number === undefined || !Number.isInteger(number) || number < 1 || number > SEATS_TOTAL)
+    return null;
+  const [seat, duplicate] = await ctx.db
+    .query("workshop_seats")
+    .withIndex("by_eventKey_and_seatNumber", (q) =>
+      q.eq("eventKey", order.eventKey).eq("seatNumber", number),
     )
-    .take(10);
-  for (const order of pending) {
-    if (order.eventKey !== eventKey) continue;
-    if (order.seatNumber !== undefined) {
-      const seat = await seatByNumber(ctx, eventKey, order.seatNumber);
-      if (
-        seat &&
-        seat.status === "reserved" &&
-        seat.orderId === order._id &&
-        (seat.reservedUntil ?? 0) > now
-      ) {
-        continue;
-      }
-      if (seat && seat.orderId === order._id && seat.status === "reserved") {
-        await ctx.db.patch(seat._id, {
-          status: "free",
-          ownerId: undefined,
-          orderId: undefined,
-          reservedUntil: undefined,
-          updatedAt: now,
-        });
-      }
-    }
-    await ctx.db.patch(order._id, { status: "expired", updatedAt: now });
-  }
+    .take(2);
+  return !duplicate && seat?.status === status && matchesSeat(seat, order) ? seat : null;
 }
 
-async function pickSeat(
-  ctx: MutationCtx,
-  eventKey: string,
-  now: number,
-): Promise<Seat | null> {
+export async function freeSeat(ctx: MutationCtx, seat: Seat, now: number) {
+  await ctx.db.patch(seat._id, {
+    status: "free",
+    ownerId: undefined,
+    orderId: undefined,
+    reservedUntil: undefined,
+    updatedAt: now,
+  });
+}
+
+export async function releaseLapsed(ctx: MutationCtx, seat: Seat, now: number) {
+  if (
+    seat.status !== "reserved" ||
+    !seat.orderId ||
+    !seat.reservedUntil ||
+    seat.reservedUntil + LAPSED_HOLD_GRACE_MS > now
+  )
+    return false;
+  const order = await ctx.db.get(seat.orderId);
+  if (!order || order.status !== "pending" || !matchesSeat(seat, order)) return false;
+  await ctx.db.patch(order._id, { status: "expired", updatedAt: now });
+  await freeSeat(ctx, seat, now);
+  return true;
+}
+
+async function pickSeat(ctx: MutationCtx, eventKey: string, now: number): Promise<Seat | null> {
   const free = await ctx.db
     .query("workshop_seats")
     .withIndex("by_eventKey_and_status_and_seatNumber", (q) =>
@@ -356,8 +366,7 @@ async function pickSeat(
     )
     .take(SEATS_TOTAL);
   const lapsed =
-    reserved.find((row) => (row.reservedUntil ?? 0) <= now - LAPSED_HOLD_GRACE_MS) ??
-    null;
+    reserved.find((row) => (row.reservedUntil ?? 0) <= now - LAPSED_HOLD_GRACE_MS) ?? null;
   if (free && (!lapsed || free.seatNumber < lapsed.seatNumber)) return free;
   return lapsed;
 }

@@ -1,117 +1,92 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { internalMutation, type MutationCtx } from "../_generated/server";
 import {
   DEFAULT_EVENT_KEY,
   LAPSED_HOLD_GRACE_MS,
   SEATS_TOTAL,
+  binding,
+  matchesBinding,
+  freeSeat,
+  ownedSeat,
   refreshCount,
-  type Order,
+  releaseLapsed,
+  sessionOrders,
+  validSession,
 } from "./workshopCheckout";
 
-async function freeSeat(ctx: MutationCtx, order: Order, now: number) {
-  if (order.seatNumber === undefined) return;
-  const seat = await ctx.db
-    .query("workshop_seats")
-    .withIndex("by_eventKey_and_seatNumber", (q) =>
-      q.eq("eventKey", order.eventKey).eq("seatNumber", order.seatNumber!),
-    )
-    .unique();
-  if (!seat || seat.orderId !== order._id || seat.status === "free") return;
-  await ctx.db.patch(seat._id, {
-    status: "free",
-    ownerId: undefined,
-    orderId: undefined,
-    reservedUntil: undefined,
-    updatedAt: now,
-  });
+// Throw before acknowledging a provider event. No identifiers or provider
+// payloads in logs. A delivery racing attachment can succeed on redelivery.
+function review(): never {
+  throw new ConvexError({ code: "WORKSHOP_REVIEW" });
+}
+
+const sessionArgs = {
+  checkoutSessionId: v.string(),
+  binding: v.optional(binding),
+};
+
+async function resolveOrder(
+  ctx: MutationCtx,
+  args: {
+    checkoutSessionId: string;
+    binding?: typeof binding.type;
+  },
+) {
+  const [order, duplicate] = await sessionOrders(ctx, args.checkoutSessionId);
+  if (!order || duplicate || !validSession(order, args.checkoutSessionId)) review();
+  if (args.binding && !matchesBinding(order, args.binding)) review();
+  return order;
 }
 
 export const markPaid = internalMutation({
   args: {
-    checkoutSessionId: v.string(),
+    ...sessionArgs,
     stripeEventId: v.string(),
-    priceId: v.optional(v.string()),
+    priceId: v.string(),
   },
   returns: v.object({
     duplicate: v.boolean(),
     sold: v.number(),
     soldOut: v.boolean(),
-    orderId: v.optional(v.id("workshop_orders")),
+    orderId: v.id("workshop_orders"),
   }),
   handler: async (ctx, args) => {
     const now = Date.now();
-    const order = await ctx.db
-      .query("workshop_orders")
-      .withIndex("by_stripeCheckoutSessionId", (q) =>
-        q.eq("stripeCheckoutSessionId", args.checkoutSessionId),
-      )
-      .unique();
-    if (!order) {
-      return { duplicate: false, sold: 0, soldOut: false };
-    }
-    if (order.status === "paid") {
+    const order = await resolveOrder(ctx, args);
+    if (!order.priceId || order.priceId !== args.priceId) review();
+    if (order.status === "refunded" || order.status === "paid") {
+      if (order.status === "paid" && !(await ownedSeat(ctx, order, "taken"))) review();
       const count = await ctx.db
         .query("workshop_seat_counts")
         .withIndex("by_eventKey", (q) => q.eq("eventKey", order.eventKey))
         .unique();
-      return {
-        duplicate: true,
-        sold: count?.sold ?? 0,
-        soldOut: (count?.sold ?? 0) >= SEATS_TOTAL,
-        orderId: order._id,
-      };
+      const sold = count?.sold ?? 0;
+      return { duplicate: true, sold, soldOut: sold >= SEATS_TOTAL, orderId: order._id };
     }
-
-    if (order.seatNumber !== undefined) {
-      const seat = await ctx.db
-        .query("workshop_seats")
-        .withIndex("by_eventKey_and_seatNumber", (q) =>
-          q.eq("eventKey", order.eventKey).eq("seatNumber", order.seatNumber!),
-        )
-        .unique();
-      const ours =
-        seat !== null &&
-        (seat.status === "free" ||
-          (seat.status === "reserved" && seat.orderId === order._id));
-      if (seat && ours) {
-        await ctx.db.patch(seat._id, {
-          status: "taken",
-          ownerId: order.ownerId,
-          orderId: order._id,
-          reservedUntil: undefined,
-          updatedAt: now,
-        });
-      }
-    }
-
-    await ctx.db.patch(order._id, {
-      status: "paid",
-      priceId: args.priceId ?? order.priceId,
-      updatedAt: now,
-    });
-    const tallied = await refreshCount(ctx, order.eventKey, now);
-    return {
-      duplicate: false,
-      sold: tallied.sold,
-      soldOut: tallied.sold >= SEATS_TOTAL,
-      orderId: order._id,
-    };
+    const seat = await ownedSeat(ctx, order, "reserved");
+    if (
+      order.status !== "pending" ||
+      !seat?.reservedUntil ||
+      seat.reservedUntil + LAPSED_HOLD_GRACE_MS <= now
+    )
+      review();
+    await ctx.db.patch(seat._id, { status: "taken", reservedUntil: undefined, updatedAt: now });
+    await ctx.db.patch(order._id, { status: "paid", updatedAt: now });
+    const { sold } = await refreshCount(ctx, order.eventKey, now);
+    return { duplicate: false, sold, soldOut: sold >= SEATS_TOTAL, orderId: order._id };
   },
 });
 
 export const markExpired = internalMutation({
-  args: { checkoutSessionId: v.string() },
+  args: sessionArgs,
   returns: v.object({ freed: v.boolean() }),
   handler: async (ctx, args) => {
+    const order = await resolveOrder(ctx, args);
+    if (order.status !== "pending") return { freed: false };
+    const seat = await ownedSeat(ctx, order, "reserved");
+    if (!seat) review();
     const now = Date.now();
-    const order = await ctx.db
-      .query("workshop_orders")
-      .withIndex("by_stripeCheckoutSessionId", (q) =>
-        q.eq("stripeCheckoutSessionId", args.checkoutSessionId),
-      )
-      .unique();
-    if (!order || order.status !== "pending") return { freed: false };
-    await freeSeat(ctx, order, now);
+    await freeSeat(ctx, seat, now);
     await ctx.db.patch(order._id, { status: "expired", updatedAt: now });
     await refreshCount(ctx, order.eventKey, now);
     return { freed: true };
@@ -119,21 +94,22 @@ export const markExpired = internalMutation({
 });
 
 export const markRefunded = internalMutation({
-  args: { checkoutSessionId: v.string(), stripeEventId: v.string() },
+  args: { ...sessionArgs, stripeEventId: v.string() },
   returns: v.object({ freed: v.boolean() }),
   handler: async (ctx, args) => {
+    const order = await resolveOrder(ctx, args);
+    if (order.status === "refunded") return { freed: false };
     const now = Date.now();
-    const order = await ctx.db
-      .query("workshop_orders")
-      .withIndex("by_stripeCheckoutSessionId", (q) =>
-        q.eq("stripeCheckoutSessionId", args.checkoutSessionId),
-      )
-      .unique();
-    if (!order || order.status === "refunded") return { freed: false };
-    await freeSeat(ctx, order, now);
+    const seat =
+      order.status === "expired"
+        ? null
+        : await ownedSeat(ctx, order, order.status === "paid" ? "taken" : "reserved");
+    if (seat) {
+      await freeSeat(ctx, seat, now);
+      await refreshCount(ctx, order.eventKey, now);
+    }
     await ctx.db.patch(order._id, { status: "refunded", updatedAt: now });
-    await refreshCount(ctx, order.eventKey, now);
-    return { freed: true };
+    return { freed: !!seat };
   },
 });
 
@@ -152,21 +128,7 @@ export const releaseExpiredHolds = internalMutation({
       .take(SEATS_TOTAL);
     let released = 0;
     for (const seat of reserved) {
-      if ((seat.reservedUntil ?? 0) > now - LAPSED_HOLD_GRACE_MS) continue;
-      if (seat.orderId) {
-        const order = await ctx.db.get(seat.orderId);
-        if (order && order.status === "pending") {
-          await ctx.db.patch(order._id, { status: "expired", updatedAt: now });
-        }
-      }
-      await ctx.db.patch(seat._id, {
-        status: "free",
-        ownerId: undefined,
-        orderId: undefined,
-        reservedUntil: undefined,
-        updatedAt: now,
-      });
-      released += 1;
+      if (await releaseLapsed(ctx, seat, now)) released += 1;
     }
     if (released > 0) await refreshCount(ctx, eventKey, now);
     return { released };

@@ -7,6 +7,7 @@ import { signLiveWorkshopEvent } from "@/lib/live/workshop-bridge";
 import {
   createLiveWorkshopStripe,
   readLiveWorkshopWebhookConfig,
+  workshopBinding,
 } from "../_server";
 
 const MAX_BODY_LENGTH = 512 * 1024;
@@ -49,112 +50,116 @@ export async function POST(request: Request) {
   if (event.livemode !== config.livemode) return reply("Mode mismatch", 400);
 
   const convex = new ConvexHttpClient(convexUrl);
-  const send = (payload: Parameters<typeof signLiveWorkshopEvent>[0]) =>
-    convex.action(
-      api.live.workshopBridge.accept,
+  const send = async (payload: Parameters<typeof signLiveWorkshopEvent>[0]) => {
+    const result = await convex.action(
+      api.live.workshopBridge.acceptV2,
       signLiveWorkshopEvent(payload, config.bridgeSecret),
     );
+    if (!result || typeof result !== "object") throw new LiveWorkshopLookupError("missing result");
+    if (payload.kind === "mark_paid") {
+      if (!("orderId" in result) || result.orderId !== payload.binding.orderId) {
+        throw new LiveWorkshopLookupError("unconfirmed payment");
+      }
+    } else if (!("freed" in result) || typeof result.freed !== "boolean") {
+      throw new LiveWorkshopLookupError("unconfirmed release");
+    }
+    revalidateTag(LIVE_SEATS_CACHE_TAG, "max");
+  };
 
   try {
-    if (event.type === "checkout.session.completed") {
-      const session = event.data.object as Stripe.Checkout.Session;
-      if (session.metadata?.purpose !== LIVE_WORKSHOP_PURPOSE) {
+    if (
+      event.type === "checkout.session.completed" ||
+      event.type === "checkout.session.async_payment_succeeded"
+    ) {
+      const session = event.data.object;
+      if (
+        session.metadata?.purpose !== LIVE_WORKSHOP_PURPOSE ||
+        session.payment_status !== "paid"
+      ) {
         return reply("Ignored", 200);
       }
-      // Cards-only checkout; still require paid — never take a seat on unpaid / pending.
-      if (session.payment_status !== "paid") {
-        return reply("Ignored", 200);
+      const binding = workshopBinding(session, config.livemode);
+      // A refund may have reached Stripe before the first paid delivery or
+      // while attachment was still in flight. Never revive that purchase.
+      const full = await stripe.checkout.sessions.retrieve(session.id, {
+        expand: ["line_items.data.price", "payment_intent.latest_charge"],
+      });
+      const intent = full.payment_intent;
+      const charge = typeof intent === "object" && intent ? intent.latest_charge : null;
+      const items = full.line_items;
+      const priceId = items?.data[0]?.price?.id;
+      if (
+        full.id !== session.id ||
+        full.payment_status !== "paid" ||
+        !charge ||
+        typeof charge !== "object" ||
+        typeof charge.refunded !== "boolean" ||
+        !priceId ||
+        items?.has_more ||
+        items?.data.length !== 1 ||
+        items.data[0].quantity !== 1
+      ) {
+        throw new LiveWorkshopLookupError("payment lookup incomplete");
       }
-      await markPaid(send, stripe, session, event.id);
+      const base = {
+        binding,
+        issuedAt: Date.now(),
+        checkoutSessionId: session.id,
+        stripeEventId: event.id,
+      };
+      await send(
+        charge.refunded
+          ? { ...base, kind: "mark_refunded" }
+          : { ...base, kind: "mark_paid", priceId },
+      );
       return reply("OK", 200);
     }
 
-    if (event.type === "checkout.session.async_payment_succeeded") {
-      const session = event.data.object as Stripe.Checkout.Session;
-      if (session.metadata?.purpose !== LIVE_WORKSHOP_PURPOSE) {
-        return reply("Ignored", 200);
-      }
-      if (session.payment_status !== "paid") {
-        return reply("Ignored", 200);
-      }
-      await markPaid(send, stripe, session, event.id);
-      return reply("OK", 200);
-    }
-
-    if (event.type === "checkout.session.async_payment_failed") {
-      const session = event.data.object as Stripe.Checkout.Session;
-      if (session.metadata?.purpose !== LIVE_WORKSHOP_PURPOSE) {
-        return reply("Ignored", 200);
-      }
+    if (
+      event.type === "checkout.session.async_payment_failed" ||
+      event.type === "checkout.session.expired"
+    ) {
+      const session = event.data.object;
+      if (session.metadata?.purpose !== LIVE_WORKSHOP_PURPOSE) return reply("Ignored", 200);
+      if (session.payment_status !== "unpaid")
+        throw new LiveWorkshopLookupError("unexpected payment status");
       await send({
         kind: "mark_expired",
         issuedAt: Date.now(),
         checkoutSessionId: session.id,
+        binding: workshopBinding(session, config.livemode),
       });
-      revalidateTag(LIVE_SEATS_CACHE_TAG, "max");
-      return reply("OK", 200);
-    }
-
-    if (event.type === "checkout.session.expired") {
-      const session = event.data.object as Stripe.Checkout.Session;
-      if (session.metadata?.purpose !== LIVE_WORKSHOP_PURPOSE) {
-        return reply("Ignored", 200);
-      }
-      await send({
-        kind: "mark_expired",
-        issuedAt: Date.now(),
-        checkoutSessionId: session.id,
-      });
-      revalidateTag(LIVE_SEATS_CACHE_TAG, "max");
       return reply("OK", 200);
     }
 
     if (event.type === "charge.refunded") {
-      const charge = event.data.object as Stripe.Charge;
-      // Full refunds only — partial refunds leave the seat taken.
-      if (charge.refunded !== true) {
-        return reply("Ignored", 200);
-      }
+      const charge = event.data.object;
+      if (charge.refunded !== true) return reply("Ignored", 200);
       const resolved = await resolveWorkshopRefund(stripe, charge);
       if (resolved.kind === "foreign") return reply("Ignored", 200);
+      const session = await stripe.checkout.sessions.retrieve(resolved.checkoutSessionId);
+      if (
+        session.id !== resolved.checkoutSessionId ||
+        !intentId(charge) ||
+        intentId(session) !== intentId(charge)
+      )
+        throw new LiveWorkshopLookupError("refund mismatch");
       await send({
         kind: "mark_refunded",
         issuedAt: Date.now(),
-        checkoutSessionId: resolved.checkoutSessionId,
+        checkoutSessionId: session.id,
         stripeEventId: event.id,
+        binding: workshopBinding(session, config.livemode),
       });
-      revalidateTag(LIVE_SEATS_CACHE_TAG, "max");
       return reply("OK", 200);
     }
-
-    // charge.dispute.* is not handled here — free seats manually until implemented.
     return reply("Ignored", 200);
-  } catch (error) {
-    console.error("live workshop webhook failed", {
-      type: event.type,
-      name: error instanceof Error ? error.name : "Error",
-    });
-    // Lookup failures and Convex/transient errors → 500 so Stripe retries.
+  } catch {
+    // Stripe retains the event and delivery history. Never log the body,
+    // identifiers, signature, provider error or member details.
+    console.error("live workshop settlement requires review", { type: event.type });
     return reply("Retry", 500);
   }
-}
-
-async function markPaid(
-  send: (payload: Parameters<typeof signLiveWorkshopEvent>[0]) => Promise<unknown>,
-  stripe: Stripe,
-  session: Stripe.Checkout.Session,
-  stripeEventId: string,
-) {
-  const priceId =
-    (await retrievePriceId(stripe, session.id)) ?? session.metadata?.price_key ?? "";
-  await send({
-    kind: "mark_paid",
-    issuedAt: Date.now(),
-    checkoutSessionId: session.id,
-    stripeEventId,
-    priceId,
-  });
-  revalidateTag(LIVE_SEATS_CACHE_TAG, "max");
 }
 
 /**
@@ -165,72 +170,34 @@ export async function resolveWorkshopRefund(
   stripe: Stripe,
   charge: Stripe.Charge,
 ): Promise<{ kind: "ours"; checkoutSessionId: string } | { kind: "foreign" }> {
-  if (charge.metadata?.purpose === LIVE_WORKSHOP_PURPOSE) {
-    const sessionId = await sessionIdFromCharge(stripe, charge);
-    if (!sessionId) {
-      throw new LiveWorkshopLookupError("workshop charge missing checkout session");
-    }
-    return { kind: "ours", checkoutSessionId: sessionId };
-  }
-
-  const piId =
-    typeof charge.payment_intent === "string"
-      ? charge.payment_intent
-      : charge.payment_intent?.id;
-  if (piId) {
-    let intent: Stripe.PaymentIntent;
-    try {
-      intent = await stripe.paymentIntents.retrieve(piId);
-    } catch {
-      throw new LiveWorkshopLookupError("payment_intent retrieve failed");
-    }
-    if (intent.metadata?.purpose === LIVE_WORKSHOP_PURPOSE) {
-      const sessionId = await sessionIdFromCharge(stripe, charge);
-      if (!sessionId) {
-        throw new LiveWorkshopLookupError("workshop payment_intent missing checkout session");
-      }
-      return { kind: "ours", checkoutSessionId: sessionId };
-    }
-  }
-
-  let sessionId: string | null;
-  try {
-    sessionId = await sessionIdFromCharge(stripe, charge);
-  } catch {
-    throw new LiveWorkshopLookupError("checkout session list failed");
-  }
-  if (!sessionId) return { kind: "foreign" };
-
-  let session: Stripe.Checkout.Session;
-  try {
-    session = await stripe.checkout.sessions.retrieve(sessionId);
-  } catch {
-    throw new LiveWorkshopLookupError("checkout session retrieve failed");
-  }
-  if (session.metadata?.purpose !== LIVE_WORKSHOP_PURPOSE) {
+  const pi = intentId(charge);
+  let ours = charge.metadata?.purpose === LIVE_WORKSHOP_PURPOSE;
+  if (!pi) {
+    if (ours) throw new LiveWorkshopLookupError("missing payment intent");
     return { kind: "foreign" };
   }
-  return { kind: "ours", checkoutSessionId: session.id };
-}
-
-async function retrievePriceId(stripe: Stripe, sessionId: string): Promise<string | null> {
-  try {
-    const full = await stripe.checkout.sessions.retrieve(sessionId, {
-      expand: ["line_items.data.price"],
-    });
-    const price = full.line_items?.data?.[0]?.price;
-    return typeof price === "object" && price ? price.id : null;
-  } catch {
-    return null;
+  if (!ours) {
+    const intent = await stripe.paymentIntents.retrieve(pi);
+    if (intent.id !== pi) throw new LiveWorkshopLookupError("intent mismatch");
+    ours = intent.metadata?.purpose === LIVE_WORKSHOP_PURPOSE;
   }
+  const sessions = await stripe.checkout.sessions.list({ payment_intent: pi, limit: 2 });
+  if (sessions.has_more || sessions.data.length > 1)
+    throw new LiveWorkshopLookupError("ambiguous session");
+  const checkoutSessionId = sessions.data[0]?.id;
+  if (!checkoutSessionId) {
+    if (ours) throw new LiveWorkshopLookupError("missing checkout session");
+    return { kind: "foreign" };
+  }
+  if (!ours) {
+    const session = await stripe.checkout.sessions.retrieve(checkoutSessionId);
+    if (session.id !== checkoutSessionId) throw new LiveWorkshopLookupError("session mismatch");
+    if (session.metadata?.purpose !== LIVE_WORKSHOP_PURPOSE) return { kind: "foreign" };
+  }
+  return { kind: "ours", checkoutSessionId };
 }
 
-async function sessionIdFromCharge(stripe: Stripe, charge: Stripe.Charge): Promise<string | null> {
-  const pi =
-    typeof charge.payment_intent === "string"
-      ? charge.payment_intent
-      : charge.payment_intent?.id;
-  if (!pi) return null;
-  const sessions = await stripe.checkout.sessions.list({ payment_intent: pi, limit: 1 });
-  return sessions.data[0]?.id ?? null;
+function intentId(source: Stripe.Charge | Stripe.Checkout.Session) {
+  const intent = source.payment_intent;
+  return typeof intent === "string" ? intent : intent?.id;
 }
