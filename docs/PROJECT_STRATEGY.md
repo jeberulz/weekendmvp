@@ -208,3 +208,7 @@ The [stories](wp/wp127-stories.md) and [progress](wp/wp127-progress.md) track fr
 ### WP137 · Workshop illustrations
 
 [Stories](wp/wp137-stories.md) and [progress](wp/wp137-progress.md) cover session-specific illustrations on the free calendar, workshop pages, social cards and single-workshop confirmation emails.
+
+### WP138 · Release reliability
+
+[Stories](wp/wp138-stories.md) and [progress](wp/wp138-progress.md) track the production dependency audit repair and isolated compatibility checks on Node 22.
