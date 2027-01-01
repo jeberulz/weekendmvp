@@ -212,3 +212,7 @@ The [stories](wp/wp127-stories.md) and [progress](wp/wp127-progress.md) track fr
 ### WP138 · Release reliability
 
 [Stories](wp/wp138-stories.md) and [progress](wp/wp138-progress.md) track the production dependency audit repair and isolated compatibility checks on Node 22.
+
+### WP139 · Paid Build-Along settlement
+
+[Stories](wp/wp139-stories.md) and [progress](wp/wp139-progress.md) track historical paid ticket ownership, retry safety and refund handling. Free registration and membership are separate.
