@@ -526,3 +526,178 @@ describe("WP139 refund identity and availability", () => {
     expect(await count(t)).toMatchObject({ reserved: 1, free: 19, sold: 0 });
   });
 });
+
+describe("WP141 dashboard ticket lookup", () => {
+  const december = "weekendmvp_buildalong_20261205_regular";
+
+  /** A second order row with the same details and no seat of its own. */
+  const copyOrder = (t: T, orderId: Id<"workshop_orders">, checkoutSessionId: string) =>
+    t.run(async (ctx) => {
+      const row = (await ctx.db.get(orderId))!;
+      return await ctx.db.insert("workshop_orders", {
+        eventKey: row.eventKey,
+        ownerId: row.ownerId,
+        status: row.status,
+        seatNumber: row.seatNumber,
+        lookupKey: row.lookupKey,
+        priceId: row.priceId,
+        stripeCheckoutSessionId: checkoutSessionId,
+        idempotencyKey: row.idempotencyKey,
+        livemode: row.livemode,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+      });
+    });
+
+  /** Invalid orders created before the member's real one, so the index returns them first. */
+  async function withInvalidOrders(kind: "paid" | "pending", total: number) {
+    const t = setup();
+    await seedSeats(t);
+    const a = await seedUser(t);
+    const invalid = await t.run(async (ctx) => {
+      const ids = [];
+      for (let i = 0; i < total; i++) {
+        ids.push(
+          await ctx.db.insert("workshop_orders", {
+            ownerId: a.userId,
+            eventKey: DEFAULT_EVENT_KEY,
+            status: "expired",
+            seatNumber: 1,
+            lookupKey: december,
+            idempotencyKey: `synthetic_invalid_${i}`,
+            livemode: false,
+            createdAt: 1,
+            updatedAt: 1,
+          }),
+        );
+      }
+      return ids;
+    });
+    const order = await hold(t, a);
+    await attach(t, a, order.orderId);
+    if (kind === "paid") await t.mutation(events.markPaid, payment);
+    await t.run(async (ctx) => {
+      for (const id of invalid) await ctx.db.patch(id, { status: kind });
+    });
+    return { t, a, order };
+  }
+
+  test.each([
+    ["paid", 19],
+    ["paid", 20],
+    ["paid", 75],
+    ["pending", 20],
+  ] as const)("a valid %s order stays visible behind %i invalid ones", async (kind, total) => {
+    const { t, a, order } = await withInvalidOrders(kind, total);
+    expect(await status(t, a)).toMatchObject({ kind, orderId: order.orderId, seatNumber: 1 });
+  });
+
+  test("a valid hold stays visible behind invalid paid orders", async () => {
+    const { t, a, order } = await withInvalidOrders("pending", 20);
+    await t.run(async (ctx) => {
+      const rows = await ctx.db.query("workshop_orders").collect();
+      for (const row of rows)
+        if (row._id !== order.orderId) await ctx.db.patch(row._id, { status: "paid" });
+    });
+    expect(await status(t, a)).toMatchObject({ kind: "pending", orderId: order.orderId });
+  });
+
+  test("the oldest valid ticket is shown when a member holds two", async () => {
+    const { t, a, b, order } = await fixture();
+    await t.mutation(events.markPaid, payment);
+    const second = await hold(t, b, keyB);
+    await attach(t, b, second.orderId, "cs_test_second");
+    await t.mutation(events.markPaid, { ...payment, checkoutSessionId: "cs_test_second" });
+    const [first, last] = [(await seat(t, 1))!, (await seat(t, 2))!];
+    await t.run(async (ctx) => {
+      // Swap seats so the older order holds the higher number.
+      await ctx.db.patch(order.orderId, { seatNumber: 2 });
+      await ctx.db.patch(second.orderId, { seatNumber: 1, ownerId: a.userId });
+      await ctx.db.patch(first._id, { orderId: second.orderId });
+      await ctx.db.patch(last._id, { orderId: order.orderId, ownerId: a.userId });
+    });
+    expect(await status(t, a)).toMatchObject({ orderId: order.orderId, seatNumber: 2 });
+  });
+
+  test("malformed inventory elsewhere does not hide a ticket, a duplicate of its seat does", async () => {
+    const { t, a, order } = await fixture();
+    await t.mutation(events.markPaid, payment);
+    const extra = (seatNumber: number) =>
+      t.run((ctx) =>
+        ctx.db.insert("workshop_seats", {
+          eventKey: DEFAULT_EVENT_KEY,
+          seatNumber,
+          status: "free",
+          updatedAt: 1,
+        }),
+      );
+    for (let i = 0; i < 45; i++) await extra(0);
+    expect(await status(t, a)).toMatchObject({
+      kind: "paid",
+      orderId: order.orderId,
+      seatsLeft: null,
+    });
+    await extra(1);
+    expect((await status(t, a)).kind).toBe("none");
+  });
+
+  test.each([
+    ["a refunded order whose seat was not released", { status: "refunded" }],
+    ["an expired order", { status: "expired" }],
+    ["a December price", { lookupKey: december }],
+    ["a different seat number", { seatNumber: 2 }],
+    ["another event", { eventKey: "other-date" }],
+    ["no session", { stripeCheckoutSessionId: undefined }],
+    ["a session from the other mode", { livemode: true }],
+  ] as const)("a taken seat does not show %s", async (_, patch) => {
+    const { t, a, order } = await fixture();
+    await t.mutation(events.markPaid, payment);
+    expect((await status(t, a)).kind).toBe("paid");
+    // A second paid order keeps the paid lookup active in every case.
+    await copyOrder(t, order.orderId, "cs_test_other");
+    await t.run((ctx) => ctx.db.patch(order.orderId, patch));
+    expect((await status(t, a)).kind).toBe("none");
+  });
+
+  test("a member with only an invalid paid order never sees another member's ticket", async () => {
+    const { t, a, b, order } = await fixture();
+    await t.mutation(events.markPaid, payment);
+    const own = await copyOrder(t, order.orderId, "cs_test_other");
+    await t.run((ctx) => ctx.db.patch(own, { ownerId: b.userId }));
+    expect((await status(t, a)).kind).toBe("paid");
+    expect((await status(t, b)).kind).toBe("none");
+  });
+
+  test("a paid order needs a taken seat and a pending order needs a reserved one", async () => {
+    const { t, a, order } = await fixture();
+    await t.run((ctx) => ctx.db.patch(order.orderId, { status: "paid" }));
+    expect((await status(t, a)).kind).toBe("none");
+    const held = (await seat(t, 1))!;
+    await t.run(async (ctx) => {
+      await ctx.db.patch(order.orderId, { status: "pending" });
+      await ctx.db.patch(held._id, { status: "taken" });
+    });
+    expect((await status(t, a)).kind).toBe("none");
+  });
+
+  test("a shared session, another member's order and a lapsed hold stay hidden", async () => {
+    const { t, a, b, order } = await fixture();
+    const held = (await seat(t, 1))!;
+    await t.run((ctx) => ctx.db.patch(held._id, { reservedUntil: Date.now() - 1 }));
+    expect((await status(t, a)).kind).toBe("none");
+    await t.mutation(events.markPaid, payment);
+    expect((await status(t, a)).kind).toBe("paid");
+    expect((await status(t, b)).kind).toBe("none");
+
+    const copy = await copyOrder(t, order.orderId, session);
+    expect((await status(t, a)).kind).toBe("none");
+
+    // B keeps a paid order of their own while seat 1 points at A's order.
+    await t.run(async (ctx) => {
+      await ctx.db.patch(copy, { ownerId: b.userId, stripeCheckoutSessionId: "cs_test_other" });
+      await ctx.db.patch(held._id, { ownerId: b.userId });
+    });
+    expect((await status(t, a)).kind).toBe("none");
+    expect((await status(t, b)).kind).toBe("none");
+  });
+});

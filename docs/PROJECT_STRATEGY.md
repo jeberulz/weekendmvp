@@ -220,3 +220,7 @@ The [stories](wp/wp127-stories.md) and [progress](wp/wp127-progress.md) track fr
 ### WP140 · Development-tooling audit
 
 [Stories](wp/wp140-stories.md) and [progress](wp/wp140-progress.md) track the development dependency audit repair and the Convex client's bundled WebSocket fallback on Node 22.
+
+### WP141 · Dashboard ticket lookup
+
+Keep a valid paid Build-Along ticket visible on the member dashboard however many invalid historical orders that member has. Owned by 07. Settlement, refund, session, price and inventory rules from WP139 stay as they are. No schema change, data repair or reopening of sales. See the [stories](wp/wp141-stories.md) and [progress](wp/wp141-progress.md).

@@ -1,10 +1,11 @@
 import { v } from "convex/values";
-import { query } from "../_generated/server";
+import type { Id } from "../_generated/dataModel";
+import { query, type QueryCtx } from "../_generated/server";
 import { requireCurrentPlatformUser } from "../platform/authz";
 import {
   DEFAULT_EVENT_KEY,
   SEATS_TOTAL,
-  ownedSeat,
+  matchesSeat,
   permittedTicket,
   verifiedCount,
   validSession,
@@ -47,6 +48,37 @@ export const seatCount = query({
 });
 
 /**
+ * The member's orders that hold a seat in the given state, oldest first.
+ * Access needs a matching seat, so this starts from the 20 seat numbers
+ * instead of the member's orders. Invalid orders cannot crowd out a valid one.
+ * A seat number with duplicate rows proves nothing and is skipped.
+ */
+async function seatedOrders(
+  ctx: QueryCtx,
+  eventKey: string,
+  ownerId: Id<"users">,
+  kind: "paid" | "pending",
+) {
+  const pairs = await Promise.all(
+    Array.from({ length: SEATS_TOTAL }, async (_, i) => {
+      const [seat, duplicate] = await ctx.db
+        .query("workshop_seats")
+        .withIndex("by_eventKey_and_seatNumber", (q) =>
+          q.eq("eventKey", eventKey).eq("seatNumber", i + 1),
+        )
+        .take(2);
+      if (duplicate || seat?.status !== (kind === "paid" ? "taken" : "reserved")) return null;
+      if (seat.ownerId !== ownerId || !seat.orderId) return null;
+      const order = await ctx.db.get(seat.orderId);
+      return order?.status === kind && matchesSeat(seat, order) ? { order, seat } : null;
+    }),
+  );
+  return pairs
+    .filter((pair) => pair !== null)
+    .sort((a, b) => a.order._creationTime - b.order._creationTime);
+}
+
+/**
  * One small dashboard query: workshop status for the signed-in user.
  * none | pending (abandoned hold) | paid. Also returns seats left.
  * No live subscription — call once on dashboard load.
@@ -77,15 +109,14 @@ export const myStatus = query({
     }
 
     for (const kind of ["paid", "pending"] as const) {
-      const orders = await ctx.db
+      // Most members have no order, so skip the seat reads for them.
+      const anyOrder = await ctx.db
         .query("workshop_orders")
         .withIndex("by_ownerId_and_status", (q) => q.eq("ownerId", member._id).eq("status", kind))
-        .filter((q) => q.eq(q.field("eventKey"), eventKey))
-        .take(SEATS_TOTAL);
-      for (const order of orders) {
+        .first();
+      if (!anyOrder) continue;
+      for (const { order, seat } of await seatedOrders(ctx, eventKey, member._id, kind)) {
         if (!permittedTicket(order)) continue;
-        const seat = await ownedSeat(ctx, order, kind === "paid" ? "taken" : "reserved");
-        if (!seat) continue;
         if (kind === "pending" && (seat.reservedUntil ?? 0) <= args.nowMs) continue;
         if (kind === "paid") {
           const id = order.stripeCheckoutSessionId;
