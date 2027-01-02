@@ -216,3 +216,7 @@ The [stories](wp/wp127-stories.md) and [progress](wp/wp127-progress.md) track fr
 ### WP139 · Paid Build-Along settlement
 
 [Stories](wp/wp139-stories.md) and [progress](wp/wp139-progress.md) track historical paid ticket ownership, retry safety and refund handling. Free registration and membership are separate.
+
+### WP140 · Development-tooling audit
+
+[Stories](wp/wp140-stories.md) and [progress](wp/wp140-progress.md) track the development dependency audit repair and the Convex client's bundled WebSocket fallback on Node 22.
