@@ -26,7 +26,7 @@ On Node 22.23.1 after a clean `npm ci`:
 
 - 38 tests passed in `convex/liveWorkshopCheckout.test.ts`, 14 of them new. Three of the new ones failed on the original code. The other 11 pin existing access rules and passed on both versions.
 - `CI=true npm test` passed 7,894 tests. Its six skipped built-page tests passed separately after the build.
-- 383 membership isolation tests passed. The free workshop suites passed in the gate and in a separate `convex/live` and `tests/live` run.
+- 383 membership isolation tests passed. For workshop isolation, `vitest run convex/live` passed 75 tests, including the free booking, admin and subscriber suites. `npm run test:live` passed 95 Vitest tests and both Stripe isolation tests, which use Node's own runner.
 - App and Convex type checks passed. Lint reported the 43 existing warnings, none in the changed files.
 - The build generated 548 pages and the server trace check passed. The production audit reported zero findings. Prompt versions, idea tags and whitespace checks passed.
 
