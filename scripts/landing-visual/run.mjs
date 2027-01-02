@@ -261,7 +261,7 @@ let browser;
 const failed = [];
 try {
   browser = await puppeteer.launch({
-    executablePath: process.env.CHROME_PATH || puppeteer.executablePath("chrome"),
+    executablePath: process.env.CHROME_PATH || await puppeteer.executablePath("chrome"),
     headless: true,
     args: ["--lang=en-GB", "--force-color-profile=srgb", "--disable-lcd-text", "--disable-gpu", "--run-all-compositor-stages-before-draw"],
   });
